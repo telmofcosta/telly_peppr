@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>765 FDC (uPD765 floppy controller) - local copy</title>
+  <style>
+:root { color-scheme: light dark; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  max-width: 76em;
+  margin: 0 auto;
+  padding: 1em 1.5em 4em;
+  color: #222;
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  body { color: #ddd; background: #1a1a1a; }
+  a { color: #6cb4ff; }
+  th { background: #2a2a2a; }
+  tr:nth-child(even) td { background: #242424; }
+  .banner { background: #2a2a30; border-color: #4a4a55; }
+  code, .hash, pre { background: #252525; }
+  .toc { background: #222; border-color: #555; }
+}
+h1, h2, h3, h4 { line-height: 1.25; }
+h1 { font-size: 1.7em; margin: 0 0 .3em; }
+h2 { font-size: 1.35em; border-bottom: 1px solid #ccc; padding-bottom: .15em; margin-top: 1.8em; }
+h3 { font-size: 1.1em; margin-top: 1.4em; }
+h4 { font-size: 1.0em; margin-top: 1.1em; }
+a { color: #0645ad; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.banner {
+  background: #fffbea;
+  border: 1px solid #d4c97a;
+  padding: .8em 1.2em;
+  margin: 0 0 1.5em;
+  border-radius: 4px;
+  font-size: .95em;
+}
+.banner h1 { margin-top: 0; }
+.banner dl {
+  margin: .4em 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .15em .8em;
+}
+.banner dt { font-weight: 600; }
+.banner dd { margin: 0; }
+table { border-collapse: collapse; margin: .6em 0 1.4em; font-size: .92em; }
+th, td { border: 1px solid #888; padding: .25em .55em; vertical-align: top; }
+th { background: #eee; text-align: left; }
+tr:nth-child(even) td { background: #f6f6f6; }
+.hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; word-break: break-all; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0f0f0; border-radius: 3px; }
+code { padding: .05em .25em; }
+pre { padding: .5em .8em; overflow-x: auto; white-space: pre; }
+blockquote { border-left: 3px solid #aaa; padding-left: 1em; margin-left: 0; color: #555; }
+.toc {
+  background: #f8f8f8;
+  border: 1px solid #aaa;
+  padding: .6em 1em;
+  display: inline-block;
+  margin: .5em 0 1.5em;
+}
+.toc ol, .toc ul { margin: .2em 0; padding-left: 1.4em; }
+  </style>
+</head>
+<body>
+
+  <div class="banner">
+    <h1>765 FDC (uPD765 floppy controller) - local copy</h1>
+    <p>
+      This file is an offline mirror of
+      <a href="https://www.cpcwiki.eu/index.php/765_FDC">https://www.cpcwiki.eu/index.php/765_FDC</a>,
+      kept under <code>docs/external/</code> so the ZX Spectrum emulator
+      project stays self-contained. The page content (every fact, table,
+      code listing, outbound link) is reproduced from the source; the
+      surrounding site chrome (navigation, ads, fonts, scripts, decorative
+      images) has been stripped per the rules in <code>LLM.md</code>.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a href="https://www.cpcwiki.eu/index.php/765_FDC">https://www.cpcwiki.eu/index.php/765_FDC</a></dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Author(s) / contributors</dt>
+      <dd>CPCWiki contributors (MediaWiki)</dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this local copy is not maintained.</dd>
+    </dl>
+  </div>
+
+  <p>µPD765 - Floppy Disc Controller (used in CPC 664, CPC 6128, 6128 Plus and <a href="https://www.cpcwiki.eu/index.php/DDI-1" title="DDI-1">DDI-1</a> expansion).</p>
+  <p>Besides the Amstrad CPC, this chip equipped the <a href="https://www.cpcwiki.eu/index.php/PCW" title="PCW">Amstrad PCW</a>, the <a href="https://www.cpcwiki.eu/index.php/ZX_Spectrum" title="ZX Spectrum">ZX Spectrum +3</a> and the <a href="https://www.cpcwiki.eu/index.php/PC" title="PC">IBM PC</a> (including <a href="https://www.cpcwiki.eu/index.php/Amstrad_PC" title="Amstrad PC">Amstrad PC</a>).</p>
+  <p>The recommended ports used by Amstrad and compatible interfaces are:</p>
+  <table>
+    <tr>
+      <th>I/O port address</th>
+      <th>Function</th>
+    </tr>
+    <tr>
+      <td>&amp;FA7E</td>
+      <td>Floppy Motor On/Off Flipflop</td>
+    </tr>
+    <tr>
+      <td>&amp;FB7E</td>
+      <td>FDC 765 Main Status Register (read only)</td>
+    </tr>
+    <tr>
+      <td>&amp;FB7F</td>
+      <td>FDC 765 Data Register (read/write)</td>
+    </tr>
+  </table>
+  <p>Note: Bit b10 of the address port is reset as the FDC is seen as an expansion, even if it is an internal chip. Bit b7 is reset to select the FDC. Bits b8 and b0 are used to select the specific mode of operation. All other bits should be set to 1 to avoid conflict. <a href="https://www.cpc-power.com/cpcarchives/index.php?page=articles&amp;num=48">Source</a></p>
+  <p>Note2: The <a href="https://www.cpcwiki.eu/index.php/Vortex_Disc_Drives" title="Vortex Disc Drives">Vortex disc interface</a> uses other ports. See its dedicated wiki page.</p>
+  <p><br></p>
+  <div id="toc">
+    <div id="toctitle">
+      <h2>Contents</h2>
+    </div>
+    <ul>
+      <li><a href="#Motor_On.2FOff_Flip-Flop"><span>1</span> <span>Motor On/Off Flip-Flop</span></a></li>
+      <li>
+        <a href="#Accessing_the_FDC_765"><span>2</span><span>Accessing the FDC 765</span></a>
+        <ul>
+          <li><a href="#The_15_FDC_Commands"><span>2.1</span> <span>The 15 FDC Commands</span></a></li>
+          <li><a href="#FDC_Status_Registers"><span>2.2</span> <span>FDC Status Registers</span></a></li>
+          <li><a href="#C.2C_H.2C_R.2C_N_values_at_result_phase"><span>2.3</span> <span>C, H, R, N values at result phase</span></a></li>
+          <li><a href="#Notes"><span>2.4</span> <span>Notes</span></a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#Standard_floppy_disk_formats"><span>3</span><span>Standard floppy disk formats</span></a>
+        <ul>
+          <li><a href="#DATA_format"><span>3.1</span> <span>DATA format</span></a></li>
+          <li><a href="#SYSTEM_format"><span>3.2</span> <span>SYSTEM format</span></a></li>
+          <li><a href="#IBM_format"><span>3.3</span> <span>IBM format</span></a></li>
+          <li>
+            <a href="#Catalog_structure"><span>3.4</span><span>Catalog structure</span></a>
+            <ul>
+              <li><a href="#CAT.27art"><span>3.4.1</span> <span>CAT'art</span></a></li>
+              <li><a href="#CP.2FM_terminology"><span>3.4.2</span> <span>CP/M terminology</span></a></li>
+              <li><a href="#File_Headers"><span>3.4.3</span> <span>File Headers</span></a></li>
+            </ul>
+          </li>
+          <li><a href="#Random_File_Access"><span>3.5</span> <span>Random File Access</span></a></li>
+        </ul>
+      </li>
+      <li><a href="#Custom_floppy_disk_formats"><span>4</span> <span>Custom floppy disk formats</span></a></li>
+      <li>
+        <a href="#FDC_Track_Format"><span>5</span><span>FDC Track Format</span></a>
+        <ul>
+          <li><a href="#Gaps_Protection"><span>5.1</span> <span>Gaps Protection</span></a></li>
+          <li><a href="#Weak_Sectors_Protection"><span>5.2</span> <span>Weak Sectors Protection</span></a></li>
+          <li><a href="#Error_Detection"><span>5.3</span> <span>Error Detection</span></a></li>
+          <li><a href="#FM_Encoding"><span>5.4</span> <span>FM Encoding</span></a></li>
+          <li><a href="#MFM_Encoding"><span>5.5</span> <span>MFM Encoding</span></a></li>
+        </ul>
+      </li>
+      <li><a href="#HD_Floppy_Disks_on_CPC"><span>6</span> <span>HD Floppy Disks on CPC</span></a></li>
+      <li><a href="#Mass_Storage_via_FDC"><span>7</span> <span>Mass Storage via FDC</span></a></li>
+      <li>
+        <a href="#FDC_Block_Diagram"><span>8</span><span>FDC Block Diagram</span></a>
+        <ul>
+          <li><a href="#Internal_details_of_the_chip"><span>8.1</span> <span>Internal details of the chip</span></a></li>
+          <li><a href="#Intel_8272_FDC"><span>8.2</span> <span>Intel 8272 FDC</span></a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#Generic_System_Diagram"><span>9</span><span>Generic System Diagram</span></a>
+        <ul>
+          <li><a href="#Unconnected_Pins"><span>9.1</span> <span>Unconnected Pins</span></a></li>
+          <li><a href="#ABBA_switch"><span>9.2</span> <span>ABBA switch</span></a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#PC_to_CPC_floppy_connector"><span>10</span><span>PC to CPC floppy connector</span></a>
+        <ul>
+          <li><a href="#Ready_.2F_Disk_Changed_signal"><span>10.1</span> <span>Ready / Disk Changed signal</span></a></li>
+          <li><a href="#PC_Floppy_Drive_types"><span>10.2</span> <span>PC Floppy Drive types</span></a></li>
+        </ul>
+      </li>
+      <li><a href="#FDD_Block_Diagram"><span>11</span> <span>FDD Block Diagram</span></a></li>
+      <li>
+        <a href="#Chip_Variants"><span>12</span><span>Chip Variants</span></a>
+        <ul>
+          <li><a href="#IC_Models_used_in_CPC"><span>12.1</span> <span>IC Models used in CPC</span></a></li>
+          <li><a href="#Other_Variants"><span>12.2</span> <span>Other Variants</span></a></li>
+          <li><a href="#Competitors"><span>12.3</span> <span>Competitors</span></a></li>
+        </ul>
+      </li>
+      <li><a href="#Datasheets"><span>13</span> <span>Datasheets</span></a></li>
+      <li><a href="#External_links"><span>14</span> <span>External links</span></a></li>
+    </ul>
+  </div>
+  <h2><span id="Motor_On.2FOff_Flip-Flop">Motor On/Off Flip-Flop</span></h2>
+  <p>Writing 00h to Port &amp;FA7E turns all disk drive motors off, writing 01h turns all motors on. It is not possible to turn on/off the motor of a specific drive separately.</p>
+  <p>An exception are the Vortex F1-S, F1-D, M1-S and M1-D drives. (How are they different?)</p>
+  <p>Another exception is the Gotek drives. They don&#39;t take the motor flip-flop into account and are always on. <a href="https://64nops.wordpress.com/2021/07/04/a-la-decouverte-du-fdc/">Source</a></p>
+  <p>Some FDC commands don&#39;t require the motor to be on. For example, the seek or recalibrate commands, that move the floppy drive head, work fine with the motor off. And seek/recalibrate also work with an empty drive (ie. without a floppy disk inserted). <a href="https://64nops.wordpress.com/2021/07/10/a-la-decouverte-du-fdc-episode-2/">Source</a></p>
+  <p>The floppy disk rotates at a nominal speed of 300rpm, with some tolerance. This tolerance of the FDC has been measured by <a href="https://www.cpcwiki.eu/index.php/Roudoudou" title="Roudoudou">Roudoudou</a> to be ±12% (it worked from 220 kbits/s to 283 kbits/s for a reference of 250 kbits/s). <a href="https://64nops.wordpress.com/2021/09/02/a-la-decouverte-du-fdc-episode-4/">Source</a></p>
+  <p>The FDC speed is more impressive when you realize the Amstrad CPC’s tape loads at only 2 kbits/s in fast mode. Note: tape loading can be way faster than that if an MP3 player is used instead of a real physical tape, as it has been demonstrated here: <a href="https://youtu.be/MAIsOIwgJWA">https://youtu.be/MAIsOIwgJWA</a></p>
+  <p><br></p>
+  <h2><span id="Accessing_the_FDC_765">Accessing the FDC 765</span></h2>
+  <p>The Main Status Register signalizes when the FDC is ready to send/receive the next byte through the Data Register.</p>
+  <p>The Data Register is used to write Commands and Parameters, to read/write data bytes, and to receive result bytes. These 3 operations are:</p>
+  <ul>
+    <li>Command Phase: A command consists of a command byte (eventually including the MT, MF, SK bits), and up to 8 parameter bytes.</li>
+  </ul>
+  <ul>
+    <li>Execution Phase: During this phase, the actual data is transferred (if any). Usually that are the data bytes for the read/written sector(s), except for the Format Track Command, in that case 4 bytes for each sector are transferred. During data transfers between the FDC and the processor, the FDC must be serviced every 26µs (for MFM mode with CPC timings) or the FDC terminates the FDC command.</li>
+  </ul>
+  <ul>
+    <li>Result Phase: Returns up to 7 result bytes (depending on the command) that are containing status information. During the result phase, all the result bytes must be read. The FDC will not accept a new command until all the result bytes are read.</li>
+  </ul>
+  <p>Note: The Recalibrate and Seek Track commands do not return result bytes directly. Instead, the program must wait until the Main Status Register signalizes that the command has been completed. And then it must (!) send a Sense Interrupt State command to &#39;terminate&#39; the Seek/Recalibrate command.</p>
+  <p><br></p>
+  <h3><span id="The_15_FDC_Commands">The 15 FDC Commands</span></h3>
+  <table>
+    <tr>
+      <td>
+        <table>
+          <caption>Scan Equal (11h)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>SK</td>
+            <td>1</td>
+            <td>0</td>
+            <td>0</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">STP: scan test (1=scan contiguous, 2=scan alternate)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data compared between the FDD and main-system</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+      <td>
+        <table>
+          <caption>Scan Low or Equal (19h)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>SK</td>
+            <td>1</td>
+            <td>1</td>
+            <td>0</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">STP: scan test (1=scan contiguous, 2=scan alternate)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data compared between the FDD and main-system</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+      <td>
+        <table>
+          <caption>Scan High or Equal (1Dh)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>SK</td>
+            <td>1</td>
+            <td>1</td>
+            <td>1</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">STP: scan test (1=scan contiguous, 2=scan alternate)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data compared between the FDD and main-system</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <table>
+    <tr>
+      <td>
+        <table>
+          <caption>Read Data (06h)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>SK</td>
+            <td>0</td>
+            <td>0</td>
+            <td>1</td>
+            <td>1</td>
+            <td>0</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">DTL: data length (if command byte 5==0)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data-transfer from the FDD</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+      <td>
+        <table>
+          <caption>Read Deleted Data (0Ch)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>SK</td>
+            <td>0</td>
+            <td>1</td>
+            <td>1</td>
+            <td>0</td>
+            <td>0</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">DTL: data length (if command byte 5==0)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data-transfer from the FDD</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+      <td>
+        <table>
+          <caption>Write Data (05h)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>x</td>
+            <td>0</td>
+            <td>0</td>
+            <td>1</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">DTL: data length (if command byte 5==0)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data-transfer to the FDD</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+      <td>
+        <table>
+          <caption>Write Deleted Data (09h)</caption>
+          <tr>
+            <th></th>
+            <th>D7</th>
+            <th>D6</th>
+            <th>D5</th>
+            <th>D4</th>
+            <th>D3</th>
+            <th>D2</th>
+            <th>D1</th>
+            <th>D0</th>
+          </tr>
+          <tr>
+            <td>command byte 0</td>
+            <td>MT</td>
+            <td>MF</td>
+            <td>x</td>
+            <td>0</td>
+            <td>1</td>
+            <td>0</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>command byte 1</td>
+            <td colspan="5">x</td>
+            <td>HD</td>
+            <td colspan="2">US</td>
+          </tr>
+          <tr>
+            <td>command byte 2</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>command byte 3</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>command byte 4</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>command byte 5</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+          <tr>
+            <td>command byte 6</td>
+            <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+          </tr>
+          <tr>
+            <td>command byte 7</td>
+            <td colspan="8">GPL: gap 3 length</td>
+          </tr>
+          <tr>
+            <td>command byte 8</td>
+            <td colspan="8">DTL: data length (if command byte 5==0)</td>
+          </tr>
+          <tr>
+            <td>Execution</td>
+            <td colspan="8">Data-transfer to the FDD</td>
+          </tr>
+          <tr>
+            <td>result byte 0</td>
+            <td colspan="8">ST0: status register 0</td>
+          </tr>
+          <tr>
+            <td>result byte 1</td>
+            <td colspan="8">ST1: status register 1</td>
+          </tr>
+          <tr>
+            <td>result byte 2</td>
+            <td colspan="8">ST2: status register 2</td>
+          </tr>
+          <tr>
+            <td>result byte 3</td>
+            <td colspan="8">C: cylinder number</td>
+          </tr>
+          <tr>
+            <td>result byte 4</td>
+            <td colspan="8">H: head number</td>
+          </tr>
+          <tr>
+            <td>result byte 5</td>
+            <td colspan="8">R: sector number</td>
+          </tr>
+          <tr>
+            <td>result byte 6</td>
+            <td colspan="8">N: bytes per sector</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <table>
+    <caption>Read ID (0Ah)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td>x</td>
+      <td>MF</td>
+      <td>x</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="5">x</td>
+      <td>HD</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>Execution</td>
+      <td colspan="8">The first correct ID information on the cylinder is stored in data register</td>
+    </tr>
+    <tr>
+      <td>result byte 0</td>
+      <td colspan="8">ST0: status register 0</td>
+    </tr>
+    <tr>
+      <td>result byte 1</td>
+      <td colspan="8">ST1: status register 1</td>
+    </tr>
+    <tr>
+      <td>result byte 2</td>
+      <td colspan="8">ST2: status register 2</td>
+    </tr>
+    <tr>
+      <td>result byte 3</td>
+      <td colspan="8">C: cylinder number</td>
+    </tr>
+    <tr>
+      <td>result byte 4</td>
+      <td colspan="8">H: head number</td>
+    </tr>
+    <tr>
+      <td>result byte 5</td>
+      <td colspan="8">R: sector number</td>
+    </tr>
+    <tr>
+      <td>result byte 6</td>
+      <td colspan="8">N: bytes per sector</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Read Track (02h)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td>x</td>
+      <td>MF</td>
+      <td>SK</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="5">x</td>
+      <td>HD</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>command byte 2</td>
+      <td colspan="8">C: cylinder number</td>
+    </tr>
+    <tr>
+      <td>command byte 3</td>
+      <td colspan="8">H: head number</td>
+    </tr>
+    <tr>
+      <td>command byte 4</td>
+      <td colspan="8">R: sector number</td>
+    </tr>
+    <tr>
+      <td>command byte 5</td>
+      <td colspan="8">N: bytes per sector</td>
+    </tr>
+    <tr>
+      <td>command byte 6</td>
+      <td colspan="8">EOT: end of track (ie. last sector in track)</td>
+    </tr>
+    <tr>
+      <td>command byte 7</td>
+      <td colspan="8">GPL: gap 3 length</td>
+    </tr>
+    <tr>
+      <td>command byte 8</td>
+      <td colspan="8">DTL: data length (if command byte 5==0)</td>
+    </tr>
+    <tr>
+      <td>Execution</td>
+      <td colspan="8">FDC reads all data fields from index hole to EOT</td>
+    </tr>
+    <tr>
+      <td>result byte 0</td>
+      <td colspan="8">ST0: status register 0</td>
+    </tr>
+    <tr>
+      <td>result byte 1</td>
+      <td colspan="8">ST1: status register 1</td>
+    </tr>
+    <tr>
+      <td>result byte 2</td>
+      <td colspan="8">ST2: status register 2</td>
+    </tr>
+    <tr>
+      <td>result byte 3</td>
+      <td colspan="8">C: cylinder number</td>
+    </tr>
+    <tr>
+      <td>result byte 4</td>
+      <td colspan="8">H: head number</td>
+    </tr>
+    <tr>
+      <td>result byte 5</td>
+      <td colspan="8">R: sector number</td>
+    </tr>
+    <tr>
+      <td>result byte 6</td>
+      <td colspan="8">N: bytes per sector</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Format Track (0Dh)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td>x</td>
+      <td>MF</td>
+      <td>x</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="5">x</td>
+      <td>HD</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>command byte 2</td>
+      <td colspan="8">N: bytes per sector</td>
+    </tr>
+    <tr>
+      <td>command byte 3</td>
+      <td colspan="8">SC: sectors per track</td>
+    </tr>
+    <tr>
+      <td>command byte 4</td>
+      <td colspan="8">GPL: gap 3 length</td>
+    </tr>
+    <tr>
+      <td>command byte 5</td>
+      <td colspan="8">D: filler pattern to write in each byte</td>
+    </tr>
+    <tr>
+      <td>Execution</td>
+      <td colspan="8">FDC formats an entire track</td>
+    </tr>
+    <tr>
+      <td>result byte 0</td>
+      <td colspan="8">ST0: status register 0</td>
+    </tr>
+    <tr>
+      <td>result byte 1</td>
+      <td colspan="8">ST1: status register 1</td>
+    </tr>
+    <tr>
+      <td>result byte 2</td>
+      <td colspan="8">ST2: status register 2</td>
+    </tr>
+    <tr>
+      <td>result byte 3</td>
+      <td colspan="8">C: cylinder number</td>
+    </tr>
+    <tr>
+      <td>result byte 4</td>
+      <td colspan="8">H: head number</td>
+    </tr>
+    <tr>
+      <td>result byte 5</td>
+      <td colspan="8">R: sector number</td>
+    </tr>
+    <tr>
+      <td>result byte 6</td>
+      <td colspan="8">N: bytes per sector</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Seek (0Fh)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>1</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="5">x</td>
+      <td>HD</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>command byte 2</td>
+      <td colspan="8">NCN: new cylinder number</td>
+    </tr>
+    <tr>
+      <td>Execution</td>
+      <td colspan="8">Head is positioned over proper cylinder</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Recalibrate (07h)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="6">x</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>Execution</td>
+      <td colspan="8">Head retracted to track 0</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Sense Interrupt Status (08h)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>result byte 0</td>
+      <td colspan="8">ST0: status register 0</td>
+    </tr>
+    <tr>
+      <td>result byte 1</td>
+      <td colspan="8">PCN: present cylinder number</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Sense Drive Status (04h)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="5">x</td>
+      <td>HD</td>
+      <td colspan="2">US</td>
+    </tr>
+    <tr>
+      <td>result byte 0</td>
+      <td colspan="8">ST3: status register 3</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Specify (03h)</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>command byte 1</td>
+      <td colspan="4">SRT</td>
+      <td colspan="4">HUT</td>
+    </tr>
+    <tr>
+      <td>command byte 2</td>
+      <td colspan="7">HLT</td>
+      <td>ND</td>
+    </tr>
+  </table>
+  <table>
+    <caption>Invalid</caption>
+    <tr>
+      <th></th>
+      <th>D7</th>
+      <th>D6</th>
+      <th>D5</th>
+      <th>D4</th>
+      <th>D3</th>
+      <th>D2</th>
+      <th>D1</th>
+      <th>D0</th>
+    </tr>
+    <tr>
+      <td>command byte 0</td>
+      <td colspan="3">x</td>
+      <td colspan="5">Invalid Codes</td>
+    </tr>
+    <tr>
+      <td>result byte  0</td>
+      <td colspan="8">ST0: status register 0</td>
+    </tr>
+  </table>
+  <p>Abbreviations used:</p>
+  <ul>
+    <li>N = 2^(n+7) bytes, with N between 0 and 7. For example, N=2 means 512 bytes. There is conflicting info about the meaning of N=8: CPC-Power thinks it means 32768 bytes <a href="https://www.cpc-power.com/SectorView.php?fiche=4225&amp;slot=10&amp;rang=0">Source</a>. Same for Roudoudou <a href="https://64nops.wordpress.com/2021/09/09/a-la-decouverte-du-fdc-episode-5/">Source</a>. While Simon Owen thinks it means N=0 (128 bytes) <a href="https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format">Source</a>. On the Intel 82078 datasheet, it is precised that all values up to 7 are allowable.</li>
+    <li>MT = Multi-track (continue multi-sector function on other head)</li>
+    <li>MF = MFM mode (1 = Double Density)</li>
+    <li>SK = Skip deleted-data address mark (set if sectors with deleted DAM shall be skipped)</li>
+    <li>HD = Head number select</li>
+    <li>US = Unit select (drive select)</li>
+  </ul>
+  <ul>
+    <li>HLT = Head Load Time: 2 to 254ms in 2ms increments</li>
+    <li>HUT = Head Unload Time: 16 to 240ms in 16ms increments</li>
+    <li>SRT = Step Rate Time: 1 to 16ms in 1ms increments (F = 1ms, E = 2ms, etc.)</li>
+    <li>ND = Non-DMA mode</li>
+  </ul>
+  <p>Notes:</p>
+  <ul>
+    <li>Specify: All timings will be doubled on CPC because the FDC runs at 4MHz instead of 8MHz for the datasheet</li>
+    <li>Format Track: The processor must supply C, H, R, N to the FDC for each sector during execution phase</li>
+    <li>Recalibrate: Walks up to 77 tracks, 80-track drives may need a second recalibrate if failed</li>
+    <li>Seek / Recalibrate: All read/write commands will be disabled until successful sense interrupt</li>
+  </ul>
+  <p><br></p>
+  <h3><span id="FDC_Status_Registers">FDC Status Registers</span></h3>
+  <p>The Main Status register can always be read through Port &amp;FB7E. The other 4 Status Registers cannot be read directly, instead they are returned through the data register as result bytes in response to specific commands.</p>
+  <p>Main Status Register (Port &amp;FB7E):</p>
+  <pre> b0..3  DB   FDD0..3 Busy (seek/recalib active, until succesful sense intstat)
+ b4     CB   FDC Busy (still in command-, execution- or result-phase)
+ b5     EXM  Execution Mode (still in execution-phase, non_DMA_only)
+ b6     DIO  Data Input/Output (0=CPU-&gt;FDC, 1=FDC-&gt;CPU) (see b7)
+ b7     RQM  Request For Master (1=ready for next byte) (see b6 for direction)
+</pre>
+  <p>Status Register 0:</p>
+  <pre> b0,1   US   Unit Select (driveno during interrupt)
+ b2     HD   Head Address (head during interrupt)
+ b3     NR   Not Ready (drive not ready or non-existing 2nd head selected)
+ b4     EC   Equipment Check (drive failure or recalibrate failed (retry))
+ b5     SE   Seek End (Set if seek-command completed)
+ b6,7   IC   Interrupt Code (0=OK, 1=aborted:readfail/OK if EN, 2=unknown cmd
+             or senseint with no int occured, 3=aborted:disc removed etc.)
+</pre>
+  <p>Status Register 1:</p>
+  <pre> b0     MA   Missing Address Mark (Sector_ID or DAM not found)
+ b1     NW   Not Writeable (tried to write/format disc with wprot_tab=on)
+ b2     ND   No Data (Sector_ID not found, CRC fail in ID_field)
+ b3,6   0    Not used
+ b4     OR   Over Run (CPU too slow in execution-phase (ca. 26us/Byte))
+ b5     DE   Data Error (CRC-fail in ID- or Data-Field)
+ b7     EN   End of Track (set past most read/write commands) (see IC)
+</pre>
+  <p>Status Register 2:</p>
+  <pre> b0     MD   Missing Address Mark in Data Field (DAM not found)
+ b1     BC   Bad Cylinder (read/programmed track-ID different and read-ID = FF)
+ b2     SN   Scan Not Satisfied (no fitting sector found)
+ b3     SH   Scan Equal Hit (equal)
+ b4     WC   Wrong Cylinder (read/programmed track-ID different) (see b1)
+ b5     DD   Data Error in Data Field (CRC-fail in data-field)
+ b6     CM   Control Mark (read/scan command found sector with deleted DAM)
+ b7     0    Not Used
+</pre>
+  <p>Status Register 3:</p>
+  <pre> b0,1   US   Unit Select (pin 28,29 of FDC)
+ b2     HD   Head Address (pin 27 of FDC)
+ b3     TS   Two Side (0=yes, 1=no (!))
+ b4     T0   Track 0 (on track 0 we are)
+ b5     RY   Ready (drive ready signal)
+ b6     WP   Write Protected (write protected)
+ b7     FT   Fault (if supported: 1=Drive failure)
+</pre>
+  <p><br></p>
+  <h3><span id="C.2C_H.2C_R.2C_N_values_at_result_phase">C, H, R, N values at result phase</span></h3>
+  <p>If the processor terminates a read (or write) operation in the FDC, then the ID information in the Result phase is dependent upon the state of the MT bit and EOT byte:</p>
+  <table>
+    <tr>
+      <th rowspan="2">MT</th>
+      <th rowspan="2">HD</th>
+      <th rowspan="2">Final Sector Transferred to Processor</th>
+      <th colspan="4">ID Information at Result Phase</th>
+    </tr>
+    <tr>
+      <th>C</th>
+      <th>H</th>
+      <th>R</th>
+      <th>N</th>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>0</td>
+      <td>Less than EOT</td>
+      <td>-</td>
+      <td>-</td>
+      <td>R + 1</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>0</td>
+      <td>Equal to EOT</td>
+      <td>C + 1</td>
+      <td>-</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>1</td>
+      <td>Less than EOT</td>
+      <td>-</td>
+      <td>-</td>
+      <td>R + 1</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>1</td>
+      <td>Equal to EOT</td>
+      <td>C + 1</td>
+      <td>-</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>0</td>
+      <td>Less than EOT</td>
+      <td>-</td>
+      <td>-</td>
+      <td>R + 1</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>0</td>
+      <td>Equal to EOT</td>
+      <td>-</td>
+      <td>LSB</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>1</td>
+      <td>Less than EOT</td>
+      <td>-</td>
+      <td>-</td>
+      <td>R + 1</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>1</td>
+      <td>Equal to EOT</td>
+      <td>C + 1</td>
+      <td>LSB</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+  </table>
+  <ul>
+    <li>An empty cell means it is the same value as the one at the beginning of command execution</li>
+    <li>LSB (Least Significant Bit): The least significant bit of H is complemented</li>
+  </ul>
+  <p><br></p>
+  <h3><span id="Notes">Notes</span></h3>
+  <p>Before accessing a disk you should issue a <i>recalibrate</i> command to the drive to move the head backwards until the <i>track zero</i> signal from the drive is sensed by the FDC. The FDC will also set its track counter for that drive to zero.</p>
+  <p>On an 80-track drive you may need to repeat that twice because some models of the FDC stop after 77 steps so if recalibrating from track 78 or above the controller might not reach track zero.</p>
+  <p>In order to format, read or write a sector on a specific track you must first <i>seek</i> that track using command 0Fh. That&#39;ll move the read/write head to the physical track number. If you don&#39;t do that then the FDC will attempt to read/write data from/to the current physical track, irrespective of the specified logical <i>track ID</i>.</p>
+  <p>The <i>track</i>, <i>sector</i>, and <i>head</i> IDs are logical IDs only. These logical IDs are defined when formatting the disk and aren&#39;t required to reflect the physical track, sector, or head numbers. However, when reading or writing a sector you must specify the same IDs that have been used during formatting.</p>
+  <p>Despite the name, a sector with a <i>Deleted data Address Mark</i> (DAM) is not deleted; the DAM-flag is just another ID bit. &#39;Deleted&#39; sectors can be read/written just like normal data sectors and if that ID bit is specified correctly in the command.</p>
+  <p><br></p>
+  <h2><span id="Standard_floppy_disk_formats">Standard floppy disk formats</span></h2>
+  <p><a href="https://www.cpcwiki.eu/index.php/AMSDOS" title="AMSDOS">AMSDOS</a> has been designed to complement CP/M, not to compete with it. They share the same structure and can read and write each other&#39;s files.</p>
+  <p>There are 3 standard floppy disk formats in AMSDOS. They are all single-sided and double density (MFM), with the following characteristics:</p>
+  <table>
+    <tr>
+      <th></th>
+      <th>DATA</th>
+      <th>VENDOR or SYSTEM</th>
+      <th>IBM</th>
+    </tr>
+    <tr>
+      <td>Sector size</td>
+      <td colspan="3">N=2 (512 bytes)</td>
+    </tr>
+    <tr>
+      <td>Number of sectors</td>
+      <td colspan="2">9</td>
+      <td>8</td>
+    </tr>
+    <tr>
+      <td>Sector names</td>
+      <td>&amp;C1 to &amp;C9</td>
+      <td>&amp;41 to &amp;49</td>
+      <td>&amp;01 to &amp;08</td>
+    </tr>
+    <tr>
+      <td>Sector interleave</td>
+      <td colspan="2">Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Formatting byte</td>
+      <td colspan="3">&amp;E5</td>
+    </tr>
+    <tr>
+      <td>Starting track</td>
+      <td colspan="3">00</td>
+    </tr>
+    <tr>
+      <td>Ending track</td>
+      <td colspan="3">39</td>
+    </tr>
+    <tr>
+      <td>Catalog position</td>
+      <td>Track 0: sectors &amp;C1 to &amp;C4</td>
+      <td>Track 2: sectors &amp;41 to &amp;44</td>
+      <td>Track 1: sectors &amp;01 to &amp;04</td>
+    </tr>
+    <tr>
+      <td>Catalog size</td>
+      <td colspan="3">2 KB</td>
+    </tr>
+    <tr>
+      <td>Catalog entries</td>
+      <td colspan="3">64 max</td>
+    </tr>
+    <tr>
+      <td>Size per side</td>
+      <td>178 KB</td>
+      <td>169 KB</td>
+      <td>154 KB</td>
+    </tr>
+    <tr>
+      <td>Diskette size</td>
+      <td>356 KB</td>
+      <td>338 KB</td>
+      <td>308 KB</td>
+    </tr>
+  </table>
+  <p><br></p>
+  <h3><span id="DATA_format">DATA format</span></h3>
+  <p>It is the most commonly used format on Amstrad CPC as it offers the most available space among the standard formats.</p>
+  <p><br></p>
+  <h3><span id="SYSTEM_format">SYSTEM format</span></h3>
+  <p>The SYSTEM format is a VENDOR format with the addition of information to boot the CP/M on:</p>
+  <ul>
+    <li>Track 0: sectors &amp;41 (boot sector), &amp;42 (configuration sector), &amp;48, &amp;49</li>
+    <li>Track 1: sectors &amp;41, &amp;46, &amp;42, &amp;47, &amp;43, &amp;48, &amp;44, &amp;49, &amp;45</li>
+  </ul>
+  <p>Type |CPM and you will find yourself under CP/M 2.2.</p>
+  <p>By the way, all the |CPM command does is load the 512 bytes of track 0 sector &amp;41 into memory at address &amp;100 and then execute it.</p>
+  <p><br></p>
+  <h3><span id="IBM_format">IBM format</span></h3>
+  <p>The IBM format is only usable on early IBM PCs as it uses 8 sectors per track and the CP/M filesystem. This was the format used in MS-DOS 1.x. <a href="https://www.os2museum.com/wp/dos/dos-1-0-and-1-1/">Source</a></p>
+  <p>With MS-DOS 2.0 (1983), PC floppies switched to 9 sectors per track and the FAT12 filesystem. <a href="https://minuszerodegrees.net/5150/early/5150_early.htm">Source</a></p>
+  <p>And MS-DOS 4.0 (1988) removed compatibility with MS-DOS 1.x formatted floppies. This is one of the reasons why MS-DOS 4.0 faced significant criticism.</p>
+  <p>Also, <a href="https://www.cpcwiki.eu/index.php/CP/M" title="CP/M">CP/M</a> 2.2 supports the IBM format but CP/M Plus does not.</p>
+  <p><br></p>
+  <h3><span id="Catalog_structure">Catalog structure</span></h3>
+  <p>In CP/M (and AMSDOS), files are stored on disks in a flat structure and can only be organized using USER numbers. CP/M does not have a hierarchical directory structure (with folders and subfolders) like newer operating systems.</p>
+  <p>The catalog structure supports up to 64 entries of 32 bytes. A file larger than 16KB will require multiple entries in the catalog.</p>
+  <table>
+    <tr>
+      <th>Byte offset</th>
+      <th>Description</th>
+      <th>Comment</th>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>User Number</td>
+      <td>USER goes from 0 to 255. USER 229 (&amp;E5) is for deleted files. RSX only gives access to USER 0 to 15.</td>
+    </tr>
+    <tr>
+      <td>1-8</td>
+      <td>Filename (excluding full stop)</td>
+      <td>Always in CAPS and maximum 8 characters long.</td>
+    </tr>
+    <tr>
+      <td>9-11</td>
+      <td>Extension</td>
+      <td>Always in CAPS and maximum 3 characters long. Read Only flag on byte9 bit7. Hidden flag on byte10 bit7. Archive flag on byte11 bit7.</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>Current Extent</td>
+      <td>0 is first extent. There can be up to 128K bytes (8 logical extents) directly addressed by a single directory entry. <a href="http://www.cpm.z80.de/manuals/cpm22-m.pdf">Source</a></td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>Reserved</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>Extent High Byte</td>
+      <td>Not used.</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>Record Count (Number of 128 Byte Blocks)</td>
+      <td>Goes up to 128 (&amp;80).</td>
+    </tr>
+    <tr>
+      <td>16–31</td>
+      <td>Block IDs where to find the file data</td>
+      <td>1 byte is used per 1KB block.</td>
+    </tr>
+  </table>
+  <p><br></p>
+  <h4><span id="CAT.27art">CAT'art</span></h4>
+  <p>The catalog structure can be hacked by using ascii control characters (codes 0 to 31) to create decorated catalogs (CAT&#39;art).</p>
+  <p>CAT never loads and executes a boot sector. It just displays the chars of the files using &quot;TXT OUTPUT&quot; (#bb5a) which will execute control codes as well.</p>
+  <p>There were already tools from the 80ies for modifying a directory in a way that will display colourful chars placed at any location on the screen by adding dummy file entries with 0KB sizes. Or you hardcode it directly by yourself, which allows much more chars and effects.</p>
+  <p>The trick is to disable text output at the end of a filename to prevent printing file sizes/line feeds and enable it again at the beginning of the next filename; and you also have to use one hidden char for sorting them in the correct order.</p>
+  <p>See here for more details: <a href="http://cpc.sylvestre.org/technique/technique_catart1.html">All about CAT'arts creation (FR)</a></p>
+  <p><br></p>
+  <h4><span id="CP.2FM_terminology">CP/M terminology</span></h4>
+  <p><b>Record</b>: The basic unit of data access in CP/M, 128 bytes in size. This was the standard size for transferring data between memory and disk.</p>
+  <p><b>Block</b>: A group of records, 1 KB in size. Blocks were used to improve disk access efficiency by reading/writing multiple records at once.</p>
+  <p><b>Extent</b>: A group of blocks, 16 KB in size. CP/M used extents to manage file allocation, with each extent corresponding to a portion of a file on disk.</p>
+  <p><b>Sector</b>: The smallest physically addressable unit on a disk, 512 bytes in size on Amstrad CPC. CP/M accessed the disk at the sector level, though users typically worked with records.</p>
+  <p><br></p>
+  <h4><span id="File_Headers">File Headers</span></h4>
+  <p>Cassette files are divided into 2KB blocks (then subdivided in 256-byte segments + CRC), each block being preceded by a 64-byte header.</p>
+  <p>AMSDOS files are usually stored with a 128-byte <a href="https://www.cpcwiki.eu/index.php/AMSDOS_Header" title="AMSDOS Header">AMSDOS Header</a> (based on cassette header) but can also be headerless, depending on the contents of the file. Unprotected ASCII files do not have header.</p>
+  <p>CP/M files do not have AMSDOS headers.</p>
+  <p><br></p>
+  <h3><span id="Random_File_Access">Random File Access</span></h3>
+  <p>One of the major computing flaws of the Amstrad CPC machines has been the inability to handle simple Random Access Filing even when equipped with disc drives. The only way random access data handling was possible was if the program was written entirely in CP/M. <a href="https://cpcrulez.fr/applications_bureau-random_accesss_database.htm">Source</a></p>
+  <p>Nowadays, files can be random accessed in SymbOS, so you can always set the current file pointer to any position in a file and load any amount of data in one step from this position (in CP/M this is at least possible in 128byte steps, in Unidos also byte-based). <a href="https://www.cpcwiki.eu/forum/games/micro-machine-for-symbos-g9k/msg248806/#msg248806">Source</a></p>
+  <p><br></p>
+  <h2><span id="Custom_floppy_disk_formats">Custom floppy disk formats</span></h2>
+  <p>Usually single sided 40-track 3&quot; disk drives are used in CPCs. For practical purposes, 42 tracks could be used — the limit is specific to the drive and some support more tracks but 42 is a good maximum.</p>
+  <p>RSX programs exist on top of AMSDOS to get up to 208 KB of usable space per side, by using 42 tracks with 10 sectors per track.
+The problem with that is there is not much gap between sectors anymore, and so the diskette becomes very sensitive to rotation speed.</p>
+  <p>The FDC controller can be used to control 80-tracks and/or double sided drives, though AMSDOS doesn&#39;t support such formats. To use 80-track drives and/or dual-head drives, you need to use another CPC DOS instead of AMSDOS. The most popular one is <a href="https://www.cpcwiki.eu/index.php/ParaDOS" title="ParaDOS">ParaDOS</a>. It can handle up to 796 KB instead of 178 KB for AMSDOS and it supports 22 different disk file formats, including the three standard AMSDOS ones.</p>
+  <table>
+    <caption>Supported Formats in ParaDOS</caption>
+    <tr>
+      <th>Format</th>
+      <th>Capacity</th>
+      <th>Catalog</th>
+      <th>Type</th>
+      <th>Sectors/Track</th>
+      <th>Sectors</th>
+    </tr>
+    <tr>
+      <td>PARADOS 80</td>
+      <td>396k</td>
+      <td>128</td>
+      <td>SS</td>
+      <td>10</td>
+      <td>&amp;91-&amp;9a</td>
+    </tr>
+    <tr>
+      <td>PARADOS 41</td>
+      <td>203k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>10</td>
+      <td>&amp;81-&amp;8a</td>
+    </tr>
+    <tr>
+      <td>PARADOS 40D</td>
+      <td>396k</td>
+      <td>128</td>
+      <td>DS</td>
+      <td>10</td>
+      <td>&amp;a1-&amp;aa</td>
+    </tr>
+    <tr>
+      <td>ROMDOS D1</td>
+      <td>716k</td>
+      <td>128</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;01-&amp;09</td>
+    </tr>
+    <tr>
+      <td>ROMDOS D2</td>
+      <td>712k</td>
+      <td>256</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;21-&amp;29</td>
+    </tr>
+    <tr>
+      <td>ROMDOS D10</td>
+      <td>796k</td>
+      <td>128</td>
+      <td>DS</td>
+      <td>10</td>
+      <td>&amp;11-&amp;1a</td>
+    </tr>
+    <tr>
+      <td>ROMDOS D20</td>
+      <td>792k</td>
+      <td>256</td>
+      <td>DS</td>
+      <td>10</td>
+      <td>&amp;31-&amp;3a</td>
+    </tr>
+    <tr>
+      <td>ROMDOS D40</td>
+      <td>396k</td>
+      <td>128</td>
+      <td>SS</td>
+      <td>10</td>
+      <td>&amp;51-&amp;5a</td>
+    </tr>
+    <tr>
+      <td>S-DOS</td>
+      <td>396k</td>
+      <td>128</td>
+      <td>SS</td>
+      <td>10</td>
+      <td>&amp;71-&amp;7a</td>
+    </tr>
+    <tr>
+      <td>DATA (SS 40)</td>
+      <td>178k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>9</td>
+      <td>&amp;c1-&amp;c9</td>
+    </tr>
+    <tr>
+      <td>DATA (DS 40)</td>
+      <td>356k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;c1-&amp;c9 E</td>
+    </tr>
+    <tr>
+      <td>DATA (SS 80)</td>
+      <td>356k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>9</td>
+      <td>&amp;c1-&amp;c9 E</td>
+    </tr>
+    <tr>
+      <td>DATA (DS 80)</td>
+      <td>716k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;c1-&amp;c9 E</td>
+    </tr>
+    <tr>
+      <td>SYSTEM (SS 40)</td>
+      <td>169k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>9</td>
+      <td>&amp;41-&amp;49</td>
+    </tr>
+    <tr>
+      <td>SYSTEM (DS 40)</td>
+      <td>346k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;41-&amp;49 E</td>
+    </tr>
+    <tr>
+      <td>SYSTEM (SS 80)</td>
+      <td>346k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>9</td>
+      <td>&amp;41-&amp;49 E</td>
+    </tr>
+    <tr>
+      <td>SYSTEM (DS 80)</td>
+      <td>704k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>9</td>
+      <td>&amp;41-&amp;49 E</td>
+    </tr>
+    <tr>
+      <td>IBM (SS 40)</td>
+      <td>169k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>8</td>
+      <td>&amp;01-&amp;08</td>
+    </tr>
+    <tr>
+      <td>IBM (DS 40)</td>
+      <td>346k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>8</td>
+      <td>&amp;01-&amp;08 E</td>
+    </tr>
+    <tr>
+      <td>IBM (SS 80)</td>
+      <td>346k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>8</td>
+      <td>&amp;01-&amp;08 E</td>
+    </tr>
+    <tr>
+      <td>IBM (DS 80)</td>
+      <td>704k</td>
+      <td>64</td>
+      <td>DS</td>
+      <td>8</td>
+      <td>&amp;01-&amp;08 E</td>
+    </tr>
+    <tr>
+      <td>ULTRAFORM</td>
+      <td>203k</td>
+      <td>64</td>
+      <td>SS</td>
+      <td>9</td>
+      <td>&amp;10-&amp;19</td>
+    </tr>
+  </table>
+  <p>Legend: SS = Single-Sided, DS = Double-Sided.</p>
+  <p>Half of the original AMSDOS rom is occupied by <a href="https://www.cpcwiki.eu/index.php/Dr._Logo" title="Dr. Logo">Dr. Logo</a> from Digital Research. If you replace AMSDOS with ParaDOS, you will lose access to Dr. Logo.</p>
+  <p>There is also a special version of ParaDOS, called <a href="https://www.cpcwiki.eu/index.php/VaraDOS" title="VaraDOS">VaraDOS</a>, that supports the <a href="https://www.cpcwiki.eu/index.php/Vortex_Format" title="Vortex Format">Vortex Format</a>.</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/UniDOS" title="UniDOS">UniDOS</a> goes beyond and supports various mass-storage expansions, but also includes support for AMSDOS/ParaDOS floppy discs and tape.</p>
+  <p><br></p>
+  <h2><span id="FDC_Track_Format">FDC Track Format</span></h2>
+  <p>The 765 FDC only supports the single-density IBM 3740 track format and the double-density IBM System/34 track format, which are the defacto standards for floppy disks in most computer systems. These formats have been created by an IBM engineer named Alan Shugart (not to be confused with Amstrad&#39;s CEO, Alan Sugar).</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:FDC765_-_FM_and_MFM.png">[image: FDC765 - FM and MFM.png]</a></p>
+  <p>On Amstrad CPC, the MFM MODE pin of the FDC is not connected. So the FM mode is unusable.</p>
+  <p>On Amstrad CPC, an MFM track contains about 6250 raw bytes: 200 ms per track (at 300rpm) / 32 µs per byte (with a bit cell of 4µs). Fun fact: You can squeeze a few more bytes on disk by using a floppy drive that spins a little slower, and counting on the tolerance of the FDC to make that disk readable on unmodified floppy drives.</p>
+  <p>Notes:</p>
+  <ul>
+    <li>IAM signifies the beginning of a track.</li>
+    <li>IDAM marks the beginning of a sector&#39;s header.</li>
+    <li>DAM (or DDAM) marks the beginning of the actual data in a sector. Deleted data sectors are marked by an F8 byte instead of an FB byte.</li>
+    <li>In MFM encoding, IDAM and DAM are always preceded by three A1 bytes to help the FDC lock onto the data stream after a gap and accurately read the following datas. This is needed because MFM is more compact and harder to read than earlier encoding methods.</li>
+    <li>Gaps are necessary to accommodate variations in rotation speed between different drives and avoid overlapping.</li>
+  </ul>
+  <p><br></p>
+  <h3><span id="Gaps_Protection">Gaps Protection</span></h3>
+  <p>Gaps was a common method of protecting floppy disks against copying on the Amstrad CPC, particularly with French software houses such as <a href="https://www.cpcwiki.eu/index.php/Infogrames" title="Infogrames">Infogrames</a> and <a href="https://www.cpcwiki.eu/index.php/Loriciels" title="Loriciels">Loriciels</a>. It consists of writing specific values (other than the standard &amp;4E) in the separation area between 2 consecutive sectors.</p>
+  <p>When the protected program is launched, it checks if these special values (most often a string signature) are present. If they aren&#39;t, the program can then crash or reset the computer or format the disk – or in the case of some games, the player can play the game, but it will crash or freeze at some point.</p>
+  <p>The trick is that the 765 FDC can read the custom byte values in the gaps, but it cannot write them. This made it hard for people to make working copies of protected disks.</p>
+  <p><br></p>
+  <h3><span id="Weak_Sectors_Protection">Weak Sectors Protection</span></h3>
+  <p>Another common copy-protection scheme was using (fully or partially) unmagnetized sectors. The unmagnetized data would then appear as random values when read by the FDC.</p>
+  <p>When the protected program is launched, it reads these weak sectors multiple times. Due to their unstable nature, these sectors will return different data on each read. If the program detects this changing data, it recognizes the disk as an original and continues to run. If not, the program can then crash, reset the computer, etc.</p>
+  <p>The trick is that the FDC cannot unmagnetize portions of a sector or leave portions of a sector unmagnetized to recreate this effect on another floppy disk.</p>
+  <p><br></p>
+  <h3><span id="Error_Detection">Error Detection</span></h3>
+  <p>The FDC765 happens to use the exact same algorithm for error detection as the one the Amstrad firmware uses to check each 256-byte tape segments.</p>
+  <p>The CRC error-detecting code is initialised to &amp;FFFF. It is updated byte by byte and uses the CCITT-CRC16 algorithm. It is written after the ID and data fields of each sector in big-endian format (high byte first and then low byte).</p>
+  <p><br></p>
+  <h3><span id="FM_Encoding">FM Encoding</span></h3>
+  <p>FM (Frequency Modulation) encoding was one of the earliest methods used to store data on floppy disks by creating changes in the magnetic field, known as flux transitions, to represent binary data.</p>
+  <p>In FM encoding, each bit of data is divided into two distinct parts: a clock signal and a data signal. The clock signal is always present to indicate the timing, while the data signal only appears when the bit is a 1, and remains absent when the bit is a 0.</p>
+  <p>This constant clock pulse ensures that the FDC always knows where each bit begins and ends. For every bit of information written to the disk, there’s always one clock signal and, if the data is a 1, a data signal as well.</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:FM_encoding_scheme.png">[image: FM encoding scheme.png]</a></p>
+  <p>Legend: C=Clock, D=Data</p>
+  <p><br></p>
+  <h3><span id="MFM_Encoding">MFM Encoding</span></h3>
+  <p>MFM (Modified Frequency Modulation) was developed as a more efficient alternative to FM encoding. This method greatly reduces the number of transitions needed to represent data compared to FM.</p>
+  <p>If a cell contains a 1, the signal will be recorded in the middle of the cell. If a cell contains a 0, the signal will be recorded at the beginning of the cell, unless it was preceeded by a cell with a 1. If a signal is transmitted for a 0 cell, it is used as clock signal.</p>
+  <p>This clever encoding eliminates the need for separate clock signals for every bit, as they are implied by the data pattern. It allows the recording of double the density compared to FM without increasing the bit rate on the floppy material. Each bit cell has only half the size compared to FM.</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:MFM_encoding_scheme.png">[image: MFM encoding scheme.png]</a></p>
+  <p><br></p>
+  <h2><span id="HD_Floppy_Disks_on_CPC">HD Floppy Disks on CPC</span></h2>
+  <p>It is theoretically possible to use HD floppy disks (1.44MB) on CPC by using either a Gotek drive or Amiga HD floppy drives spinning at 150rpm. However, nobody has ever written a CPC DOS to make use of it.</p>
+  <p>On a real floppy drive, if you want to fit more sectors on the same track, you have 2 options: you can make the FDC run faster, or you can make the disk spin slower.</p>
+  <p>Normally, HD disks use a faster FDC (with an automatic switch between the slow and fast modes).</p>
+  <p>But, for example on Amiga systems with HD drives, they used floppy drives that spin slower for HD disks (150 rotations per minutes instead of 300) and this allow to use the same controller as before. By the time the floppy has done one complete rotation, you can write 18 sectors instead of just 9.</p>
+  <p>With a real PC HD floppy drive, this requires some mechanical modifications, and you may get into trouble if the spinning speed is not fast enough.</p>
+  <p>But with the Gotek, this is not a problem. You can have as many sectors as you want, and the Gotek will generate the index pulse (simulating the floppy completing a turn) after it has sent them all. So it is essentially emulating a floppy that turns very slowly. The FDC has no problems handling that, but you may need to be a bit more relaxed than usual with the timeouts, as it will be some time before the sector you need will pass in front of the drive head, and the index pulse will also be slower than usual.</p>
+  <p>On a Gotek drive, you can even simulate fantasy floppy disks with up to 255 cylinders, and the FDC will handle them perfectly fine.</p>
+  <p><br></p>
+  <h2><span id="Mass_Storage_via_FDC">Mass Storage via FDC</span></h2>
+  <p>The Gotek drive (with a FlashFloppy or HxC firmware) has a special direct access mode that allows it to be used as a poor&#39;s man hard drive, offering access to up to 32 GB of storage space. It is accessible via the track 255. <a href="https://hxc2001.com/download/floppy_drive_emulator/SDCard_HxC_Floppy_Emulator_Direct_Access_mode.pdf">Source</a></p>
+  <p>This is a great feature as it alleviates the need for another mass storage expansion. And the relative slowness of this solution (~15 KB/s) compared to a proper mass storage device (~130 KB/s with <a href="https://www.cpcwiki.eu/index.php/Symbiface_II" title="Symbiface II">Symbiface II</a>) is not much of an issue on Amstrad CPC.</p>
+  <p>This special Gotek direct access mode is supported in <a href="https://www.cpcwiki.eu/index.php/SymbOS" title="SymbOS">SymbOS</a>. <a href="https://www.cpcwiki.eu/forum/applications/symbos-with-hxc-direct-access-fat32-support/">Source</a></p>
+  <p><br></p>
+  <h2><span id="FDC_Block_Diagram">FDC Block Diagram</span></h2>
+  <p>The FDC chip is quite different from the other CPC chips. It contains its own internal CPU, ROM and RAM.</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:WDC37C65_block_diagram.png">[image: WDC37C65 block diagram.png]</a></p>
+  <p><br></p>
+  <h3><span id="Internal_details_of_the_chip">Internal details of the chip</span></h3>
+  <p>Internally this is a microcoded part with a primative controller of NEC’s own design.</p>
+  <p>Testing microcode embedded in a part can be troublesome. The uPD765 had a few extra gates associated with the DMA Request and DMA Ack pins.</p>
+  <p>Presenting a certain illegal combination here places the part into a “test” mode and allows the sequencer microcode to be output on the normal Data pins. The sequencer microcode is responsible for high level commands such as Read Track, Recalibrate, Format Track, or Write Data.</p>
+  <p>There is a similar test mode for the nano-code array which serializes data at the floppy disk head. <a href="https://hackaday.com/2012/08/13/taking-a-look-at-decapped-ics/#comment-734991">Source</a></p>
+  <p><br></p>
+  <h3><span id="Intel_8272_FDC">Intel 8272 FDC</span></h3>
+  <p>NEC uPD765 (or just D765) is exactly the same chip as the 8272. NEC and Intel cross-licensed a bunch of IP back in the day. <a href="https://forum.vcfed.org/index.php?threads/8272-fdc-to-8-drive-connections.45816/#post-557651">Source</a></p>
+  <p>The 8272/µPD765 was the result of a cross-licensing deal between NEC and Intel. It was essentially NEC design. <a href="https://classiccmp.org/mailman3/hyperkitty/list/cctalk@classiccmp.org/thread/MMWRWPGKWRVOLMUBIFQTZSCRRMF3YOXF/">Source</a></p>
+  <p><a href="https://scarybeastsecurity.blogspot.com/2020/11/reverse-engineering-forgotten-1970s.html">The decapped photos of Intel 8271, NEC D765 and Intel 8272 chips</a> prove that NEC D765 and Intel 8272 chips are identical.</p>
+  <p><br></p>
+  <h2><span id="Generic_System_Diagram">Generic System Diagram</span></h2>
+  <p>The Amstrad CPC and Amstrad Plus do not have a DMA controller associated with the FDC. And the clock runs at 4MHz instead of 8MHz.</p>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:FDC765_-_System_Diagram.png">[image: FDC765 - System Diagram.png]</a></p>
+  <p><br></p>
+  <h3><span id="Unconnected_Pins">Unconnected Pins</span></h3>
+  <p>The DRQ (14), INT (18), VCO SYNC (24), MFM MODE (26), US1 (28), and HEAD LOAD (36) pins are not connected. The TC (16) and RESET (1) pins are connected together. <a href="https://www.cpcwiki.eu/imgs/4/45/CPC6128_Disk_Interface_Schematic.png">Source</a></p>
+  <p>At the end of a successful read or write command, the program should send a <i>Terminal Count</i> (TC) signal to the FDC. However, in the CPC the TC pin isn&#39;t connected to the I/O bus, making it impossible for the program to confirm a correct operation. For that reason, the FDC will assume that the command has failed, and it&#39;ll return both Bit 6 in Status Register 0 and Bit 7 in Status Register 1 set. The program should ignore this error message.</p>
+  <p>The CPC doesn&#39;t support floppy DMA transfers, and the FDC&#39;s Interrupt signal isn&#39;t used in the CPC.</p>
+  <p>The FDC controller inside the CPC or in the <a href="https://www.cpcwiki.eu/index.php/Amstrad_External_Disk_Drive" title="Amstrad External Disk Drive">Amstrad DDI-1</a> expansion doesn&#39;t have the US1 pin connected. This means it can only select floppy drives 0 and 1, and not drives 2 and 3. And AMSDOS supports a maximum of two disk drives only.</p>
+  <p>However, the FDC in the <a href="https://www.cpcwiki.eu/index.php/Vortex_Disc_Drives" title="Vortex Disc Drives">Vortex disc interface</a> does have the US1 pin connected, and so it can manage up to 4 floppy drives.</p>
+  <p><br></p>
+  <h3><span id="ABBA_switch">ABBA switch</span></h3>
+  <p>The <a href="https://www.cpcwiki.eu/index.php/ABBA_switch" title="ABBA switch">ABBA switch</a> is a common hardware modification that allows users to swap between Drive A and Drive B.</p>
+  <p>On Amstrad CPC, some games and other software were designed to run specifically from Drive A, creating a problem when the disk you needed was in Drive B.</p>
+  <p>The ABBA switch resolved this issue by allowing you to &quot;swap&quot; the designation of the two drives. When the switch is activated, Drive A becomes Drive B, and vice versa, effectively swapping their roles.</p>
+  <p><br></p>
+  <h2><span id="PC_to_CPC_floppy_connector">PC to CPC floppy connector</span></h2>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:Cpc6128floppytopcfloppy.gif">[image: Cpc6128floppytopcfloppy.gif]</a></p>
+  <p><br></p>
+  <h3><span id="Ready_.2F_Disk_Changed_signal">Ready / Disk Changed signal</span></h3>
+  <p>This signal differs between floppy drives model:</p>
+  <ul>
+    <li>For 3inch floppy drives, it is a &quot;Ready&quot; signal (pin 26). The /RDY signal turns on when a disk is inserted and spinning in the drive, usually after detecting 2 or 3 index pulses, depending on the drive model. It turns off immediately if the disk is removed or the motor stops.</li>
+  </ul>
+  <ul>
+    <li>For PC 3.5inch floppy drives, it is a &quot;Disk Changed&quot; signal (pin 34). The /DSKCHG signal determines whether the same disk loaded during the previous disk access is still in the drive.</li>
+  </ul>
+  <p>The easiest solution to this issue is to force the Ready signal on the cable. However, the CPC will hang if you type the CAT command with no disk inserted (inserting a disk will unblock it).</p>
+  <p>Alternatively, you can <a href="https://www.cpcwiki.eu/index.php/Modify_PC_floppy_drives" title="Modify PC floppy drives">Modify PC floppy drives</a> to create a Ready signal, or use Amiga floppy drives, which already have this signal.</p>
+  <p>Gotek drives with FlashFloppy or HxC firmware can also be configured to simulate the Ready signal. Don&#39;t forget to use a proper floppy drive cable then, not the one commonly sold by CPC hobbyists with the Ready signal forced.</p>
+  <p><br></p>
+  <h3><span id="PC_Floppy_Drive_types">PC Floppy Drive types</span></h3>
+  <p>The IBM PC supports 3 standard diskette formats on a 5.25 inch drive:</p>
+  <ul>
+    <li>The earliest IBM PCs used single-sided, double density, 40 cylinders, 300 RPM,  floppy drives which yield a capacity of 160 KB per side. And MS-DOS 1.0 only supported single-sided floppy drives.</li>
+    <li>Double-sided floppy drives were introduced in the IBM PC in 1982 and are supported in MS-DOS 1.1. They originally had a capacity of 320 KB per diskette. MS-DOS 2.0 extended the capacity to 360 KB with a new disk format (9 sectors per track instead of 8). <a href="https://minuszerodegrees.net/5150/early/5150_early.htm">Source</a></li>
+    <li>A new floppy drive was introduced with the PC/AT in 1984. It is double sided, quad density, 80 cylinders, with a total capacity of 1.2 MB. The high density drive rotates at <b>360 RPM</b>, so only 15 sectors can be written on a track instead of 18.</li>
+  </ul>
+  <p>The IBM PS/2 introduced two standard 3.5 inch diskette formats:</p>
+  <ul>
+    <li>The first is a double sided, double density, 80 cylinders, format yielding a capacity of 720KB. The double density drive rotates at 300 RPM.</li>
+    <li>The other is double sided, quad density, 80 cylinders, with a total capacity of 1.44 MB. The high density drive rotates at 300 RPM.</li>
+  </ul>
+  <p>Fun fact: The original IBM PC didn’t have a hard drive, even as an option. And MS-DOS 1.x didn&#39;t have any support for hard drives either. Hard drives only became a thing with the introduction of the IBM PC/XT and MS-DOS 2.0 in 1983. But the floppy drive was not the only option to load programs on the original IBM PC. You could also use a tape deck, just like on Amstrad CPC. However, the tape port disappeared with the PC/XT. <a href="https://en.wikipedia.org/wiki/IBM_cassette_tape">Source</a></p>
+  <p><br></p>
+  <h2><span id="FDD_Block_Diagram">FDD Block Diagram</span></h2>
+  <p><a href="https://www.cpcwiki.eu/index.php/File:Floppy_Disk_Drive_-_Block_Diagram.png">[image: Floppy Disk Drive - Block Diagram.png]</a></p>
+  <p><br></p>
+  <h2><span id="Chip_Variants">Chip Variants</span></h2>
+  <h3><span id="IC_Models_used_in_CPC">IC Models used in CPC</span></h3>
+  <p>More than one manufacturer made 765 compatible ICs. These are the ones known to be used in the CPC by looking at pictures of CPC mainboards. All should operate almost identically.</p>
+  <ul>
+    <li>NEC D765AC <a href="https://www.cpcwiki.eu/imgs/3/3c/CPC664_Z70205_MC0005B_PCB_Top.jpg">Source</a></li>
+    <li>NEC D765AC-2 <a href="https://www.cpcwiki.eu/imgs/4/45/CPC6128_PCB_Top_%28Z70210_MC0009A%29.jpg">Source</a></li>
+    <li>UMC UM8272A <a href="https://www.cpcwiki.eu/imgs/f/f7/Amstrad_cpc_6128_azerty_%28f%29_placa2.jpg" title="Amstrad cpc 6128 azerty (f) placa2.jpg">Source</a></li>
+    <li>Zilog Z765APS <a href="https://www.cpcwiki.eu/imgs/f/fb/CPC6128_Z70290_MC0020C_PCB_Top.jpg">Source</a></li>
+    <li><a href="https://www.cpcwiki.eu/index.php/Zilog" title="Zilog">Zilog</a> Z0765A08PSC <a href="https://www.cpcwiki.eu/imgs/6/67/CPC6128_PCB_Top_%28Z70290_MC0020F%29.jpg">Source</a></li>
+  </ul>
+  <p>The following data seperators are used:</p>
+  <ul>
+    <li>FDC9216 <a href="https://www.cpcwiki.eu/imgs/4/45/CPC6128_PCB_Top_%28Z70210_MC0009A%29.jpg">Source</a></li>
+    <li>SED9420C <a href="https://www.cpcwiki.eu/imgs/3/3c/CPC6128_PCB_Top_%28Z70290_MC0020A%29.jpg">Source</a></li>
+  </ul>
+  <p>The CPC464, CPC472, 464 Plus and GX4000 are not equipped with a FDC chip.</p>
+  <p>All the floppy disk drive models used by Amstrad are referenced here: <a href="https://www.cpcwiki.eu/index.php/Amstrad_FDD_part">Amstrad FDD part</a></p>
+  <h3><span id="Other_Variants">Other Variants</span></h3>
+  <p>NEC has developed various successors to the original uPD765, such as the uPD72065, uPD72067, and uPD72069.</p>
+  <p>Intel has also produced successors of the 8272, such as the 82072, 82077 and 82078.</p>
+  <p>The КР1810ВГ72А is a Soviet clone of the Intel i8272. It is used in the <a href="https://www.cpcwiki.eu/index.php/Aleste_520EX" title="Aleste 520EX">Aleste 520EX</a> clone of the Amstrad CPC computer.</p>
+  <h3><span id="Competitors">Competitors</span></h3>
+  <p>The main competitor of the µPD765 FDC chip on the market was the WD179x FDC chip family. Its main differences are:</p>
+  <ul>
+    <li>the 765 has 3 scan commands, while the 179x has none.</li>
+    <li>the 765 has 5 status registers, while the 179x only has one.</li>
+    <li>the 765 has multi-byte &quot;command phase&quot;, while commands are issued to the 179x by writing a single byte to the Command Register, after having set parameters in its dedicated registers.</li>
+    <li>the 765 has multi-byte &quot;result phase&quot;, while the 179x has none. After a command completes, all the status information is contained in the Status Register as a single byte.</li>
+    <li>the 765 has drive select pins to directly select one of four floppy drives, while the 179x has none. Instead, external logic must be used to handle multiple drives.</li>
+    <li>the 765 only does standard track formats (preamble, marks and data fields), while the 179x will write anything you tell it in the write track (formatting a track) mode.</li>
+  </ul>
+  <p>Note: While the <a href="https://www.cpcwiki.eu/index.php/Oric-1/Atmos" title="Oric-1/Atmos">Oric</a> uses the same 3inch floppy disks as the Amstrad CPC, it uses the WD1773 (Jasmin) or WD1793 (Microdisc) FDC chip.</p>
+  <p><br></p>
+  <h2><span id="Datasheets">Datasheets</span></h2>
+  <ul>
+    <li><a href="https://www.cpcwiki.eu/imgs/c/cb/UPD765_App_Note_Mar79.pdf" title="UPD765 App Note Mar79.pdf"> NEC uPD765 Datasheet preliminary (1979)</a><a href="https://www.cpcwiki.eu/imgs/b/b3/D765_NEC.pdf" title="D765 NEC.pdf">Media:D765 NEC.pdf</a><a href="https://www.cpcwiki.eu/imgs/5/5c/UPD765-NEC.pdf" title="UPD765-NEC.pdf">Media:UPD765-NEC.pdf</a><a href="https://www.cpcwiki.eu/imgs/c/cd/Z765A_datasheet.pdf" title="Z765A datasheet.pdf">Media:Z765A datasheet.pdf</a> - uPD765 disc controller</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/5/57/Intel_8272A_Datasheet_preliminary_%281982%29.pdf" title="Intel 8272A Datasheet preliminary (1982).pdf">Media:Intel 8272A Datasheet preliminary (1982).pdf</a><a href="https://www.cpcwiki.eu/imgs/7/7c/Datasheet.hk_d8272a_2873060.pdf" title="Datasheet.hk d8272a 2873060.pdf">Intel 8272A Datasheet (1986)</a><a href="https://www.cpcwiki.eu/imgs/f/f4/Floppy_Disk_Controller%28FDC%29_UM8272A_UM8272A-4.pdf" title="Floppy Disk Controller(FDC) UM8272A UM8272A-4.pdf">Media:Floppy Disk Controller(FDC) UM8272A UM8272A-4.pdf</a> - Licensed clone of the uPD765</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/a/ac/WD37C65_datasheet.pdf" title="WD37C65 datasheet.pdf">Media:WD37C65 datasheet.pdf</a> - NEC 765 controller clone with onboard data seperator and AT/EISA compatibility</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/d/dc/TN6-1_9216_Floppy_Disk_Data_Separator_Jun82.pdf" title="TN6-1 9216 Floppy Disk Data Separator Jun82.pdf">Media:TN6-1 9216 Floppy Disk Data Separator Jun82.pdf</a><a href="https://www.cpcwiki.eu/imgs/c/c3/FDC9216_datasheet.PDF" title="FDC9216 datasheet.PDF">Media:FDC9216 datasheet.PDF</a><a href="https://www.cpcwiki.eu/imgs/b/bd/SED9420.pdf" title="SED9420.pdf">Media:SED9420.pdf</a> - Data separators</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/4/4f/DDI_Schematic.png" title="DDI Schematic.png">Media:DDI Schematic.png</a> - DDI-1 Schematic (disc interface for CPC464)</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/2/21/Panasonic-3_inch_Floppy_Drive_EME-150.pdf" title="Panasonic-3 inch Floppy Drive EME-150.pdf">Media:Panasonic-3 inch Floppy Drive EME-150.pdf</a><a href="https://www.cpcwiki.eu/imgs/9/9e/NEC_FD1035_Floppy.pdf" title="NEC FD1035 Floppy.pdf">Media:NEC_FD1035_Floppy.pdf</a> - Floppy disk drives</li>
+    <li><a href="https://www.cpcwiki.eu/imgs/5/52/Floppy_User_Guide.pdf" title="Floppy User Guide.pdf">Media:Floppy User Guide.pdf</a> - Floppy User Guide</li>
+  </ul>
+  <p><br></p>
+  <h2><span id="External_links">External links</span></h2>
+  <ul>
+    <li><a href="http://quasar.cpcscene.net/doku.php?id=assem:fdc">Quasar FDC documentation (in french)</a></li>
+    <li><a href="https://64nops.wordpress.com/2021/07/04/a-la-decouverte-du-fdc/">FDC blog articles (in french)</a></li>
+    <li><a href="https://www.cpc-power.com/cpcarchives/index.php?page=articles&amp;num=92">Floppy disk formats (in french)</a></li>
+    <li><a href="https://www.fvempel.nl/3bible.html">The 3inch bible</a></li>
+    <li><a href="https://info-coach.fr/atari/hardware/FD-Hard.php">Atari ST Floppy Drive hardware analysis</a></li>
+    <li><a href="https://map.grauw.nl/articles/low-level-disk/">MSX low-level disk storage article</a></li>
+    <li><a href="https://youtu.be/aoXr7Anr5DY">Réparation de lecteurs Amstrad CPC</a> by <a href="https://www.cpcwiki.eu/index.php?title=Rodrik_Studio&amp;action=edit&amp;redlink=1" title="Rodrik Studio (page does not exist)">Rodrik Studio</a></li>
+    <li><a href="https://youtu.be/-A-USMg9xvE">Un Gotek dans un CPC 6128 et du 5.25 aussi</a> by <a href="https://www.cpcwiki.eu/index.php?title=Rodrik_Studio&amp;action=edit&amp;redlink=1" title="Rodrik Studio (page does not exist)">Rodrik Studio</a></li>
+    <li><a href="https://youtu.be/QPFVfgaMv68">Les disquettes : Le fonctionnement</a> by <a href="https://www.cpcwiki.eu/index.php?title=Rodrik_Studio&amp;action=edit&amp;redlink=1" title="Rodrik Studio (page does not exist)">Rodrik Studio</a></li>
+    <li><a href="https://youtu.be/RMTYevdGH6I">Les protections et bien plus</a> by <a href="https://www.cpcwiki.eu/index.php?title=Rodrik_Studio&amp;action=edit&amp;redlink=1" title="Rodrik Studio (page does not exist)">Rodrik Studio</a></li>
+  </ul>
+  <p><br></p>
+
+</body>
+</html>

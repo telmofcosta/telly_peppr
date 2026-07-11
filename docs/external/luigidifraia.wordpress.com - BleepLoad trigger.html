@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Some insight on Bleepload trigger - local copy</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      max-width: 76em;
+      margin: 0 auto;
+      padding: 1em 1.5em 4em;
+      color: #222;
+      background: #fff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        color: #ddd;
+        background: #1a1a1a;
+      }
+
+      a {
+        color: #6cb4ff;
+      }
+
+      th {
+        background: #2a2a2a;
+      }
+
+      tr:nth-child(even) td {
+        background: #242424;
+      }
+
+      .banner {
+        background: #2a2a30;
+        border-color: #4a4a55;
+      }
+
+      code,
+      .hash,
+      pre {
+        background: #252525;
+      }
+
+      .toc {
+        background: #222;
+        border-color: #555;
+      }
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      line-height: 1.25;
+    }
+
+    h1 {
+      font-size: 1.7em;
+      margin: 0 0 .3em;
+    }
+
+    h2 {
+      font-size: 1.35em;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: .15em;
+      margin-top: 1.8em;
+    }
+
+    h3 {
+      font-size: 1.1em;
+      margin-top: 1.4em;
+    }
+
+    h4 {
+      font-size: 1.0em;
+      margin-top: 1.1em;
+    }
+
+    a {
+      color: #0645ad;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .banner {
+      background: #fffbea;
+      border: 1px solid #d4c97a;
+      padding: .8em 1.2em;
+      margin: 0 0 1.5em;
+      border-radius: 4px;
+      font-size: .95em;
+    }
+
+    .banner h1 {
+      margin-top: 0;
+    }
+
+    .banner dl {
+      margin: .4em 0 0;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: .15em .8em;
+    }
+
+    .banner dt {
+      font-weight: 600;
+    }
+
+    .banner dd {
+      margin: 0;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: .6em 0 1.4em;
+      font-size: .92em;
+    }
+
+    th,
+    td {
+      border: 1px solid #888;
+      padding: .25em .55em;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eee;
+      text-align: left;
+    }
+
+    tr:nth-child(even) td {
+      background: #f6f6f6;
+    }
+
+    .hash {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: .92em;
+      word-break: break-all;
+    }
+
+    code,
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f0f0f0;
+      border-radius: 3px;
+    }
+
+    code {
+      padding: .05em .25em;
+    }
+
+    pre {
+      padding: .5em .8em;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    blockquote {
+      border-left: 3px solid #aaa;
+      padding-left: 1em;
+      margin-left: 0;
+      color: #555;
+    }
+
+    .toc {
+      background: #f8f8f8;
+      border: 1px solid #aaa;
+      padding: .6em 1em;
+      display: inline-block;
+      margin: .5em 0 1.5em;
+    }
+
+    .toc ol,
+    .toc ul {
+      margin: .2em 0;
+      padding-left: 1.4em;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="banner">
+    <h1>Some insight on Bleepload trigger - local copy</h1>
+    <p>
+      This file is an offline mirror of
+      <a
+        href="https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/">https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/</a>,
+      kept under <code>docs/external/</code> so the ZX Spectrum emulator
+      project stays self-contained. The page content (every fact, table,
+      code listing, outbound link) is reproduced from the source; the
+      surrounding site chrome (navigation, ads, fonts, scripts, decorative
+      images) has been stripped per the rules in <code>LLM.md</code>.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a
+          href="https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/">https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/</a>
+      </dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Author(s) / contributors</dt>
+      <dd>Luigi Di Fraia</dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this local copy is not maintained.</dd>
+    </dl>
+  </div>
+
+  <div id="wrapper">
+    <div id="main">
+      <div id="container">
+        <div id="content">
+          <div id="post-10213">
+            <h2><a href="https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/">Some insight
+                on Bleepload Trigger</a></h2>
+            <div>
+              <span>Posted on</span>
+              <a href="https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/"
+                title="11:51 pm"><span>November 12, 2017</span>
+              </a>
+              <span>by</span>
+              <span><a href="https://luigidifraia.wordpress.com/author/luigidifraia/"
+                  title="View all posts by Luigi Di Fraia">Luigi Di Fraia</a></span>
+            </div>
+            <div>
+              <p>The “Bleepload Trigger” is an extra piece of data attached to the last “Bleepload” file in a chain that
+                provides instructions on the data deciphering process and on the code to execute after such process
+                completes.</p>
+              <p>So far TAPClean’s documentation wasn’t providing any further details about the structure of the 8 bytes
+                in a trigger segment, so I just filled in those details:</p>
+              <pre>2 bytes : Start address of cipher (LSBF)
+2 bytes : Start address of RAM to decipher (LSBF)
+2 bytes : End+1 address of RAM to decipher (LSBF)
+2 bytes : Execution address (LSBF, CPU jumps here after block is deciphered)
+</pre>
+              <p>Furthermore now TAPClean 0.37-pre9 decodes trigger blocks accordingly. As example, from “Bubble Bobble”
+                we have:</p>
+              <pre>---------------------------------
+Seq. no.: 210
+File Type: BLEEPLOAD TRIGGER
+Location: $52AA7 -&gt; $52AA7 -&gt; $52ADF -&gt; $532DE
+LA: $0000 EA: $0000 SZ: 0
+Pilot/Trailer Size: 0/2040
+Read Errors: 0
+Unoptimized Pulses: 0
+CRC32: 00000000
+ - Cipher Address : $0200
+ - Start Address : $1F00
+ - End Address : $7B00
+ - Exe Address : $4800</pre>
+              <p>For the time being, I am not extracting the contents of triggers to PRG files, hence not computing
+                their CRC-32 value, in order not to change the overall CRC-32 value for known tape images. However, I
+                shall do so at some point in future.<br>
+                What I am doing at the moment is to also flag read errors if they occur in a trigger block, which wasn’t
+                the case before the rewrite of the “Bleepload” scanner.</p>
+              <p>Finally, here’s some code from “Bubble Bobble” (within the last “Bleepload” file) that reads in the
+                trigger and uses it for data deciphering and code execution:</p>
+              <pre>*=$BF00
+
+        LDY #$00      
+BBF02   JSR S1DA6     ; Read byte
+        STA $0073,Y   ; Store in zero page, $73-$7A
+        INY           
+        CPY #$08      
+        BNE BBF02     ; Loop on all 8 bytes in a trigger
+
+...
+
+BBF38   LDA ($75),Y   
+        EOR ($A8),Y   ; Use the first page of the loader to decrypt
+        INC $A9       
+        EOR ($A8),Y   ; And the second page too
+        DEC $A9       
+
+        STY $7B       ; Save Y
+
+        PHA           
+        TYA           
+        AND #$3F      
+        TAY           
+        PLA           
+        EOR ($73),Y   ; Use the cipher too
+
+        LDY $7B       ; Restore Y
+        STA ($75),Y   
+
+        INY           
+        BNE BBF38     
+
+        INC $76       
+
+        LDA $76       
+        CMP $78       
+        BNE BBF38     
+
+... ; Loader's source code leftover
+
+        CLI           
+
+        JMP ($0079)   ; Use the execution address</pre>
+              <p>BTW, it’s in between two segments of code in the above listing that <a
+                  href="https://luigidifraia.wordpress.com/2017/11/08/more-bleepload-fun/">I found some leftover of the
+                  loader’s source code the other day</a>.</p>
+              <p>Happy days!</p>
+            </div>
+            <div id="entry-author-info">
+              <div id="author-description">
+                <h2>About Luigi Di Fraia</h2>
+                I am an AWS Technical Architect so I get to work with the latest technologies and open-source software.
+                However, in my private time I enjoy retro-computing.
+                <div id="author-link"><a href="https://luigidifraia.wordpress.com/author/luigidifraia/">
+                    View all posts by Luigi Di Fraia <span>→</span> </a></div>
+              </div>
+            </div>
+            <div>This entry was posted in <a
+                href="https://luigidifraia.wordpress.com/category/retrocomputing-2/">Retrocomputing</a>, <a
+                href="https://luigidifraia.wordpress.com/category/technical/">Technical</a> and tagged <a
+                href="https://luigidifraia.wordpress.com/tag/commodore-64/">Commodore 64</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/dumping/">dumping</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/games/">games</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/preservation/">preservation</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/retrocomputing/">retrocomputing</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/software/">software</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/tapclean/">TAPClean</a>, <a
+                href="https://luigidifraia.wordpress.com/tag/tapes/">tapes</a>. Bookmark the <a
+                href="https://luigidifraia.wordpress.com/2017/11/12/some-insight-on-bleepload-trigger/"
+                title="Permalink to Some insight on Bleepload Trigger">permalink</a>.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="footer">
+      <div id="colophon">
+        <div id="site-info"><a href="https://luigidifraia.wordpress.com/" title="Luigi Di Fraia's e-Footsteps">
+            Luigi Di Fraia's e-Footsteps </a></div>
+        <div id="site-generator"><a href="https://wordpress.com/?ref=footer_blog">Blog at WordPress.com.</a></div>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

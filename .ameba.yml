@@ -1,0 +1,23 @@
+# Ameba configuration. See https://github.com/crystal-ameba/ameba
+
+# Throw-away scratch scripts live under `tmp/`; lint shouldn't enforce
+# production-grade style there.
+Excluded:
+  - tmp/**
+
+Layout/LineLength:
+  Enabled: true
+  MaxLength: 120
+
+# Spec code uses `not_nil!` to assert preconditions verified by adjacent
+# `should_not be_nil` checks - the alternative (`.try { |s| ... }` blocks)
+# obscures the assertion structure.
+Lint/NotNil:
+  Excluded:
+    - spec/**/*.cr
+
+# `src/gui/bindings/imgui.cr` exposes the cimgui C API verbatim - constant
+# names must match the C symbols so users can cross-reference Dear ImGui docs.
+Naming/ConstantNames:
+  Excluded:
+    - src/gui/bindings/imgui.cr

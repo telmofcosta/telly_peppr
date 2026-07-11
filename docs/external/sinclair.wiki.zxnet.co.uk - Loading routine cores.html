@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loading routine &quot;cores&quot; - local copy</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      max-width: 76em;
+      margin: 0 auto;
+      padding: 1em 1.5em 4em;
+      color: #222;
+      background: #fff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        color: #ddd;
+        background: #1a1a1a;
+      }
+
+      a {
+        color: #6cb4ff;
+      }
+
+      th {
+        background: #2a2a2a;
+      }
+
+      tr:nth-child(even) td {
+        background: #242424;
+      }
+
+      .banner {
+        background: #2a2a30;
+        border-color: #4a4a55;
+      }
+
+      code,
+      .hash,
+      pre {
+        background: #252525;
+      }
+
+      .toc {
+        background: #222;
+        border-color: #555;
+      }
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      line-height: 1.25;
+    }
+
+    h1 {
+      font-size: 1.7em;
+      margin: 0 0 .3em;
+    }
+
+    h2 {
+      font-size: 1.35em;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: .15em;
+      margin-top: 1.8em;
+    }
+
+    h3 {
+      font-size: 1.1em;
+      margin-top: 1.4em;
+    }
+
+    h4 {
+      font-size: 1.0em;
+      margin-top: 1.1em;
+    }
+
+    a {
+      color: #0645ad;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .banner {
+      background: #fffbea;
+      border: 1px solid #d4c97a;
+      padding: .8em 1.2em;
+      margin: 0 0 1.5em;
+      border-radius: 4px;
+      font-size: .95em;
+    }
+
+    .banner h1 {
+      margin-top: 0;
+    }
+
+    .banner dl {
+      margin: .4em 0 0;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: .15em .8em;
+    }
+
+    .banner dt {
+      font-weight: 600;
+    }
+
+    .banner dd {
+      margin: 0;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: .6em 0 1.4em;
+      font-size: .92em;
+    }
+
+    th,
+    td {
+      border: 1px solid #888;
+      padding: .25em .55em;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eee;
+      text-align: left;
+    }
+
+    tr:nth-child(even) td {
+      background: #f6f6f6;
+    }
+
+    .hash {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: .92em;
+      word-break: break-all;
+    }
+
+    code,
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f0f0f0;
+      border-radius: 3px;
+    }
+
+    code {
+      padding: .05em .25em;
+    }
+
+    pre {
+      padding: .5em .8em;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    blockquote {
+      border-left: 3px solid #aaa;
+      padding-left: 1em;
+      margin-left: 0;
+      color: #555;
+    }
+
+    .toc {
+      background: #f8f8f8;
+      border: 1px solid #aaa;
+      padding: .6em 1em;
+      display: inline-block;
+      margin: .5em 0 1.5em;
+    }
+
+    .toc ol,
+    .toc ul {
+      margin: .2em 0;
+      padding-left: 1.4em;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="banner">
+    <h1>Loading routine &quot;cores&quot; - local copy</h1>
+    <p>
+      This file is an offline mirror of
+      <a
+        href="https://sinclair.wiki.zxnet.co.uk/wiki/Loading_routine_%22cores%22">https://sinclair.wiki.zxnet.co.uk/wiki/Loading_routine_%22cores%22</a>,
+      kept under <code>docs/external/</code> so the ZX Spectrum emulator
+      project stays self-contained. The page content (every fact, table,
+      code listing, outbound link) is reproduced from the source; the
+      surrounding site chrome (navigation, ads, fonts, scripts, decorative
+      images) has been stripped per the rules in <code>LLM.md</code>.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a
+          href="https://sinclair.wiki.zxnet.co.uk/wiki/Loading_routine_%22cores%22">https://sinclair.wiki.zxnet.co.uk/wiki/Loading_routine_%22cores%22</a>
+      </dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Author(s) / contributors</dt>
+      <dd>Sinclair Wiki (zxnet.co.uk) contributors</dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this local copy is not maintained.</dd>
+    </dl>
+  </div>
+
+  <div lang="en-GB">
+    <p>This page documents the &quot;core&quot; of the loading routine used in the various turboloaders: the part of the
+      loader which actually finds an edge from the tape.</p>
+    <div id="toc">
+      <div lang="en-GB">
+        <h2 id="mw-toc-heading">Contents</h2>
+        <span>
+          <label></label>
+        </span>
+      </div>
+      <ul>
+        <li><a href="#ROM_loader"><span>1</span> <span>ROM loader</span></a></li>
+        <li>
+          <a href="#Turboloaders"><span>2</span><span>Turboloaders</span></a>
+          <ul>
+            <li><a href="#Speedlock"><span>2.1</span> <span>Speedlock</span></a></li>
+            <li>
+              <a href="#Alkatraz"><span>2.2</span><span>Alkatraz</span></a>
+              <ul>
+                <li><a href="#%22Variant%22_Alkatraz"><span>2.2.1</span> <span>"Variant" Alkatraz</span></a></li>
+              </ul>
+            </li>
+            <li><a href="#Bleepload"><span>2.3</span> <span>Bleepload</span></a></li>
+            <li><a href="#Microsphere"><span>2.4</span> <span>Microsphere</span></a></li>
+            <li><a href="#Paul_Owens"><span>2.5</span> <span>Paul Owens</span></a></li>
+            <li><a href="#Dinaload"><span>2.6</span> <span>Dinaload</span></a></li>
+            <li>
+              <a href="#Search_Loader"><span>2.7</span><span>Search Loader</span></a>
+              <ul>
+                <li><a href="#%22Variant%22_Search_Loader"><span>2.7.1</span> <span>"Variant" Search Loader</span></a>
+                </li>
+              </ul>
+            </li>
+            <li><a href="#Digital_Integration"><span>2.8</span> <span>Digital Integration</span></a></li>
+          </ul>
+        </li>
+        <li><a href="#Emulation"><span>3</span> <span>Emulation</span></a></li>
+      </ul>
+    </div>
+    <h2><span id="ROM_loader">ROM loader</span></h2>
+    <p>The basis for every loading routine out there, this is the one found in the Spectrum ROM (at 05ED). The
+      <code>LD-SAMPLE</code> name is taken from Logan and O&#39;Hara&#39;s <i>The Complete Spectrum ROM Disassembly</i>.
+    </p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           RRA
+           RET NC
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>This routine is used unchanged (just copied elsewhere in memory) by a large number of turboloaders, for example
+      <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1196">Cybernoid</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1235">Dan Dare</a>.
+    </p>
+    <h2><span id="Turboloaders">Turboloaders</span></h2>
+    <p>The names given to each of these loading routines are not meant to imply that loaders was the first to use the
+      specific loading loop; it is the most common usage of the loading loop, or just the first place that it was seen
+      by the authors of this page.</p>
+    <h3><span id="Speedlock">Speedlock</span></h3>
+    <p>The <a href="https://en.wikipedia.org/wiki/Speedlock" title="wikipedia:Speedlock">Speedlock loader</a>, used in
+      huge numbers of games, for example <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1217">Daley
+        Thompson's Decathlon</a> and <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=2259">Head over
+        Heels</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           RRA
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>This is essentially identical to the ROM loader, but just without the <code>RET NC</code> which aborts if space
+      is pressed during the ROM loading routine.</p>
+    <h3><span id="Alkatraz">Alkatraz</span></h3>
+    <p>The Alkatraz loader, used in games like <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=41">720°</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=996">Cobra</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           JR NZ,LD-SAMPLE2
+           JP &lt;somewhere else&gt;
+LD-SAMPLE2 IN A,(FE)
+           RRA
+           RET Z
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>This again isn&#39;t that different from the ROM loader; the minor changes are:</p>
+    <ul>
+      <li>Inverting the &quot;no edge found&quot; condition</li>
+      <li>Using a <code>JP</code> if an edge is not found rather than a <code>RET</code></li>
+      <li>Not setting the high byte of the <code>IN</code> - this isn&#39;t critical as it affects only which keyboard
+        half-rows are scanned</li>
+      <li>Replacing the RET NC with a RET Z. I <i>think</i> this makes it essentially a no-op unless lots of keys are
+        pressed at once.</li>
+    </ul>
+    <h4><span id=".22Variant.22_Alkatraz"></span><span id='"Variant"_Alkatraz'>"Variant" Alkatraz</span></h4>
+    <p>A very close variant of the Alkatraz loader, seen only in three late era Spectrum games: <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1993">Gauntlet III</a>, <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=3567">Out Run Europa</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=4421">Shadow Dancer</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           JR NZ,LD-SAMPLE2
+           RET
+LD-SAMPLE2 IN A,(FE)
+           RRA
+           RET Z
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>This actually makes the Alkatraz routine closer to the original ROM code as it now uses a <code>RET</code> to
+      exit in the &quot;no edge found&quot; case.</p>
+    <h3><span id="Bleepload">Bleepload</span></h3>
+    <p>The <a href="https://web.archive.org/web/20200107191158/birdsanctuary.co.uk/bleepload/">Bleepload</a> routine,
+      used in lots of Firebird games, for example <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=722">Bubble Bobble</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=4867">Starglider 2</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           RRA
+           NOP
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>This is just the ROM routine, but with the &quot;space pressed&quot; check explicitly replaced with a
+      <code>NOP</code>.
+    </p>
+    <h3><span id="Microsphere">Microsphere</span></h3>
+    <p>Used in a few Microsphere games, for instance <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1055">Contact Sam Cruise</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=4549">Skool Daze</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           RRA
+           AND A
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>Another very close variant on the ROM loader, this time replacing the <code>RET NC</code> with the
+      <code>NOP</code>-equivalent <code>AND A</code>.
+    </p>
+    <h3><span id="Paul_Owens">Paul Owens</span></h3>
+    <p>Used in some Ocean games, for example <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=903">Chase
+        H.Q.</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           RRA
+           RET Z
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>Again just a one-byte change from the ROM loader, replacing the <code>RET NC</code> with Alkatraz&#39;s
+      <code>RET Z</code>.
+    </p>
+    <h3><span id="Dinaload">Dinaload</span></h3>
+    <p>Used by Dinamic, for example in <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=295">Astro
+        Marine Corps</a> and <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=1863">Freddy Hardest en
+        Manhattan Sur</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,FF
+           IN A,(FE)
+           RRA
+           RET NC
+           XOR C
+           AND 20
+           JR Z,LD-SAMPLE
+</pre>
+    <p>Yet another one-byte change from the ROM loader, this time ensuring that no keyboard half-rows are read, meaning
+      the <code>RET NC</code> will never trigger.</p>
+    <h3><span id="Search_Loader">Search Loader</span></h3>
+    <p>Used in <a href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=584">Blood Brothers</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=978">City Slicker</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,00
+           IN A,(FE)
+           XOR C
+           AND 40
+           RET C
+           NOP
+           JR Z,LD-SAMPLE
+</pre>
+    <p>The first loader which is actually non-trivially different from the ROM loader. The changes here:</p>
+    <ul>
+      <li>Setting the high byte of the <code>IN</code> to be zero - this causes every keyboard half-row to be read. This
+        is unimportant as all five low bits are masked out later.</li>
+      <li>Dropping the <code>RRA</code> of the ROM loader - as we&#39;re not checking for any keys being pressed, no
+        need to shift the byte around. This means the EAR bit stays in bit 6 rather than being shifted to bit 5 so the
+        <code>AND</code> changes as well.
+      </li>
+      <li>The <code>RET C</code> is a no-op as <code>AND</code> explicitly clears the carry flag.</li>
+    </ul>
+    <p>This code has fairly obviously been constructed to have exactly the same runtime as the ROM code, which explains
+      the always failing <code>RET C</code> and <code>NOP</code> (which replaces the <code>RRA</code> of the ROM
+      routine). All the variants which replace the <code>RET NC</code> with a <code>NOP</code> or similar actually have
+      a different runtime as a failing conditional <code>RET</code> is the <i>only</i> Z80 instruction which takes 5
+      t-states.</p>
+    <h4><span id=".22Variant.22_Search_Loader"></span><span id='"Variant"_Search_Loader'>"Variant" Search Loader</span>
+    </h4>
+    <p>Used by some late era Gremlin games; so far seen only in <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=2937">Lotus Esprit Turbo Challenge</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=4660">Space Crusade</a>.</p>
+    <pre>LD-SAMPLE  INC B
+           RET Z
+           LD A,7F
+           IN A,(FE)
+           XOR C
+           AND 40
+           JR Z,LD-SAMPLE
+</pre>
+    <p>While this maintains the distinctive <code>AND 40</code> of the Search Loader, I suspect it&#39;s actually an
+      independent derivation.</p>
+    <h3><span id="Digital_Integration">Digital Integration</span></h3>
+    <p>Unsurprisingly enough, used by Digital Integration in some of their games, for example <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=305">ATF</a> and <a
+        href="https://spectrumcomputing.co.uk/index.php?cat=96&amp;id=5317">Tomahawk</a>.</p>
+    <pre>LD-SAMPLE  DEC B
+           RET Z
+           IN A,(FE)
+           XOR C
+           AND 40
+           JP Z,LD-SAMPLE
+</pre>
+    <p>This loader has two points of note: it inverts the counter (which just requires the flip of a condition outside
+      this loop when working out whether it&#39;s a long or short pulse), and it&#39;s probably the minimal loop which
+      is possible while still being anything even vaguely similar to the ROM loader.</p>
+    <h2><span id="Emulation">Emulation</span></h2>
+    <p><a href="http://fuse-emulator.sourceforge.net/">Fuse</a> pattern matches for the above cores to implement its
+      &quot;accelerate loaders&quot; feature.</p>
+  </div>
+
+</body>
+
+</html>

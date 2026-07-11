@@ -1,0 +1,5 @@
+require "./spectrum"
+require "./api/framebuffer"
+require "./api/debugger"
+require "./api/tape_trace"
+require "./api/emulator"

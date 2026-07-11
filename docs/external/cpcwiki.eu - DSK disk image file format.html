@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Format: DSK disk image file format - local copy</title>
+  <style>
+:root { color-scheme: light dark; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  max-width: 76em;
+  margin: 0 auto;
+  padding: 1em 1.5em 4em;
+  color: #222;
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  body { color: #ddd; background: #1a1a1a; }
+  a { color: #6cb4ff; }
+  th { background: #2a2a2a; }
+  tr:nth-child(even) td { background: #242424; }
+  .banner { background: #2a2a30; border-color: #4a4a55; }
+  code, .hash, pre { background: #252525; }
+  .toc { background: #222; border-color: #555; }
+}
+h1, h2, h3, h4 { line-height: 1.25; }
+h1 { font-size: 1.7em; margin: 0 0 .3em; }
+h2 { font-size: 1.35em; border-bottom: 1px solid #ccc; padding-bottom: .15em; margin-top: 1.8em; }
+h3 { font-size: 1.1em; margin-top: 1.4em; }
+h4 { font-size: 1.0em; margin-top: 1.1em; }
+a { color: #0645ad; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.banner {
+  background: #fffbea;
+  border: 1px solid #d4c97a;
+  padding: .8em 1.2em;
+  margin: 0 0 1.5em;
+  border-radius: 4px;
+  font-size: .95em;
+}
+.banner h1 { margin-top: 0; }
+.banner dl {
+  margin: .4em 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .15em .8em;
+}
+.banner dt { font-weight: 600; }
+.banner dd { margin: 0; }
+table { border-collapse: collapse; margin: .6em 0 1.4em; font-size: .92em; }
+th, td { border: 1px solid #888; padding: .25em .55em; vertical-align: top; }
+th { background: #eee; text-align: left; }
+tr:nth-child(even) td { background: #f6f6f6; }
+.hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; word-break: break-all; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0f0f0; border-radius: 3px; }
+code { padding: .05em .25em; }
+pre { padding: .5em .8em; overflow-x: auto; white-space: pre; }
+blockquote { border-left: 3px solid #aaa; padding-left: 1em; margin-left: 0; color: #555; }
+.toc {
+  background: #f8f8f8;
+  border: 1px solid #aaa;
+  padding: .6em 1em;
+  display: inline-block;
+  margin: .5em 0 1.5em;
+}
+.toc ol, .toc ul { margin: .2em 0; padding-left: 1.4em; }
+  </style>
+</head>
+<body>
+
+  <div class="banner">
+    <h1>Format: DSK disk image file format - local copy</h1>
+    <p>
+      This file is an offline mirror of
+      <a href="https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format">https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format</a>,
+      kept under <code>docs/external/</code> so the ZX Spectrum emulator
+      project stays self-contained. The page content (every fact, table,
+      code listing, outbound link) is reproduced from the source; the
+      surrounding site chrome (navigation, ads, fonts, scripts, decorative
+      images) has been stripped per the rules in <code>LLM.md</code>.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a href="https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format">https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format</a></dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Author(s) / contributors</dt>
+      <dd>CPCWiki contributors (MediaWiki)</dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this local copy is not maintained.</dd>
+    </dl>
+  </div>
+
+  <div>
+    <center><i><b>This article originally came from Kevin Thackers' archive at <a href="http://www.cpctech.org.uk/">http://www.cpctech.org.uk</a>.</b></i></center>
+  </div>
+  <div id="toc">
+    <div id="toctitle">
+      <h2>Contents</h2>
+    </div>
+    <ul>
+      <li>
+        <a href="#Disk_image_file_format"><span>1</span><span>Disk image file format</span></a>
+        <ul>
+          <li><a href="#Disc_Information_block"><span>1.1</span> <span>Disc Information block</span></a></li>
+          <li>
+            <a href="#Track_Information_Block"><span>1.2</span><span>Track Information Block</span></a>
+            <ul>
+              <li><a href="#Sector_info"><span>1.2.1</span> <span>Sector info</span></a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#General_format"><span>1.3</span><span>General format</span></a>
+            <ul>
+              <li><a href="#Single_sided_DSK_images"><span>1.3.1</span> <span>Single sided DSK images</span></a></li>
+              <li><a href="#Double_sided_DSK_images"><span>1.3.2</span> <span>Double sided DSK images</span></a></li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+      <li>
+        <a href="#Extended_DSK_image_definition"><span>2</span><span>Extended DSK image definition</span></a>
+        <ul>
+          <li><a href="#Extended_DiSK_Format_.28Rev.5.29"><span>2.1</span> <span>Extended DiSK Format (Rev.5)</span></a></li>
+          <li><a href="#DISK_INFORMATION_BLOCK"><span>2.2</span> <span>DISK INFORMATION BLOCK</span></a></li>
+          <li><a href="#TRACK_OFFSET_TABLE"><span>2.3</span> <span>TRACK OFFSET TABLE</span></a></li>
+          <li><a href="#TRACK_INFORMATION_BLOCK_2"><span>2.4</span> <span>TRACK INFORMATION BLOCK</span></a></li>
+          <li><a href="#SECTOR_INFORMATION_LIST"><span>2.5</span> <span>SECTOR INFORMATION LIST</span></a></li>
+          <li><a href="#Extensions_to_the_above_specification"><span>2.6</span> <span>Extensions to the above specification</span></a></li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+  <h1><span id="Disk_image_file_format">Disk image file format</span></h1>
+  <p>This document describes the standard disk image format. It has the file extension &quot;.DSK&quot;.</p>
+  <h2><span id="Disc_Information_block">Disc Information block</span></h2>
+  <p>The &quot;Disc Information block&quot; is always at offset 0 in the disk image file. If track data exists, then this will immediately follow the Disc Information Block and will start at offset &amp;100 in the disc image file.</p>
+  <p>The &quot;Disc Information block&quot; has the following structure:</p>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00-21</td>
+      <td>&quot;MV - CPCEMU Disk-File\r\nDisk-Info\r\n&quot;</td>
+      <td>34</td>
+    </tr>
+    <tr>
+      <td>22-2f</td>
+      <td>name of creator</td>
+      <td>14</td>
+    </tr>
+    <tr>
+      <td>30</td>
+      <td>number of tracks</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>31</td>
+      <td>number of sides</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>32-33</td>
+      <td>size of a track (little endian; low byte followed by high byte)</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>34-ff</td>
+      <td>not used (0)</td>
+      <td>204</td>
+    </tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>Track 0 (or Track 0 side 0 for double sided disks) immediatly follows the Disk Information Block, and is at offset &amp;100 in the disk image.</li>
+    <li>&quot;MV - CPC&quot; must be present, because it is used to identify the file as a disk image. It is sufficient to check this to identify the file as being a disk image.</li>
+    <li>&quot;\r&quot; is the C programming language equivalent of ASCII character 13.</li>
+    <li>&quot;\n&quot; is the C programming language equivalent of ASCII character 10.</li>
+    <li><b>All</b> tracks must be the same size.</li>
+    <li>&quot;size of track&quot; is used to calculate the location of the data for a chosen track.</li>
+    <li>&quot;size of track&quot; includes the &amp;100 byte Track Information Block.</li>
+    <li><b>All</b> tracks must have a &quot;Track Information Block&quot;</li>
+    <li>track lengths are stored in the same order as the tracks in the image e.g. In the case of a double sided disk: Track 0 side 0, Track 0 side 1, Track 1 side 0 etc...</li>
+    <li>The track blocks are stored in increasing order 0..number of tracks, with alternating sides interleaved if the disc image describes a double sided disk. e.g. if the disk image represents a double sided disk, the order of tracks is: track 0 side 0, track 0 side 1, track 1 side 0, track 1 side 1.... track (number of tracks-1) side 0, track (number of tracks-1) side 1 The tracks are <b>always</b> ordered in this way regardless of the disc-format described by the disc image.</li>
+    <li>
+      A standard disk image can be used to describe a copy-protected disk, but will often result in a file which is larger than the same disk described by a extended disk image. For a standard disk image to represent a copy-protected disk:
+      <ul>
+        <li>All track sizes in the standard disk image must be the same. This value therefore would be the size of the largest track, and other tracks would have unused space in them.</li>
+        <li>All sector sizes within each track must be the same size, but not necessarily the same size as the sectors for another track. If a track contained different sized sectors, the size of the largest sector should be used. This would result in some wasted space.</li>
+      </ul>
+    </li>
+  </ul>
+  <h2><span id="Track_Information_Block">Track Information Block</span></h2>
+  <p>Each Track Block comprises a Track Information Block and sector data. The sector data is always at an offset of &amp;100 bytes from the start of the track block. The data for the next track in the disc image immediatly follows the data for the current track.</p>
+  <p>The first Track Block is located at offset &amp;100 in the disk image file. The track block starts with the Track Information Block and has this form.</p>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00 - 0b</td>
+      <td>&quot;Track-Info\r\n&quot;</td>
+      <td>12</td>
+    </tr>
+    <tr>
+      <td>0c - 0f</td>
+      <td>unused</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>track number</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>side number</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>12 - 13</td>
+      <td>unused</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>sector size</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>number of sectors</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>16</td>
+      <td>GAP#3 length</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>17</td>
+      <td>filler byte</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>18 - xx</td>
+      <td>Sector Information List</td>
+      <td>xx</td>
+    </tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>&quot;number of sectors&quot; is used to identify the number of valid entries in the sector information list.</li>
+    <li>&quot;sector size&quot; parameter is used to calculate the location of each sector&#39;s data. Therefore, The data allocated for each sector must be the same. If the track contains different sized sectors, then the data allocated must be the size of the biggest sector. The &quot;sector size&quot; parameter is used to calculate the location of the sector data. Note that sector size&#39;s unit is 256-bytes. So, a sector size of 2, translates to 256 &lt;&lt; (2-1), or 512 bytes.</li>
+    <li>Sector data always follows Track Information Block at offset &amp;100 from the start of the track information block.</li>
+    <li>Sector data is stored in the same order as the sectors in the sector info block.</li>
+  </ul>
+  <h3><span id="Sector_info">Sector info</span></h3>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00</td>
+      <td>track (equivalent to C parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>01</td>
+      <td>side (equivalent to H parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>02</td>
+      <td>sector ID (equivalent to R parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>03</td>
+      <td>sector size (equivalent to N parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>04</td>
+      <td>FDC status register 1 (equivalent to NEC765 ST1 status register)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>05</td>
+      <td>FDC status register 2 (equivalent to NEC765 ST2 status register)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>06 - 07</td>
+      <td>notused (0)</td>
+      <td>2</td>
+    </tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>
+      The following bits are used from NEC765 status register 1:
+      <ul>
+        <li>b7 EN (End of Cylinder)</li>
+        <li>b5 DE (Data Error)</li>
+        <li>b2 ND (No Data)</li>
+        <li>b0 MA (Missing Address Mark)</li>
+      </ul>
+    </li>
+    <li>
+      The following bits are used from NEC765 status register 2:
+      <ul>
+        <li>b6 CM (Control Mark)</li>
+        <li>b5 DD (Data Error in Data field)</li>
+        <li>b0 MD (Missing address Mark in Data field)</li>
+      </ul>
+    </li>
+    <li>For 8k Sectors (N=&quot;6&quot;), only 1800h bytes is stored.</li>
+  </ul>
+  <h2><span id="General_format">General format</span></h2>
+  <h3><span id="Single_sided_DSK_images">Single sided DSK images</span></h3>
+  <ul>
+    <li>Disc Information Block</li>
+    <li>
+      Track 0 data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data</li>
+      </ul>
+    </li>
+    <li>
+      Track 1 data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data . . . .</li>
+      </ul>
+    </li>
+    <li>
+      Track (number_of_tracks-1) data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data</li>
+      </ul>
+    </li>
+  </ul>
+  <h3><span id="Double_sided_DSK_images">Double sided DSK images</span></h3>
+  <ul>
+    <li>Disc Information Block</li>
+    <li>
+      Track 0 side 0 data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data</li>
+      </ul>
+    </li>
+    <li>
+      Track 0 side 1 data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data . . . .</li>
+      </ul>
+    </li>
+    <li>
+      Track (number_of_tracks-1) side 1 data
+      <ul>
+        <li>Track Information Block</li>
+        <li>Sector data</li>
+      </ul>
+    </li>
+  </ul>
+  <p><br></p>
+  <h1><span id="Extended_DSK_image_definition">Extended DSK image definition</span></h1>
+  <p>The extended DSK image is a file designed to describe copy-protected floppy disk software. It&#39;s definition was defined by Marco Vieth, Ulrich Doewich and Kevin Thacker.</p>
+  <p>This format has been widely adopted and is one of the major file formats used (the other major format is the standard disk image with the &quot;MV - CPC&quot; identifier).</p>
+  <p>The extended disk image format should be used for copy-protected disc software, or in place of a standard disk image if the resulting image is smaller than in the standard disk image form.</p>
+  <h2><span id="Extended_DiSK_Format_.28Rev.5.29">Extended DiSK Format (Rev.5)</span></h2>
+  <p>The disc image has the following format:</p>
+  <table>
+    <tr>
+      <td>DISK INFORMATION BLOCK (256 bytes)</td>
+    </tr>
+    <tr>
+      <td>TRACK INFORMATION BLOCK * number of tracks * number of sides</td>
+    </tr>
+  </table>
+  <p>The track blocks are stored in increasing order 0..number of tracks, with alternating sides interleaved if the disc image describes a double sided disk. e.g. if the disk image represents a double sided disk, the order of tracks is: track 0 side 0, track 0 side 1, track 1 side 0, track 1 side 1.... track (number of tracks-1) side 0, track (number of tracks-1) side 1</p>
+  <p>The tracks are <b>always</b> ordered in this way regardless of the disc-format described by the disc image.</p>
+  <p>The location of the track information block is found by using the track size table.</p>
+  <h2><span id="DISK_INFORMATION_BLOCK">DISK INFORMATION BLOCK</span></h2>
+  <p>The &quot;DISK INFORMATION BLOCK&quot; is always located at offset 0 in the disk image file, and has the following structure:</p>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00 - 21</td>
+      <td>&quot;EXTENDED CPC DSK File\r\nDisk-Info\r\n&quot;</td>
+      <td>34</td>
+    </tr>
+    <tr>
+      <td>22 - 2f</td>
+      <td>name of creator (utility/emulator)</td>
+      <td>14</td>
+    </tr>
+    <tr>
+      <td>30</td>
+      <td>number of tracks</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>31</td>
+      <td>number of sides</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>32 - 33</td>
+      <td>unused</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>34 - xx</td>
+      <td>track size table</td>
+      <td>number of tracks*number of sides</td>
+    </tr>
+  </table>
+  <p>NOTES:</p>
+  <ul>
+    <li>An extended DSK image is identified by the &quot;EXTENDED&quot; tag. The track size at offset 32h and 33h, used by the STANDARD disk image is ignored for extended format DSK images.</li>
+    <li>If track data exists, then it starts at offset 100h.</li>
+    <li>The &quot;EXTENDED&quot; tag is present to prevent existing emulators which support the standard DSK image from interpreting the data wrong and possibly crashing.</li>
+    <li>&quot;\r&quot; is the C programming language equivalent of ASCII character 13.</li>
+    <li>&quot;\n&quot; is the C programming language equivalent of ASCII character 10.</li>
+  </ul>
+  <h2><span id="TRACK_OFFSET_TABLE">TRACK OFFSET TABLE</span></h2>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>01</td>
+      <td>high byte of track 0 length (equivalent to track length/256)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+  </table>
+  <p>NOTES:</p>
+  <ul>
+    <li>
+      Depending on the information in the disk information block, the table contains
+      <ul>
+        <li>track lengths for a single sided floppy disc</li>
+        <li>track lengths for a double sided floppy disc</li>
+      </ul>
+    </li>
+    <li>track lengths are stored in the same order as the tracks in the image e.g. In the case of a double sided disk: Track 0 side 0, Track 0 side 1, Track 1 side 0 etc...</li>
+    <li>A size of &quot;0&quot; indicates an unformatted track. In this case there is no data, and no track information block for this track in the image file!</li>
+    <li>Actual length of track data = (high byte of track length) * 256</li>
+    <li>Track length includes the size of the TRACK INFORMATION BLOCK (256 bytes)</li>
+    <li>The location of a Track Information Block for a chosen track is found by summing the sizes of all tracks up to the chosen track plus the size of the Disc Information Block (&amp;100 bytes). The first track is at offset &amp;100 in the disc image.</li>
+  </ul>
+  <h2><span id="TRACK_INFORMATION_BLOCK_2">TRACK INFORMATION BLOCK</span></h2>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00 - 0b</td>
+      <td>&quot;Track-Info\r\n&quot;</td>
+      <td>12</td>
+    </tr>
+    <tr>
+      <td>0c - 0f</td>
+      <td>unused</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>track number</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>side number</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>12 - 13</td>
+      <td>unused</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>sector size</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>number of sectors</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>16</td>
+      <td>GAP#3 length</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>17</td>
+      <td>filler byte</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>18 - xx</td>
+      <td>Sector Information List</td>
+      <td>xx</td>
+    </tr>
+  </table>
+  <p>NOTES:</p>
+  <ul>
+    <li>Identical to the original DSK format definition.</li>
+  </ul>
+  <h2><span id="SECTOR_INFORMATION_LIST">SECTOR INFORMATION LIST</span></h2>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>00</td>
+      <td>track (equivalent to C parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>01</td>
+      <td>side (equivalent to H parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>02</td>
+      <td>sector ID (equivalent to R parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>03</td>
+      <td>sector size (equivalent to N parameter in NEC765 commands)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>04</td>
+      <td>FDC status register 1 (equivalent to NEC765 ST1 status register)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>05</td>
+      <td>FDC status register 2 (equivalent to NEC765 ST2 status register)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>06 - 07</td>
+      <td>actual data length in bytes</td>
+      <td>2</td>
+    </tr>
+  </table>
+  <p>NOTES:</p>
+  <ul>
+    <li>Identical to the original definition except for the addition of the sector data length. This value is in bytes and stored in little endian notation. (low byte followed by high byte)</li>
+    <li>The location of each sectors data is found by adding the size of the previous sectors, plus the size of the 256 byte header.</li>
+    <li>For 8k Sectors (N=&quot;6&quot;), only 1800h bytes is stored. Please see extensions below!!!</li>
+  </ul>
+  <h2><span id="Extensions_to_the_above_specification">Extensions to the above specification</span></h2>
+  <p>1. This extension was proposed by John Elliott. Extension to TRACK INFORMATION BLOCK:</p>
+  <table>
+    <tr>
+      <th>offset</th>
+      <th>description</th>
+      <th>bytes</th>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>Data rate. (See note 1 and note 3)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>Recording mode. (See note 2 and note 3)</td>
+      <td>1</td>
+    </tr>
+  </table>
+  <dl>
+    <dd>Notes:</dd>
+  </dl>
+  <dl>
+    <dd>1. Data rate defines the rate at which data was written to the track. This value applies to the entire track.</dd>
+  </dl>
+  <table>
+    <tr>
+      <th>Data rate</th>
+      <th>description</th>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>Unknown.</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>Single or double density</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>High Density</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Extended density</td>
+    </tr>
+  </table>
+  <p>Existing files should have zeroes in these bytes; hence the use of 0 for unknown.</p>
+  <dl>
+    <dd>2. Recording mode is used to define how the data was written. It defines the encoding used to write the data to the disc and the structure of the data on the disc including the layout of the sectors. This value applies to the entire track.</dd>
+  </dl>
+  <table>
+    <tr>
+      <th>Mode</th>
+      <th>description</th>
+    </tr>
+    <tr>
+      <td>0</td>
+      <td>Unknown.</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>FM</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>MFM</td>
+    </tr>
+  </table>
+  <p>Existing files should have zeroes in these bytes; hence the use of 0 for unknown.</p>
+  <dl>
+    <dd>3. How to determine the actual rate. The NEC765 floppy disc controller is supplied with a single clock. When reading from and writing to a disc using the NEC765 you can choose FM or MFM recording modes. Use of these modes and the clock into the NEC765 define the final rate at which the data is written to the disc.</dd>
+    <dd>When FM recording mode is used, data is read from or written to at a rate which is double that of when MFM is used. The time for each bit will be twice the time for MFM.</dd>
+    <dd>Also, the actual rate is twice longer than indicated in the datasheet as the NEC765 clock runs at 4MHz on CPC instead of 8MHz for the datasheet.</dd>
+    <dd>Examples:</dd>
+  </dl>
+  <table>
+    <tr>
+      <th>NEC765 Clock</th>
+      <th>FM/MFM</th>
+      <th>Actual rate</th>
+    </tr>
+    <tr>
+      <td>4MHz</td>
+      <td>FM</td>
+      <td>8µs per bit</td>
+    </tr>
+    <tr>
+      <td>4MHz</td>
+      <td>MFM</td>
+      <td>4µs per bit</td>
+    </tr>
+  </table>
+  <p>2. This extension was proposed by Simon Owen.</p>
+  <dl>
+    <dd>1. It has been found that many protections using 8K Sectors (N=&quot;6&quot;) do store more than &amp;1800 bytes of useable data. It was thought that &amp;1800 was the maximum useable limit, but this has proved wrong. So you should support 8K of data to ensure this data is read correctly. The size of the sector will be reported in the SECTOR INFORMATION LIST as described above.</dd>
+    <dd>For sector size N=&quot;7&quot; the full 16K will be stored. It is assumed that sector sizes are defined as 3 bits only, so that a sector size of N=&quot;8&quot; is equivalent to N=&quot;0&quot;.</dd>
+    <dd>2. Storing Multiple Versions of Weak/Random Sectors.</dd>
+    <dd>Some copy protections have what is described as &#39;weak/random&#39; data. Each time the sector is read one or more bytes will change, the value may be random between consecutive reads of the same sector.</dd>
+    <dd>To support these formats the following extension has been proposed.</dd>
+    <dd>Where a sector has weak/random data, there are multiple copies stored. The actual sector size field in the SECTOR INFORMATION LIST describes the size of all the copies. To determine if a sector has multiple copies then compare the actual sector size field to the size defined by the N parameter. For multiple copies the actual sector size field will have a value which is a multiple of the size defined by the N parameter. The emulator should then choose which copy of the sector it should return on each read.</dd>
+  </dl>
+
+</body>
+</html>

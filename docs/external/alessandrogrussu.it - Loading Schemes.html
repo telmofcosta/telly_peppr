@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loading Schemes catalog - local copy</title>
+  <style>
+:root { color-scheme: light dark; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  max-width: 76em;
+  margin: 0 auto;
+  padding: 1em 1.5em 4em;
+  color: #222;
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  body { color: #ddd; background: #1a1a1a; }
+  a { color: #6cb4ff; }
+  th { background: #2a2a2a; }
+  tr:nth-child(even) td { background: #242424; }
+  .banner { background: #2a2a30; border-color: #4a4a55; }
+  code, .hash, pre { background: #252525; }
+  .toc { background: #222; border-color: #555; }
+}
+h1, h2, h3, h4 { line-height: 1.25; }
+h1 { font-size: 1.7em; margin: 0 0 .3em; }
+h2 { font-size: 1.35em; border-bottom: 1px solid #ccc; padding-bottom: .15em; margin-top: 1.8em; }
+h3 { font-size: 1.1em; margin-top: 1.4em; }
+h4 { font-size: 1.0em; margin-top: 1.1em; }
+a { color: #0645ad; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.banner {
+  background: #fffbea;
+  border: 1px solid #d4c97a;
+  padding: .8em 1.2em;
+  margin: 0 0 1.5em;
+  border-radius: 4px;
+  font-size: .95em;
+}
+.banner h1 { margin-top: 0; }
+.banner dl {
+  margin: .4em 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .15em .8em;
+}
+.banner dt { font-weight: 600; }
+.banner dd { margin: 0; }
+table { border-collapse: collapse; margin: .6em 0 1.4em; font-size: .92em; }
+th, td { border: 1px solid #888; padding: .25em .55em; vertical-align: top; }
+th { background: #eee; text-align: left; }
+tr:nth-child(even) td { background: #f6f6f6; }
+.hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; word-break: break-all; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0f0f0; border-radius: 3px; }
+code { padding: .05em .25em; }
+pre { padding: .5em .8em; overflow-x: auto; white-space: pre; }
+blockquote { border-left: 3px solid #aaa; padding-left: 1em; margin-left: 0; color: #555; }
+.toc {
+  background: #f8f8f8;
+  border: 1px solid #aaa;
+  padding: .6em 1em;
+  display: inline-block;
+  margin: .5em 0 1.5em;
+}
+.toc ol, .toc ul { margin: .2em 0; padding-left: 1.4em; }
+[class^="swatch-"] { font-weight: 700; padding: 0 .1em; }
+      .swatch-greenbobgif { color: #1ba24a; }
+      .swatch-purplebobgif { color: #9c27b0; }
+      .swatch-redbobgif { color: #d62929; }
+      .swatch-whitebobgif { color: #666; }
+      .swatch-yellowbobgif { color: #d4b800; }
+      .swatch-orangebobgif { color: #f08400; }
+  </style>
+</head>
+<body>
+
+  <div class="banner">
+    <h1>Loading Schemes catalog - local copy</h1>
+    <p>
+      This file is an offline mirror of
+      <a href="https://www.alessandrogrussu.it/loading/Schemes/schemes.html">https://www.alessandrogrussu.it/loading/Schemes/schemes.html</a>,
+      kept under <code>docs/external/</code> so the ZX Spectrum emulator
+      project stays self-contained. The page content (every fact, table,
+      code listing, outbound link) is reproduced from the source; the
+      surrounding site chrome (navigation, ads, fonts, scripts, decorative
+      images) has been stripped per the rules in <code>LLM.md</code>.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a href="https://www.alessandrogrussu.it/loading/Schemes/schemes.html">https://www.alessandrogrussu.it/loading/Schemes/schemes.html</a></dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Author(s) / contributors</dt>
+      <dd>Alessandro Grussu</dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this local copy is not maintained.</dd>
+    </dl>
+  </div>
+
+  <p><font>ZX Spectrum Loading Schemes:</font></p>
+  <p><span class="swatch-greenbobgif" title="greenbob.gif">●</span> Indicates 
+ loaders that are handled using the correct timing information and sub-block 
+ structures.<br><span class="swatch-purplebobgif" title="purplebob.gif">●</span> Indicates 
+ loaders that don&#39;t requie a specific decoder but could do with a decoder 
+ with specific timings.<br><span class="swatch-redbobgif" title="redbob.gif">●</span> Indicates loaders 
+ that still need specific decoder.</p>
+  <p><span class="swatch-whitebobgif" title="whitebob.gif">◯</span> 
+ CSW (v1) Sample available for download (click to download), works in 
+ ZX Spin, <a href="http://www.spectaculator.com/">Spectaculator</a> &amp; CSW 
+ Viewer<br><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span>
+ CSW (v2) Sample available for download (click to download), works 
+ in CSW Viewer &amp; <a href="http://www.spectaculator.com/">Spectaculator</a> / <a href="http://www.ramsoft.bbk.org/">RealSpectrum</a><br><span class="swatch-orangebobgif" title="orangebob.gif">●</span> WAV (8-Bit Mono) Sample available for download (useful for timings, pauses and original sample)</p>
+  <p>For the explanation of the terms used to describe the structure of the schemes see <a href="https://www.alessandrogrussu.it/loading/Schemes/docs/explanation.html">the explanation</a>.</p>
+  <center>
+    <p><font>Completely resolved schemes</font><br>
+Schemes for which the saving routine is available or which can be completely reconstructed from the loading routine/tape recording.</p>
+    <table>
+      <tr>
+        <th rowspan="2"><font>Loading Scheme</font></th>
+        <th rowspan="2"><font>Titles Using Scheme</font></th>
+        <th rowspan="2"><font>Publishers Using Scheme</font></th>
+        <th colspan="3"><font>Ability of Decoding</font></th>
+      </tr>
+      <tr>
+        <th><font>MakeTZX<br>v2.34</font></th>
+        <th><font>Taper<br>v2.07</font></th>
+        <th><font>VOC2TZX<br>v0.54b</font></th>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/busysoft.html">Busy soft</a></td>
+        <td>Double Dash, Kliatba noci, Quadrax</td>
+        <td>Ultrasoft</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/cyberlode.html">Cyberlode 1.1</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Cauldron(Silverbird).csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Cauldron(Silverbird).wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Cauldron (Silverbird),
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Antiriad.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Antiriad.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Antiriad (Silverbird)</td>
+        <td>Silverbird</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/elite.html">Elite</a></td>
+        <td>Kokotoni Wilf, Dukes of Hazzard</td>
+        <td>Elite</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/flashload.html">Flash Load</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Great%20Fire%20of%20London%20-%20Side%20A.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Great Fire of London,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Cliff%20Hanger.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Cliff Hanger</td>
+        <td>New Generation Software</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/ftl.html">FTL</a></td>
+        <td>Shockway Rider, Hydrofool (Rack-It), Thundercats, Supertrux</td>
+        <td>FTL (Faster Than Light)</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/gargoyle.html">Gargoyle</a></td>
+        <td>Heavy on the Magick, Lightforce (Rack-It)</td>
+        <td>Gargoyle Games, FTL</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/gremlin.html">Gremlin</a></td>
+        <td>Rocky (Rocco), Metabolis, Monty on the Run,
+   Grumpy Gumphrey Super Sleuth, West Bank (Gremlin), Way of the Tiger,
+   Bounder, Jack the Nipper, Avenger, Future Knight, Footballer of the Year</td>
+        <td>Gremlin Graphics</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/haxpoc-lock.html">Haxpoc-Lock</a></td>
+        <td>Star Wars</td>
+        <td> </td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/hyper-loading.html">Hyper-Loading</a></td>
+        <td>Laserwarp, Air Traffic Control</td>
+        <td>Mikro-Gen</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/jonnorth.html">Jon North</a></td>
+        <td>YS Poke Tapes</td>
+        <td>Your Sinclair</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/microsphere.html">Microsphere</a></td>
+        <td>Skool Daze,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/SkyRanger.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/SkyRanger.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Sky Ranger,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Back%20To%20Skool.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Back%20To%20Skool.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Back to Skool</td>
+        <td>Microsphere</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/microprose.html">Microprose</a></td>
+        <td>Times of Lore, Xenophobe</td>
+        <td>Microprose</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/mikro-gen.html">Mikro-Gen</a></td>
+        <td>Automania,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Pyjamarama.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Pyjamarama.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Pyjamarama,
+   Witch&#39;s Cauldron, Everyone&#39;s a Wally, Herbert&#39;s Dummy Run, Shadow of the Unicorn,
+   Three Weeks in Paradise (both), Battle of the Planets, Equinox, Stainless Steel, Frost Byte, Cop-Out</td>
+        <td>Mikro-Gen</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/players1.html">Players 1</a></td>
+        <td>Xanthius, Deviants, Cybernation,
+   Fernandez Must Die, Fox Fights Back, Tomcat, Shanghai Warriors, Street Gang, Task Force, Street Cred&#39; Football, Street Cred&#39; Boxing,
+   Subway Vigilante, Mutant Fortress, Spooked, Cobra Force, Shark, Prohibition;
+   Denizen, Skateboard Construction System;
+   Moving Target, Vatman, Elven Warrior, Saigon Combat Unit, War Machine, Joe Blade 3, Lost Caves, Psycho City, Prison Riot;
+   SU Covertapes, YS Covertapes</td>
+        <td>Players, Mirrorsoft (Image Works), Sinclair User, Your Sinclair</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/rqfl.html">Really-quite-fast loader</a></td>
+        <td>Gary Lineker&#39;s Superskills</td>
+        <td>Gremlin Graphics</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/sentient.html">Sentient</a></td>
+        <td>Tai-Pan, A Question of Scruples, Guerrilla War, W.E.C. Le Mans;
+   SU Covertapes, YS Covertapes</td>
+        <td>Sentient Software, Sinclair User, Your Sinclair</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/softwareprojects.html">Software Projects</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/BCsQuestForTires.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/CSW2/BCsQuestForTires.csw"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/BCsQuestForTires.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> BC&#39;s Quest for Tires,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/LearnWithLeaper.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/CSW2/Learn%20With%20Leaper.csw"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/LearnWithLeaper.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Learning with Leeper</td>
+        <td>Software Projects</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/zydroload.html">Zydroload</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/LightCorridor.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a>Light Corridor</td>
+        <td>Infogrames</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/worldcup.html">NN:Worldcup</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/WorldCupFootball.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> World Cup Football</td>
+        <td>Artic</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/hpoker.html">NN:Hollywood Poker</a></td>
+        <td>Hollywood Poker</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/rcoaster.html">NN:Roller Coaster</a></td>
+        <td>Roller Coaster</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+    </table>
+    <p><font>Nearly resolved schemes</font><br>
+Schemes reconstructed from the examination of the loading routine and the tape recording.</p>
+    <table>
+      <tr>
+        <th rowspan="2"><font>Loading Scheme</font></th>
+        <th rowspan="2"><font>Titles Using Scheme</font></th>
+        <th rowspan="2"><font>Publishers Using Scheme</font></th>
+        <th colspan="3"><font>Ability of Decoding</font></th>
+      </tr>
+      <tr>
+        <th><font>MakeTZX<br>v2.34</font></th>
+        <th><font>Taper<br>v2.07</font></th>
+        <th><font>VOC2TZX<br>v0.54b</font></th>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/edge.html">The Edge</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/StarBike.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/CSW2/StarBike.csw"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/StarBike.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Starbike, 
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Psytraxx.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/CSW2/Psytraxx.csw"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Psytraxx.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Psytraxx, 
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/BrianBloodaxe.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/CSW2/BrianBloodaxe.csw"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/BrianBloodaxe.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Brian Bloodaxe,
+   That&#39;s the Spirit</td>
+        <td>The Edge</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/gremlin2.html">Gremlin 2</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Basil%20(10%20Great%20Games%202).csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Basil%20(10%20Great%20Games%202).wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Basil the Mouse Detective (10 Great Games 2),
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Mask.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> Mask,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Mask%20(10%20Great%20Games%202).csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Mask%20(10%20Great%20Games%202).wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Mask (10 Great Games 2)</td>
+        <td>Gremlin Graphics</td>
+        <td> </td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/injectaload-excelerator.html">Injectaload/Excelerator</a></td>
+        <td>3D Game Maker, Book of the Dead (CRL), Ninja Hamster<br>
+    Jack the Ripper, <a href="https://www.alessandrogrussu.it/loading/DirectRecords/LastMohicanThe.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/LastMohicanThe.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> The Last Mohican, Loads of Midnight</td>
+        <td>CRL</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/jet-load.html">Jet-Load</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Classroom%20Chaos.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Classroom%20Chaos.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Classroom Chaos,
+   Dungeon Dare, Prelude,
+   <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Greatest%20Show%20On%20Earth%20The%20&amp;%20Philosopher%27s%20Stone%20The%20-%20Side%20A.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Greatest%20Show%20On%20Earth%20The%20&amp;%20Philosopher%27s%20Stone%20The%20-%20Side%20A.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> The Greatest Show on Earth</td>
+        <td>Central Solutions</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/lazerload.html">LazerLoad 48</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/MacadamBumper.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> Macadam Bumper</td>
+        <td>PSS</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/micromega.html">Micromega</a></td>
+        <td>Braxx Bluff,
+   Kentilla, Jasper,
+   Jasper (PCG),
+   A Day in the Life</td>
+        <td>Micromega</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/odeload.html">ODEload</a></td>
+        <td>Trivial Pursuit Genus Edition Question Tape side B, Sailing, Sailing (Mastertronic), Sailing (Mastertronic Plus)</td>
+        <td>Domark, Activision Inc</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/players2.html">Players 2</a></td>
+        <td>Joe Blade,  Andy Capp, Tetris, Thing, Tanium, Shanghai Karate, Metal Army, Sword Slayer;
+   SU Covertapes, YS Covertapes</td>
+        <td>Players, Mirrorsoft, Sinclair User, Your Sinclair</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/unilode.html">UnilODE</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Trivial%20Pursuit%20-%20Genus%20Edition%20-%20Question%20Tape%20-%20Side%20A.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Trivial%20Pursuit%20-%20Genus%20Edition%20-%20Question%20Tape%20-%20Side%20A.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Trivial Pursuit Genus Edition Question Tape Side A,
+   Trivial Pursuit Baby Boomer Edition Question Tape side B,
+   Trivial Pursuit Young Players Edition Question Tape</td>
+        <td>Domark</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/dandare2.html">Speedlock Associates</a></td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/DanDare2.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> Dan Dare 2</td>
+        <td>Virgin Games Ltd.</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/mlighter.html">NN:Moonlighter</a></td>
+        <td>Moonlighter</td>
+        <td>Software Super Savers</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+    </table>
+    <p><font>Unresolved schemes</font></p>
+    <table>
+      <tr>
+        <th rowspan="2"><font>Loading Scheme</font></th>
+        <th rowspan="2"><font>Titles Using Scheme</font></th>
+        <th rowspan="2"><font>Publishers Using Scheme</font></th>
+        <th colspan="3"><font>Ability of Decoding</font></th>
+      </tr>
+      <tr>
+        <th><font>MakeTZX<br>v2.34</font></th>
+        <th><font>Taper<br>v2.07</font></th>
+        <th><font>VOC2TZX<br>v0.54b</font></th>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/alkatraz.html">Alkatraz</a></td>
+        <td>720°, Artura, Legend of Kage</td>
+        <td>U.S.Gold, Gremlin</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Alkatraz 2</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Outrun%20Europa.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a> Outrun Europa, Gauntlet 3, Strider 2</td>
+        <td>U.S. Gold</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Activision (MultiLoad)</td>
+        <td>Time Scanner, Pac-Land</td>
+        <td>Activision</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/bleepload.html">Bleepload</a></td>
+        <td>Blacklamp, Bubble Bobble, I,Ball</td>
+        <td>Firebird</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Dinaload (Dinamic Loader)</td>
+        <td>Capitan Trueno, Cosmic Sheriff, Freddy Hardest En Manhattan Sur, Grand Prix Master, Michel Futbol Master, Satan</td>
+        <td>Dinamic</td>
+        <td> </td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Digital Integration</td>
+        <td>ATF,
+     <a href="https://www.alessandrogrussu.it/loading/DirectRecords/4%20Aces%20-%20Tape%202%20-%20Side%20B%20(TT%20Racer).zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> TT Racer (4 Aces),
+     <a href="https://www.alessandrogrussu.it/loading/DirectRecords/4%20Aces%20-%20Tape%201%20-%20Side%20B%20(Tomahawk).zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Tomahawk (4 Aces)</td>
+        <td>Digital Integration</td>
+        <td> </td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td><a href="https://www.alessandrogrussu.it/loading/Schemes/docs/EDOS.html">EDOS</a></td>
+        <td>Most <a href="http://www.worldofspectrum.org/infoseekpub.cgi?regexp=%5EEDOS%24">EDOS</a> Re-Releases</td>
+        <td>EDOS</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Lerm</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Microdrive%201%20-%20Side%20A.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Microdrive%201%20-%20Side%20A.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Lerm Microdrive 1 - Side A,
+     <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Microdrive%201%20-%20Side%20B.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Microdrive%201%20-%20Side%20B.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Lerm Microdrive 1 - Side B,
+     <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Tape%20Copier%206.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Tape%20Copier%206.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Lerm Tape Copier 6,
+     <a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Tape%20Copier%207.csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Lerm%20Tape%20Copier%207.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Lerm Tape Copier 7</td>
+        <td>Lerm Software</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Movieload</td>
+        <td>Moonstrike</td>
+        <td>Mirrorsoft</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Novaload 48</td>
+        <td>Swords &amp; Sorcery, Covenant</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Nu-Load Ninety One</td>
+        <td>Hunt for Red October The - Based on the Movie</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Paul Owens Protection System</td>
+        <td>Rainbow Islands, The Untouchables</td>
+        <td>Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Poliload (Dinamic Loader)</td>
+        <td>Astro Marine Corps, Rescate Atlantida (Rescue From Atlantis)</td>
+        <td>Dinamic</td>
+        <td> </td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Power-Load 48</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Arena.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> Arena,
+   Boulderdash, Confuzion, Deathwake, Dynamite Dan</td>
+        <td>Mirrorsoft, Incentive Software Ltd.</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Rapid</td>
+        <td>Travel With Trashman, Zombie Zombie</td>
+        <td>New Generation Software, Quicksilva</td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+        <td><span class="swatch-purplebobgif" title="purplebob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Richlock</td>
+        <td>Light Force</td>
+        <td>Faster Than Light</td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Search Loader (MultiLoad)</td>
+        <td>The Final Matrix, Ranarama</td>
+        <td>Gremlin, Hewson</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>SoftLock</td>
+        <td>Cylu, Elite 48k, Rasputin</td>
+        <td>Firebird</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+        <td><span class="swatch-redbobgif" title="redbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 1</td>
+        <td>Batman, Beach Head, Mikie</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 2</td>
+        <td>Enduro Racer, Green Beret</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 3</td>
+        <td>Leviathan</td>
+        <td> </td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 4</td>
+        <td>Arkanoid, Athena, Outrun</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 5</td>
+        <td>Road Blasters</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 6</td>
+        <td>The Fury, Platoon</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 7</td>
+        <td>most of the Hit Squad ReReleases</td>
+        <td>Imagine/Ocean</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+      </tr>
+      <tr>
+        <td>Speedlock 8 ?</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Robocop%203.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a> Robcop 3</td>
+        <td>Imagine/Ocean</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Sprite Novaload</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Theatre%20Europe%20(Conflicts%201).csw.zip"><span class="swatch-yellowbobgif" title="yellowbob.gif">●</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Theatre%20Europe%20(Conflicts%201).wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Theatre Europe</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>Zeta Loader</td>
+        <td> </td>
+        <td>Ramsoft</td>
+        <td><span class="swatch-greenbobgif" title="greenbob.gif">●</span></td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>unknown</td>
+        <td>Zanthrax</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>unknown</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/MylaDi%27Kaich.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a> Myla Di&#39;Kaich</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>unknown</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Twister.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/Twister.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Twister</td>
+        <td>System 3 Software</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+      <tr>
+        <td>unknown</td>
+        <td><a href="https://www.alessandrogrussu.it/loading/DirectRecords/FalconPatrol2.csw.zip"><span class="swatch-whitebobgif" title="whitebob.gif">◯</span></a><a href="https://www.alessandrogrussu.it/loading/DirectRecords/FalconPatrol2.wav.zip"><span class="swatch-orangebobgif" title="orangebob.gif">●</span></a> Falcon Patrol 2</td>
+        <td>Virgin Games Ltd.</td>
+        <td> </td>
+        <td> </td>
+        <td> </td>
+      </tr>
+    </table>
+  </center>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+config:
+  default: true
+
+  MD013:
+    line_length: 160
+    tables: false
+    code_blocks: false
+  MD060:
+    style: aligned
+    aligned_delimiter: true
+ignores:
+  - "tmp/**"
+  - "vendor/**"

@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROM images - Sinclair Wiki (local copy)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      max-width: 76em;
+      margin: 0 auto;
+      padding: 1em 1.5em 4em;
+      color: #222;
+      background: #fff;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { color: #ddd; background: #1a1a1a; }
+      a { color: #6cb4ff; }
+      th { background: #2a2a2a; }
+      tr:nth-child(even) td { background: #242424; }
+      .banner { background: #2a2a30; border-color: #4a4a55; }
+      code, .hash, pre { background: #252525; }
+      .toc { background: #222; border-color: #555; }
+      .footnote { color: #aaa; }
+    }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { font-size: 1.7em; margin: 0 0 .3em; }
+    h2 { font-size: 1.35em; border-bottom: 1px solid #ccc; padding-bottom: .15em; margin-top: 1.8em; }
+    h3 { font-size: 1.1em; margin-top: 1.4em; }
+    a { color: #0645ad; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .banner {
+      background: #fffbea;
+      border: 1px solid #d4c97a;
+      padding: .8em 1.2em;
+      margin: 0 0 1.5em;
+      border-radius: 4px;
+      font-size: .95em;
+    }
+    .banner h1 { margin-top: 0; }
+    .banner dl {
+      margin: .4em 0 0;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: .15em .8em;
+    }
+    .banner dt { font-weight: 600; }
+    .banner dd { margin: 0; }
+    table { border-collapse: collapse; width: 100%; margin: .6em 0 1.4em; font-size: .92em; }
+    th, td { border: 1px solid #888; padding: .25em .55em; vertical-align: top; }
+    th { background: #eee; text-align: left; }
+    tr:nth-child(even) td { background: #f6f6f6; }
+    .hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; word-break: break-all; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0f0f0; border-radius: 3px; }
+    code { padding: .05em .25em; }
+    pre { padding: .5em .8em; overflow-x: auto; }
+    .toc {
+      background: #f8f8f8;
+      border: 1px solid #aaa;
+      padding: .6em 1em;
+      display: inline-block;
+      margin: .5em 0 1.5em;
+    }
+    .toc ol { margin: .2em 0; padding-left: 1.4em; }
+    .toc ol ol { margin: .15em 0; }
+    .fn { white-space: nowrap; }
+    .footnote { font-size: .9em; color: #555; margin-top: .4em; }
+  </style>
+</head>
+<body>
+
+  <div class="banner">
+    <h1>ROM images - local copy</h1>
+    <p>
+      This file is a hand-reformatted local copy of the
+      <a href="https://sinclair.wiki.zxnet.co.uk/wiki/ROM_images">ROM images</a>
+      page from the <a href="https://sinclair.wiki.zxnet.co.uk/">Sinclair Wiki</a>,
+      kept offline for reference. The information (filenames, sizes, checksums,
+      descriptions) is reproduced verbatim from the source; the surrounding HTML,
+      CSS and navigation have been rewritten by hand. No scripts.
+    </p>
+    <dl>
+      <dt>Source URL</dt>
+      <dd><a href="https://sinclair.wiki.zxnet.co.uk/wiki/ROM_images">https://sinclair.wiki.zxnet.co.uk/wiki/ROM_images</a></dd>
+      <dt>Revision retrieved</dt>
+      <dd>oldid=2446 (last page edit 30 August 2025 on the live wiki)</dd>
+      <dt>Retrieved on</dt>
+      <dd>2026-05-14</dd>
+      <dt>Contributors</dt>
+      <dd>
+        See the live page&rsquo;s
+        <a href="https://sinclair.wiki.zxnet.co.uk/w/index.php?title=ROM_images&amp;action=history">edit history</a>
+        for the full contributor list.
+      </dd>
+      <dt>Need fresher data?</dt>
+      <dd>Follow the source URL above - this file is not maintained.</dd>
+    </dl>
+  </div>
+
+  <p>
+    This article lists ROM images used by the ZX Spectrum, its clones/derivatives
+    and of peripherals for the machines.
+  </p>
+
+  <p>See below for <a href="#Checksum_information">checksum information</a>.</p>
+
+  <nav class="toc" aria-label="Table of contents">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#Sinclair_ZX_Spectrum_models">Sinclair ZX Spectrum models</a></li>
+      <li><a href="#Licensed_clones_and_derivatives">Licensed clones and derivatives</a></li>
+      <li><a href="#Development_versions">Development versions</a></li>
+      <li><a href="#Unofficial_clones_and_derivatives">Unofficial clones and derivatives</a></li>
+      <li><a href="#Modified_ROMs_and_ROM_reimplementations">Modified ROMs and ROM reimplementations</a></li>
+      <li><a href="#SAM_Coup&eacute;">SAM Coup&eacute;</a></li>
+      <li>
+        <a href="#Spectrum_peripherals">Spectrum peripherals</a>
+        <ol>
+          <li><a href="#Beta_disk_interface">Beta disk interface</a></li>
+          <li><a href="#Other_disk_interfaces">Other disk interfaces</a></li>
+          <li><a href="#Other_interfaces">Other interfaces</a></li>
+        </ol>
+      </li>
+      <li><a href="#Checksum_information">Checksum information</a></li>
+      <li><a href="#External_links">External links</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="Sinclair_ZX_Spectrum_models">Sinclair ZX Spectrum models</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">48.rom</td>
+        <td>16</td>
+        <td class="hash">5ea7c2b824672e914525d1d5c419d71b84a426a2</td>
+        <td class="hash">ddee531f</td>
+        <td class="hash">4c42a2f075212361c3117015b107ff68</td>
+        <td>BASIC for 16/48K models</td>
+      </tr>
+      <tr>
+        <td class="fn">128-english-0.rom</td>
+        <td>16</td>
+        <td class="hash">4f4b11ec22326280bdb96e3baf9db4b4cb1d02c5</td>
+        <td class="hash">e76799d2</td>
+        <td class="hash">b4d2692115a9f2924df92a3cbfb358fb</td>
+        <td>English 128 ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">128-english-1.rom</td>
+        <td>16</td>
+        <td class="hash">80080644289ed93d71a1103992a154cc9802b2fa</td>
+        <td class="hash">b96a36be</td>
+        <td class="hash">6e09e5d3c4aef166601669feaaadc01c</td>
+        <td>English 128 ROM 1 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-english-0.rom</td>
+        <td>16</td>
+        <td class="hash">72703f9a3e734f3c23ec34c0727aae4ccbef9a91</td>
+        <td class="hash">5d2e8c66</td>
+        <td class="hash">4ed7af4636308b8a48d7a35e6c5b546b</td>
+        <td>English +2 (grey) ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-english-1.rom</td>
+        <td>16</td>
+        <td class="hash">de8b0d2d0379cfe7c39322a086ca6da68c7f23cb</td>
+        <td class="hash">98b1320b</td>
+        <td class="hash">b3db95931cc844efaeb82db9c171b9f3</td>
+        <td>English +2 (grey) ROM 1 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-french-0.rom</td>
+        <td>16</td>
+        <td class="hash">56684c4c85a616e726a50707483b9a42d8e724ed</td>
+        <td class="hash">c684c535</td>
+        <td class="hash">b82db5d8d3fc4b5e88d92f63bb048ddf</td>
+        <td>French +2 (grey) ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-french-1.rom</td>
+        <td>16</td>
+        <td class="hash">7e398f62689c9d90a36d3a101351ec9987207308</td>
+        <td class="hash">f5e509c5</td>
+        <td class="hash">7fa91a6450cf68a8be627165e1516eee</td>
+        <td>French +2 (grey) ROM 1 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-spanish-0.rom</td>
+        <td>16</td>
+        <td class="hash">8259241b28ff85441f1bedc2bee53445767c51c5</td>
+        <td class="hash">e807d06e</td>
+        <td class="hash">7b92332e5dc791ab75d1a7e97dbf02fb</td>
+        <td>Spanish +2 (grey) ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus2-spanish-1.rom</td>
+        <td>16</td>
+        <td class="hash">ec0d5a158842d20601b4fbeaefc6668db979d0e1</td>
+        <td class="hash">41981d4b</td>
+        <td class="hash">a0218949af7ff6fe7acc8d52ae92734a</td>
+        <td>Spanish +2 (grey) ROM 1 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-english-0.rom</td>
+        <td>16</td>
+        <td class="hash">e319ed08b4d53a5e421a75ea00ea02039ba6555b</td>
+        <td class="hash">17373da2</td>
+        <td class="hash">9833b8b73384dd5fa3678377ff00a2bb</td>
+        <td>English +2A/+3 v4.0 ROM 0 (128K editor)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-english-1.rom</td>
+        <td>16</td>
+        <td class="hash">c9969fc36095a59787554026a9adc3b87678c794</td>
+        <td class="hash">f1d1d99e</td>
+        <td class="hash">0f711ceb5ab801b4701989982e0f334c</td>
+        <td>English +2A/+3 v4.0 ROM 1 (128K syntax checker)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-english-2.rom</td>
+        <td>16</td>
+        <td class="hash">22e50c6ba4157a3f6a821bd9937cd26e292775c6</td>
+        <td class="hash">3dbf351d</td>
+        <td class="hash">3b6dd659d5e4ec97f0e2f7878152c987</td>
+        <td>English +2A/+3 v4.0 ROM 2 (<a href="https://sinclair.wiki.zxnet.co.uk/wiki/%2B3DOS">+3DOS</a>)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-english-3.rom</td>
+        <td>16</td>
+        <td class="hash">65f031caa8148a5493afe42c41f4929deab26b4e</td>
+        <td class="hash">04448eaa</td>
+        <td class="hash">a148bcc575e51389e84fdf5d555c3196</td>
+        <td>English +2A/+3 v4.0 ROM 3 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-english-0.rom</td>
+        <td>16</td>
+        <td class="hash">62ec15a4af56cd1d206d0bd7011eac7c889a595d</td>
+        <td class="hash">30c9f490</td>
+        <td class="hash">dae4f68d3c2000a6ad6b5c4199448015</td>
+        <td>English +2B/+3B v4.1 ROM 0 (128K editor)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-english-1.rom</td>
+        <td>16</td>
+        <td class="hash">1a7812c383a3701e90e88d1da086efb0c033ac72</td>
+        <td class="hash">a7916b3f</td>
+        <td class="hash">2869753363029625e9c3068f8451731c</td>
+        <td>English +2B/+3B v4.1 ROM 1 (128K syntax checker)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-english-2.rom</td>
+        <td>16</td>
+        <td class="hash">8df145d10ff78f98138682ea15ebccb2874bf759</td>
+        <td class="hash">c9a0b748</td>
+        <td class="hash">ba2c346195c3b337f4dec0f40d23b200</td>
+        <td>English +2B/+3B v4.1 ROM 2 (+3DOS)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-english-3.rom</td>
+        <td>16</td>
+        <td class="hash">be365f331942ec7ec35456b641dac56a0dbfe1f0</td>
+        <td class="hash">b88fd6e3</td>
+        <td class="hash">ef7bf942a1c1f9ed5d583d0a49e26db7</td>
+        <td>English +2B/+3B v4.1 ROM 3 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-spanish-0.rom</td>
+        <td>16</td>
+        <td class="hash">05810b2474630c26c6caf389bb34a0c973d8f76b</td>
+        <td class="hash">5b283177</td>
+        <td class="hash">a8fbf1c73f90046858728b88e7be588d</td>
+        <td>Spanish +2A/+3 v4.0 ROM 0 (128K editor)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-spanish-1.rom</td>
+        <td>16</td>
+        <td class="hash">c5ad4297323d5bd3e610b00abec1b91f7715f6c7</td>
+        <td class="hash">d1e6c2d1</td>
+        <td class="hash">5d107934d363de7e36ba12117c6abd34</td>
+        <td>Spanish +2A/+3 v4.0 ROM 1 (128K syntax checker)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-spanish-2.rom</td>
+        <td>16</td>
+        <td class="hash">005a05b42a83ed858a8d4c535bef799803d72154</td>
+        <td class="hash">f1d5c1d3</td>
+        <td class="hash">37c348315e8d9435a2743f5c3a2a1305</td>
+        <td>Spanish +2A/+3 v4.0 ROM 2 (+3DOS)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.0-spanish-3.rom</td>
+        <td>16</td>
+        <td class="hash">1a9931d12660e4afc18a2838c766cd76068edbac</td>
+        <td class="hash">67c11fb9</td>
+        <td class="hash">4accb55d5dc1ad233ce5eaf4dd1173b9</td>
+        <td>Spanish +2A/+3 v4.0 ROM 3 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-spanish-0.rom</td>
+        <td>16</td>
+        <td class="hash">e9b0a60a1a8def511d59090b945d175bdc646346</td>
+        <td class="hash">1f86147a</td>
+        <td class="hash">59b52b6a15f6669ef888920b6cb3c7ef</td>
+        <td>Spanish +2B/+3B v4.1 ROM 0 (128K editor)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-spanish-1.rom</td>
+        <td>16</td>
+        <td class="hash">4e48f196427596c7990c175d135c15a039c274a4</td>
+        <td class="hash">a8ac4966</td>
+        <td class="hash">80513fbdf50a2c3ac1d9c188abc80edc</td>
+        <td>Spanish +2B/+3B v4.1 ROM 1 (128K syntax checker)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-spanish-2.rom</td>
+        <td>16</td>
+        <td class="hash">09fc005625589ef5992515957ce7a3167dec24b2</td>
+        <td class="hash">f6bb0296</td>
+        <td class="hash">c25e5db5594b6b91f8649f27258efe6f</td>
+        <td>Spanish +2B/+3B v4.1 ROM 2 (+3DOS)</td>
+      </tr>
+      <tr>
+        <td class="fn">plus3-4.1-spanish-3.rom</td>
+        <td>16</td>
+        <td class="hash">ec8f644a81e2e9bcb58ace974103ea960361bad2</td>
+        <td class="hash">f6d25389</td>
+        <td class="hash">64d609ebac2ed46811992c156db291d7</td>
+        <td>Spanish +2B/+3B v4.1 ROM 3 (48K BASIC)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Licensed_clones_and_derivatives">Licensed clones and derivatives</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">48-beckman.rom</td>
+        <td>16</td>
+        <td class="hash">b1abc2ef2101aeef628d978dae682aaaa7b5a896</td>
+        <td class="hash">a8a41da5</td>
+        <td class="hash">f058f27ae61af225fe5baacc1d89adfc</td>
+        <td>48K ROM for Nordic countries by Beckman Innovation AB</td>
+      </tr>
+      <tr>
+        <td class="fn">48-spanish.rom</td>
+        <td>16</td>
+        <td class="hash">9e535e2e24231ccb65e33d107f6d0ceb23e99477</td>
+        <td class="hash">f051746e</td>
+        <td class="hash">60e1bd8b4d59b55e5b2175126239517f</td>
+        <td>Spanish 48K ROM (with "FUERA DE PANTALLA" message)</td>
+      </tr>
+      <tr>
+        <td class="fn">128-spanish-0.rom</td>
+        <td>16</td>
+        <td class="hash">968937b1c750f0ef6205f01c6db4148da4cca4e3</td>
+        <td class="hash">453d86b2</td>
+        <td class="hash">c1231a70b8129311216acb7479b031d5</td>
+        <td>Spanish 128 ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">128-spanish-v2-0.rom</td>
+        <td>16</td>
+        <td class="hash">ae37ab8ef9a2ab0f56b3415de6679a4b5722abfa</td>
+        <td class="hash">5ecf2e13</td>
+        <td class="hash">1cfaa9511acc1c6c112ee768a02b2b4a</td>
+        <td>Revised Spanish 128 ROM 0 (128K editor and menu)</td>
+      </tr>
+      <tr>
+        <td class="fn">128-spanish-1.rom</td>
+        <td>16</td>
+        <td class="hash">bea3f397cc705eafee995ea629f4a82550562f90</td>
+        <td class="hash">6010e796</td>
+        <td class="hash">4f341936594cbcab75cfa62ce96e3682</td>
+        <td>Spanish 128 ROM 1 (48K BASIC)</td>
+      </tr>
+      <tr>
+        <td class="fn">arabic-v1.rom</td>
+        <td>16</td>
+        <td class="hash">2a3a549b4fc9f8c296502e5184d61f26675e2395</td>
+        <td class="hash">5a0bdc95</td>
+        <td class="hash">a6a1e3a68bb5523997103c3925a46fe4</td>
+        <td>Arabic ROM version 1 ©1987 Sinclair Egypt</td>
+      </tr>
+      <tr>
+        <td class="fn">arabic-v2.rom</td>
+        <td>16</td>
+        <td class="hash">c2de5a9fd9c429fd3b9a2074af831100505a4fec</td>
+        <td class="hash">de97b571</td>
+        <td class="hash">fac3d08455328c34f0d06344d89cec0e</td>
+        <td>Arabic ROM version 2 ©1987 Sinclair Egypt</td>
+      </tr>
+      <tr>
+        <td class="fn">arabic-v3.1.rom</td>
+        <td>16</td>
+        <td class="hash">72c428b0768f92b3621f4e21847ceb712023b356</td>
+        <td class="hash">15b166ba</td>
+        <td class="hash">9f6f56003307b9d55be96f406fdbf2b1</td>
+        <td>Arabic ROM version 3.1 ©1988 Sinclair Egypt</td>
+      </tr>
+      <tr>
+        <td class="fn">tc2048.rom</td>
+        <td>16</td>
+        <td class="hash">febb2d495b6eda7cdcb4074935d6e9d9f328972d</td>
+        <td class="hash">f1b5fa67</td>
+        <td class="hash">9dd7ecf784a6c04265c073c236f5fadb</td>
+        <td>TC2048 ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">tc2068-0.rom</td>
+        <td>16</td>
+        <td class="hash">1446cb2780a9dedf640404a639fa3ae518b2d8aa</td>
+        <td class="hash">bf44ec3f</td>
+        <td class="hash">55d462fccc6c536037404ef4ced08bec</td>
+        <td>TC2068/TS2068 main ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">tc2068-1.rom</td>
+        <td>8</td>
+        <td class="hash">7e265a2c1f621ed365ea23bdcafdedbc79c1299c</td>
+        <td class="hash">ae16233a</td>
+        <td class="hash">575d203c6e15e679fba0b73f854ec7a2</td>
+        <td>TC2068/TS2068 shadow ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">uk2086.rom</td>
+        <td>16</td>
+        <td class="hash">1d525fe5cdc82ab46767f665ad735eb5363f1f51</td>
+        <td class="hash">5ddc0ca2</td>
+        <td class="hash">de017ddfa5a5bbd013d4bd6b5d4c09eb</td>
+        <td>Unipolbrit Komputer 2086 (UK2086) ROM</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Development_versions">Development versions</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">ZX-Spectrum-Prototype.rom</td>
+        <td>16</td>
+        <td class="hash">d410cbe9e39b9937be0a235a1efd4d9f04be137d</td>
+        <td class="hash">32c4d99e</td>
+        <td class="hash">390426bccc80bf285c7359c698071971</td>
+        <td>ZX Spectrum prototype ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">derby-0.rom</td>
+        <td>16</td>
+        <td class="hash">8e846de6ed2fbbca83b0d0d0f6c9aedca2ac7e2e</td>
+        <td class="hash">1a5149dd</td>
+        <td class="hash">9a73dbfbf32532e819fa3bcacf87dd0f</td>
+        <td>Derby (128K) development ROM 0 (128K editor)</td>
+      </tr>
+      <tr>
+        <td class="fn">derby-1.rom</td>
+        <td>16</td>
+        <td class="hash">99e34e92385c5372ca4de59aeff06ee05ef32abe</td>
+        <td class="hash">e9644259</td>
+        <td class="hash">6e8c1cf37315968c036d171909a308f0</td>
+        <td>Derby (128K) development ROM 1 (48K BASIC) v1.4, April 1985</td>
+      </tr>
+      <tr>
+        <td class="fn">derby2-0.rom</td>
+        <td>16</td>
+        <td class="hash">958d66fb99ef5bdafc5e36453886af78968e3545</td>
+        <td class="hash">1ba061a7</td>
+        <td class="hash">75632bca9a667590532c16bc7a4f8919</td>
+        <td>English Derby (128K) development ROM 0 (128K editor)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Unofficial_clones_and_derivatives">Unofficial clones and derivatives</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">48-arabram-v1.rom</td>
+        <td>16</td>
+        <td class="hash">78e5626fb09262af0631ed08b2f612af57530ef1</td>
+        <td class="hash">b8be43b5</td>
+        <td class="hash">fc6af5fd0215bbb6bf8dc9c912514734</td>
+        <td>Saudi Arabian ROM by Arab Ram</td>
+      </tr>
+      <tr>
+        <td class="fn">48-inves.rom</td>
+        <td>16</td>
+        <td class="hash">d020440638aff4d39467128413ef795677be9c23</td>
+        <td class="hash">8ff7a4d1</td>
+        <td class="hash">a48635b6e6cb4eaa04f79046f83da082</td>
+        <td>48K ROM of <a href="https://sinclair.wiki.zxnet.co.uk/w/index.php?title=Investr%C3%B3nica_Inves_Spectrum_%2B&amp;action=edit&amp;redlink=1">Investrónica Inves Spectrum +</a></td>
+      </tr>
+      <tr>
+        <td class="fn">128p-0.rom</td>
+        <td>16</td>
+        <td class="hash">d07fcdeca892ee80494d286ea9ea5bf3928a1aca</td>
+        <td class="hash">124ad9e0</td>
+        <td class="hash">a249565f03b98d004ee7f019570069cd</td>
+        <td>Pentagon 128 ROM 0</td>
+      </tr>
+      <tr>
+        <td class="fn">128p-1.rom</td>
+        <td>16</td>
+        <td class="hash">80080644289ed93d71a1103992a154cc9802b2fa</td>
+        <td class="hash">b96a36be</td>
+        <td class="hash">6e09e5d3c4aef166601669feaaadc01c</td>
+        <td>Pentagon 128 ROM 0 (same as 128K)</td>
+      </tr>
+      <tr>
+        <td class="fn">256s-0.rom</td>
+        <td>16</td>
+        <td class="hash">477114ff0fe1388e0979df1423602b21248164e5</td>
+        <td class="hash">0eb40a09</td>
+        <td class="hash">b9fda5b6a747ff037365b0e2d8c4379a</td>
+        <td>Scorpion SZ-256 ROM 0</td>
+      </tr>
+      <tr>
+        <td class="fn">256s-1.rom</td>
+        <td>16</td>
+        <td class="hash">367b5a102fb663beee8e7930b8c4acc219c1f7b3</td>
+        <td class="hash">9d513013</td>
+        <td class="hash">643861ad34831b255bf2eb64e8b6ecb8</td>
+        <td>Scorpion SZ-256 ROM 1</td>
+      </tr>
+      <tr>
+        <td class="fn">256s-2.rom</td>
+        <td>16</td>
+        <td class="hash">07783ee295274d8ff15d935bfd787c8ac1d54900</td>
+        <td class="hash">fd0d3ce1</td>
+        <td class="hash">d8ad507b1c915a9acfe0d73957082926</td>
+        <td>Scorpion SZ-256 ROM 2</td>
+      </tr>
+      <tr>
+        <td class="fn">256s-3.rom</td>
+        <td>16</td>
+        <td class="hash">33703e97cc93b7edfcc0334b64233cf81b7930db</td>
+        <td class="hash">1fe1d003</td>
+        <td class="hash">ce0723f9bc02f4948c15d3b3230ae831</td>
+        <td>Scorpion SZ-256 ROM 3</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-m-90.rom</td>
+        <td>16</td>
+        <td class="hash">aa26f67846360177371100915742035e8711e373</td>
+        <td class="hash">43367a3b</td>
+        <td class="hash">fe11b4701bb87f8c7328cb9a5befe942</td>
+        <td>Didaktik M (1990 model)</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-m-91.rom</td>
+        <td>16</td>
+        <td class="hash">71d4d1a05fb936f616bcb05c3a276f79343ecd4d</td>
+        <td class="hash">beab69b8</td>
+        <td class="hash">1e435a3e9b58cc579f0764a0286bc274</td>
+        <td>Didaktik M (1991 model)</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-m-92.rom</td>
+        <td>16</td>
+        <td class="hash">23644fe949cbf527747959d07b72db01de378c4c</td>
+        <td class="hash">57264d4f</td>
+        <td class="hash">48ef1e17bae225a2f139cb5fd63f83ee</td>
+        <td>Didaktik M (1992 model)</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-m-93.rom</td>
+        <td>16</td>
+        <td class="hash">a3470d8d1a996ee2a1ffff8bd8044da6e907e07e</td>
+        <td class="hash">ec274b1b</td>
+        <td class="hash">0975cd40443dd73d2ea15dbea6b35dbd</td>
+        <td>Didaktik M (1993 model)</td>
+      </tr>
+      <tr>
+        <td class="fn">hobbit-forth.rom</td>
+        <td>16</td>
+        <td class="hash">b8366dc5d6a7de7524b2ec1a19526596efe544fa</td>
+        <td class="hash">0e0eeb7d</td>
+        <td class="hash">ffe26f35930946ecb53ca25a69c0750c</td>
+        <td>Hobbit Forth ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">hobbit-trdos.rom</td>
+        <td>16</td>
+        <td class="hash">766c959e08e23ef00af69fc89359eb2dbeb09f5f</td>
+        <td class="hash">2e97de06</td>
+        <td class="hash">1a9cf46d8a4f677e43e44e1e07c6922b</td>
+        <td>Hobbit TR-DOS ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">hobbit-shadow-a.rom</td>
+        <td>8</td>
+        <td class="hash">eefb3ae94d6056db42490e968ae959b8b6cc06d3</td>
+        <td class="hash">5eeba87c</td>
+        <td class="hash">c119d1c57327e54dcca84796b7245578</td>
+        <td>Hobbit Shadow ROM A</td>
+      </tr>
+      <tr>
+        <td class="fn">hobbit-shadow-b.rom</td>
+        <td>8</td>
+        <td class="hash">f580e89901bb9578e114422f856292e1637febe1</td>
+        <td class="hash">97f56c79</td>
+        <td class="hash">92b49b443c764f10fa60878708e5c509</td>
+        <td>Hobbit Shadow ROM B</td>
+      </tr>
+      <tr>
+        <td class="fn">tk90x-1.rom</td>
+        <td>16</td>
+        <td class="hash">a9421b9e3a17689b7392da1f72dc71dd46e09ab1</td>
+        <td class="hash">d1b2f352</td>
+        <td class="hash">57298d17f1db8af890a347fdb87e4850</td>
+        <td>Microdigital TK90X original model in Portuguese/Spanish</td>
+      </tr>
+      <tr>
+        <td class="fn">tk90x-2-portuguese.rom</td>
+        <td>16</td>
+        <td class="hash">9a943a008be13194fb006bddffa7d22d2277813f</td>
+        <td class="hash">3e785f6f</td>
+        <td class="hash">148cf5a58ecae57c2c6a98c94b26a9b1</td>
+        <td>Microdigital TK90X rare later model in Portuguese</td>
+      </tr>
+      <tr>
+        <td class="fn">tk90x-2-spanish.rom</td>
+        <td>16</td>
+        <td class="hash">a9af9c4d38882e2bd85086fc0c2d8d9afe90afad</td>
+        <td class="hash">496573a1</td>
+        <td class="hash">787277dba973e69d02cc953820dc63b8</td>
+        <td>Microdigital TK90X rare later model in Spanish</td>
+      </tr>
+      <tr>
+        <td class="fn">tk95-portuguese.rom</td>
+        <td>16</td>
+        <td class="hash">94edc401d43b0e9a9cdc1d35de4b6462dc414ab3</td>
+        <td class="hash">17368e07</td>
+        <td class="hash">b7893ad25728fbf6410f08eddd4a1cad</td>
+        <td>Microdigital TK95 in Portuguese</td>
+      </tr>
+      <tr>
+        <td class="fn">tk95-spanish.rom</td>
+        <td>16</td>
+        <td class="hash">54f3445374d1758a3133232672e8783cb4fc7a32</td>
+        <td class="hash">602ba2c9</td>
+        <td class="hash">181f6feb808a67c60970d3238e2d7590</td>
+        <td>Microdigital TK95 in Spanish</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Modified_ROMs_and_ROM_reimplementations">Modified ROMs and ROM reimplementations</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">1986es.rom</td>
+        <td>16</td>
+        <td class="hash">f9d23f25640c51bcaa63e21ed5dd66bb2d5f63d4</td>
+        <td class="hash">9e0fdaaa</td>
+        <td class="hash">293f7db2da1b9eaa7c6b9a7109e79894</td>
+        <td><a href="https://trastero.speccy.org/cosas/Julio/1986ES/Maquina_Alucinante.htm">Mystery custom ROM with NMI SAVE routine</a></td>
+      </tr>
+      <tr>
+        <td class="fn">48-groot.rom</td>
+        <td>16</td>
+        <td class="hash">51165cde68e218512d3145467074bc7e786bf307</td>
+        <td class="hash">abf18c45</td>
+        <td class="hash">8bd7424aa3b9a8ce3657f7c18464c541</td>
+        <td>48K ROM modified by Henk de Groot</td>
+      </tr>
+      <tr>
+        <td class="fn">48-imc.rom</td>
+        <td>16</td>
+        <td class="hash">dee814271c4d51de257d88128acdb324fb1d1d0d</td>
+        <td class="hash">d1be99ee</td>
+        <td class="hash">bd6825889014b39efd30ff54faba8891</td>
+        <td>48K ROM modified by Ian Collier</td>
+      </tr>
+      <tr>
+        <td class="fn">48-jgh-0.76.rom</td>
+        <td>16</td>
+        <td class="hash">55a3bdfebb51605c970ac4395142cacc719c4256</td>
+        <td class="hash">d9f30829</td>
+        <td class="hash">61a4c9556bb88f1ffc723591ba10f1fe</td>
+        <td>48K ROM modified by J.G.Harston v0.76</td>
+      </tr>
+      <tr>
+        <td class="fn">48-jgh-0.74.rom</td>
+        <td>16</td>
+        <td class="hash">d7f02ed66455f1c08ac0c864c7038a92a88ba94a</td>
+        <td class="hash">7224138e</td>
+        <td class="hash">1e458b528505df3e1ea71c6933a8de0d</td>
+        <td>48K ROM modified by J.G.Harston v0.74</td>
+      </tr>
+      <tr>
+        <td class="fn">48-jgh-0.72.rom</td>
+        <td>16</td>
+        <td class="hash">3c9b18b7cac095500ea3aed9d860e08f9933b2a7</td>
+        <td class="hash">f6713813</td>
+        <td class="hash">5ccab1f9b41c4d56c102e3bb6acf7498</td>
+        <td>48K ROM modified by J.G.Harston v0.72</td>
+      </tr>
+      <tr>
+        <td class="fn">gw03-1.32.rom</td>
+        <td>16</td>
+        <td class="hash">a701c3d4b698f7d2be537dc6f79e06e4dbc95929</td>
+        <td class="hash">5585d7c2</td>
+        <td class="hash">f1c0f1524500f8400eb87d4f93e4f9a7</td>
+        <td>Gosh Wonderful Version 1.32</td>
+      </tr>
+      <tr>
+        <td class="fn">gw03-1.40.rom</td>
+        <td>16</td>
+        <td class="hash">ef97dcacb9504530d7cb3129d140fd289f2a4c95</td>
+        <td class="hash">c3048352</td>
+        <td class="hash">3ca1483850112a74e74f04dc0e7e5167</td>
+        <td>Gosh Wonderful Version 1.40</td>
+      </tr>
+      <tr>
+        <td class="fn">se-buffy-0.rom</td>
+        <td>16</td>
+        <td class="hash">875279a9e4afb285a600894f9c84919837a7ca52</td>
+        <td class="hash">0aef3cba</td>
+        <td class="hash">92077ff43c9f1c9090b87d11a9ad19e9</td>
+        <td>SE BASIC IV 'Buffy' v4.1.0 ROM 0</td>
+      </tr>
+      <tr>
+        <td class="fn">se-buffy-1.rom</td>
+        <td>16</td>
+        <td class="hash">d7092d6d55ee8280057399362b5798d1f65d8eeb</td>
+        <td class="hash">a79c8623</td>
+        <td class="hash">1382674d0020f35e8e4e1e981bcec951</td>
+        <td>SE BASIC IV 'Buffy' v4.1.0 ROM 1</td>
+      </tr>
+      <tr>
+        <td class="fn">opense-3.1.2.rom</td>
+        <td>16</td>
+        <td class="hash">24a339c5c163a687a8fed50f93714c6450e2562d</td>
+        <td class="hash">55b16077</td>
+        <td class="hash">fce177ac28d2b36ec4b6295ff6159d6c</td>
+        <td>OpenSE 3.1.2 ROM for 48K Spectrum</td>
+      </tr>
+      <tr>
+        <td class="fn">opense-3.1.2-zxc3.rom</td>
+        <td>16</td>
+        <td class="hash">de59e4877463ddbcfa8203f43acb8c928ab9b998</td>
+        <td class="hash">6b16987b</td>
+        <td class="hash">38052fafba1e1929b7bc702f20f35c2c</td>
+        <td>OpenSE 3.1.2 ROM for use as ZXC3 cartridge</td>
+      </tr>
+      <tr>
+        <td class="fn">skeleton.rom</td>
+        <td>16</td>
+        <td class="hash">e90469d5c30d385e22bb6ed64fdac688e234a175</td>
+        <td class="hash">2e4cb27e</td>
+        <td class="hash">620c9587ee0f69e83a225599df073281</td>
+        <td>Spectrum emulation ROM for SAM Coupé</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="SAM_Coupé">SAM Coupé</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">sam-coupe-0.1.rom</td>
+        <td>32</td>
+        <td class="hash">8976ed005c14905eec1215f0a5c28aa686a7dda2</td>
+        <td class="hash">c04acfdf</td>
+        <td class="hash">6430f740e3f5450c5d99d907bbff1949</td>
+        <td>SAM Coupé ROM 0.1</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-0.4.rom</td>
+        <td>32</td>
+        <td class="hash">8bc457a5c764b0bb0aa7008c57f28c30248fc6a4</td>
+        <td class="hash">f439e84e</td>
+        <td class="hash">a0b805ea4eee73b6932ba709b6d77e46</td>
+        <td>SAM Coupé ROM 0.4</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.0.rom</td>
+        <td>32</td>
+        <td class="hash">d3de7bb74e04d5b4dc7477f70de54d540b1bcc07</td>
+        <td class="hash">3659d31f</td>
+        <td class="hash">b519c321b3b6be53e2ff161cc5b00cea</td>
+        <td>SAM Coupé ROM 1.0</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.2.rom</td>
+        <td>32</td>
+        <td class="hash">9339a0c1f72e8512c6f32dec15ab7d6c3bb04151</td>
+        <td class="hash">7fe37dd8</td>
+        <td class="hash">5cd80d43b7ce5e93c9778afe58e033d4</td>
+        <td>SAM Coupé ROM 1.2</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.3.rom</td>
+        <td>32</td>
+        <td class="hash">af8d348fd080b18a4cbe9ed69d254be7be330146</td>
+        <td class="hash">2093768c</td>
+        <td class="hash">fc2fc98d6790a69f0109f6b1996fccac</td>
+        <td>SAM Coupé ROM 1.3</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.4.rom</td>
+        <td>32</td>
+        <td class="hash">b4e596051f2748dee9481ea4af7d15ccddc1e1b5</td>
+        <td class="hash">08799596</td>
+        <td class="hash">e3057d90eba00a80aa6dc05d10f56f22</td>
+        <td>SAM Coupé ROM 1.4</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.8.rom</td>
+        <td>32</td>
+        <td class="hash">485e7d9e9a4f8a70c0f93cd6e69ff12269438829</td>
+        <td class="hash">f626063f</td>
+        <td class="hash">fdcc0fb0ac65473468900d93cb8367f0</td>
+        <td>SAM Coupé ROM 1.8</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-1.81.rom</td>
+        <td>32</td>
+        <td class="hash">cb0fa79e4d5f7df0b57ede08ea7ecc9ae152f534</td>
+        <td class="hash">d25e1de1</td>
+        <td class="hash">60e92a0a57abc72e7f4b8750698f897f</td>
+        <td>SAM Coupé ROM 1.81</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-2.0.rom</td>
+        <td>32</td>
+        <td class="hash">41736323f0236649f2d5fe111f900def8db93a13</td>
+        <td class="hash">eaf32054</td>
+        <td class="hash">457c79507a2a795704234b02ec9e3bcd</td>
+        <td>SAM Coupé ROM 2.0</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-2.1.rom</td>
+        <td>32</td>
+        <td class="hash">11dcac5fdea782cdac03b4d0d7ac25d88547eefe</td>
+        <td class="hash">f6804b46</td>
+        <td class="hash">642dc1ad5bb2767871232f6274aed7e8</td>
+        <td>SAM Coupé ROM 2.1</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-2.4.rom</td>
+        <td>32</td>
+        <td class="hash">10cd911ba237dd2cf0c2637be1ad6745b7cc89b9</td>
+        <td class="hash">bb23fee4</td>
+        <td class="hash">d452359a7cb03b514e15f53e6eafade3</td>
+        <td>SAM Coupé ROM 2.4</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-2.5.rom</td>
+        <td>32</td>
+        <td class="hash">a25ed85a0f1134ac3a481a3225f24a8bd3a790cf</td>
+        <td class="hash">ddadd358</td>
+        <td class="hash">3d571be8926481eeb00dfe8baf0ba8de</td>
+        <td>SAM Coupé ROM 2.5</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-3.0.rom</td>
+        <td>32</td>
+        <td class="hash">d390f0be420dfb12b1e54a4f528b5055d7d97e2a</td>
+        <td class="hash">e535c25d</td>
+        <td class="hash">1bc4fa10a9bb05a036e854fa60d151d9</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/SAM_Coup%C3%A9">SAM Coupé</a> ROM 3.0 ("plc" in boot message)</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-3.0b.rom</td>
+        <td>32</td>
+        <td class="hash">58186fd34a8b9c1929913e2b1d7dc4efa507c160</td>
+        <td class="hash">39ff160a</td>
+        <td class="hash">9f40c46cce4008e0548db44f39527914</td>
+        <td>SAM Coupé ROM 3.0 ("PLC" in boot message)</td>
+      </tr>
+      <tr>
+        <td class="fn">sam-coupe-3.1.rom</td>
+        <td>32</td>
+        <td class="hash">c86601633fb61a8c517f7657aad9af4e6870f2ee</td>
+        <td class="hash">0b7e3585</td>
+        <td class="hash">ad08ed47b07b0d7047fd3d0b5e7d90b3</td>
+        <td>SAM Coupé ROM 3.1</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Spectrum_peripherals">Spectrum peripherals</h2>
+
+  <h3 id="Beta_disk_interface">Beta disk interface</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">beta48-orig-cas.rom</td>
+        <td>8</td>
+        <td class="hash">ee163d0ffc111ffe1b3935c8e188b1bd39b842eb</td>
+        <td class="hash">95e6f4cf</td>
+        <td class="hash">8ffb1b21269c27cbfadb7bc1c8d90e37</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">beta48-orig-cas-mirrored.rom</td>
+        <td>16</td>
+        <td class="hash">0a42b900c8eccb403275c10fcb22dde5af3893ca</td>
+        <td class="hash">f2d377e5</td>
+        <td class="hash">055a0038cdc1f30c9476aff25bd1f76b</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-3.0-v1.rom</td>
+        <td>4</td>
+        <td class="hash">0de79c33e378c601e238ee37c219f8aa8442787a</td>
+        <td class="hash">41c0ba0a</td>
+        <td class="hash">b6d8db853c24621cbd5fef3c892c976c</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-3.0-v2.rom</td>
+        <td>4</td>
+        <td class="hash">28e782db90d726d3e86d122f1dcfa6875d6b9560</td>
+        <td class="hash">9e5e6f98</td>
+        <td class="hash">5c097b0fb75bb7147104d6e77db0300a</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-3.0-v3-profisoft.rom</td>
+        <td>4</td>
+        <td class="hash">fee248e8f6a83519f9b0ec590ea17d49b2578f07</td>
+        <td class="hash">34b863f8</td>
+        <td class="hash">dd70541ed6a6e8176e8dace64f9344ad</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-3.0-v3-profisoft-mirrored</td>
+        <td>16</td>
+        <td class="hash">56b8959de51919e55f1f691def6d7c6dc402bcd0</td>
+        <td class="hash">87946b47</td>
+        <td class="hash">b08fa49b5de8448e94936a9d061dc0f5</td>
+        <td>4&nbsp;KiB ROM mirrored four times</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.11.rom</td>
+        <td>8</td>
+        <td class="hash">22096209c2c01298ced6d91f37a36e415d917211</td>
+        <td class="hash">fae28478</td>
+        <td class="hash">4a3e2b04982ac6c594adb6793be4d6e7</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.11-mirrored.rom</td>
+        <td>16</td>
+        <td class="hash">cd046dd7e71d8605a9323e9889d222817d77400f</td>
+        <td class="hash">cf768866</td>
+        <td class="hash">4123fd0b5c218ef704770596dc6533e1</td>
+        <td>8&nbsp;KiB ROM mirrored twice</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.12-v1.rom</td>
+        <td>8</td>
+        <td class="hash">c8baaef66ab7fbf457ba76b783c02434cc5e2130</td>
+        <td class="hash">2cb63b20</td>
+        <td class="hash">6459c606ff23a610e504d0387383148a</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.12-v1-mirrored.rom</td>
+        <td>16</td>
+        <td class="hash">532321470b24f648d11ac0729319a97f5083a367</td>
+        <td class="hash">4b8a2748</td>
+        <td class="hash">aa9f9acf05382aff569dfdadde4ef8f2</td>
+        <td>8&nbsp;KiB ROM mirrored twice</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.12-v2.rom</td>
+        <td>8</td>
+        <td class="hash">9286fa43490baca9e61367ba569d29a91fc3eeb9</td>
+        <td class="hash">988be598</td>
+        <td class="hash">48b5da4079ff8394852429e53cfc607f</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.12-v2-mirrored.rom</td>
+        <td>16</td>
+        <td class="hash">9daae1fb2e143a6fe5ec664103ec5d7646349d7e</td>
+        <td class="hash">8ab9b9f7</td>
+        <td class="hash">14399030d8228ca1b16872ed426a5835</td>
+        <td>8&nbsp;KiB ROM mirrored twice</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.12-vision-1.0.rom</td>
+        <td>16</td>
+        <td class="hash">d391324cb39e9fc6b93b867a71caec019c353518</td>
+        <td class="hash">20f49ff5</td>
+        <td class="hash">7031f2610845d39c54c97097afa8fa03</td>
+        <td>Individual Software Vision 1.0 (1987)</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.40-vision-1.4.rom</td>
+        <td>16</td>
+        <td class="hash">579627a2865caf3079cbae360bdaf0309d4a2911</td>
+        <td class="hash">9903f577</td>
+        <td class="hash">4da473775c4badcc83ab5d86dc8231de</td>
+        <td>Individual Software Vision 1.4 (1987)</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.80-vision-1.8.rom</td>
+        <td>16</td>
+        <td class="hash">57167b82a6a3ffa8b25e97fa8cc208da361f1cc7</td>
+        <td class="hash">3ee7a488</td>
+        <td class="hash">3f8a2a239a10b6694ec79148a292cfb4</td>
+        <td>Individual Software Vision 1.8 (1987)</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-4.81-vision-1.9.rom</td>
+        <td>16</td>
+        <td class="hash">cdbd0ac2262ede3852998174f88ae333419a570f</td>
+        <td class="hash">1a793d53</td>
+        <td class="hash">62cbbdca554c8c23676618d4c83ef40e</td>
+        <td>Individual Software Vision 1.9 (1987)</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.01.rom</td>
+        <td>16</td>
+        <td class="hash">8303ba0cc79daa6c04cd1e6ce27e8b6886a3f0de</td>
+        <td class="hash">3e3cdd4c</td>
+        <td class="hash">c511eaa8fcc968cc13baf7ad80f3aea3</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.03.rom</td>
+        <td>16</td>
+        <td class="hash">c9d69cf3a0219f6e37e7eb5046961fa8fa8eb2c6</td>
+        <td class="hash">121889b0</td>
+        <td class="hash">a92db09c9aa3cfda478a9bf1eec7ff90</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.03-alternative.rom</td>
+        <td>16</td>
+        <td class="hash">21695e3f2a8f796386ce66eea8a246b0ac44810c</td>
+        <td class="hash">10751aba</td>
+        <td class="hash">0da70a5d2a0e733398e005b96b7e4ba6</td>
+        <td>Alternative dump with last byte $FF</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.03-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">6fe976864d525930b0a166c8b80e4edf71349ca7</td>
+        <td class="hash">1dc61452</td>
+        <td class="hash">a701f54355b53fa93fb8599933d518b7</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.03-unknown-version.rom</td>
+        <td>16</td>
+        <td class="hash">0a74bd34538a03d0e1d214b425d95c14ad10c8c4</td>
+        <td class="hash">c43d717f</td>
+        <td class="hash">0c42e3b9ab8dd91ea096f1d0c07c55e5</td>
+        <td>Stepping rate 6 ms</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.04t.rom</td>
+        <td>16</td>
+        <td class="hash">745e9caf576e64a5386ad845256d28593d34cc40</td>
+        <td class="hash">e212d1e0</td>
+        <td class="hash">b4c9634312b796063015450daef13dfa</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.04t-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">e5abc1662243e2b6262237b87874ad036b7ac1b7</td>
+        <td class="hash">edcc4c02</td>
+        <td class="hash">d6f43c70c003f07d0a694f81ff55db95</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.05-czech.rom</td>
+        <td>16</td>
+        <td class="hash">ef2a07767d3b229aa4573dcfee905156a83bc32d</td>
+        <td class="hash">03b76c8f</td>
+        <td class="hash">a3242d31a0624a64a56f3a6cb5484e7c</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-5.05-czech-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">b923938104b7ed6679685926c8f25e70d602a1d8</td>
+        <td class="hash">742b6b55</td>
+        <td class="hash">cc46c7bacbbaf528a864113c76d9b9c9</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-6.04.rom</td>
+        <td>16</td>
+        <td class="hash">282eb7bc819aad2a12fd954e76f7838a4e1a7929</td>
+        <td class="hash">d8882a8c</td>
+        <td class="hash">53e2f417c6996df9af170e147df8e369</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-6.10p-zxm-phoenix.rom</td>
+        <td>16</td>
+        <td class="hash">1aaee97c310c33a1082b38904e90c09c4d06e097</td>
+        <td class="hash">59b8bc0d</td>
+        <td class="hash">ca8a2725b5bb160583de1086867e1dbb</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-6.10p-zxm-phoenix-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">97a973538a74a8ffb056e21597151d46155ebe74</td>
+        <td class="hash">85a4f77a</td>
+        <td class="hash">61ad00a92f00761933630d96440c3db0</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-6.11e-pentagon1024sl.rom</td>
+        <td>16</td>
+        <td class="hash">ca7d1a72dc8809d5f6ed5180207f31f55eb784a7</td>
+        <td class="hash">7872c293</td>
+        <td class="hash">57a89977195782106e01aab2683b9e6c</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-6.11e-pentagon1024sl-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">3242adee54cd4c37b8adb76c8bb3ea39fd0612fa</td>
+        <td class="hash">808a4c39</td>
+        <td class="hash">ac04983f104d869f1713b2da1a3ff51e</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-d566613v-zxprofi1024.rom</td>
+        <td>16</td>
+        <td class="hash">1332a01137bd537fee696ba7adddc0a15b3237c4</td>
+        <td class="hash">8528c789</td>
+        <td class="hash">c340b0f33b55ad499cb3569c7c5e7026</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-d566613v-zxprofi1024-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">84dfceb830d42f9b312b212fe65b1d53ca88dea7</td>
+        <td class="hash">7dd04923</td>
+        <td class="hash">d0e419e69048fda3dcbb73f740090986</td>
+        <td>Fixed HL'</td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-d5666hte-zxprofi1024.rom</td>
+        <td>16</td>
+        <td class="hash">4e523768231130947a81247e116fc049bd6da963</td>
+        <td class="hash">03841161</td>
+        <td class="hash">8452a03e58d647e5c9ad110ca5ae5148</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="fn">trdos-d5666hte-zxprofi1024-bugfixed.rom</td>
+        <td>16</td>
+        <td class="hash">7e6ae1c09374fe8825ddb8b36eeec6d4186e2ed0</td>
+        <td class="hash">fb7c9fcb</td>
+        <td class="hash">37761a286284a8637e8de78c9a25a7c5</td>
+        <td>Fixed HL'</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 id="Other_disk_interfaces">Other disk interfaces</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">didaktik-40-mdos1-91.rom</td>
+        <td>16</td>
+        <td class="hash">308c4b5daf6bb1f05c68a447129d723da423326e</td>
+        <td class="hash">e6b70939</td>
+        <td class="hash">f06dc6fc3726d00e3141124515d8fc4d</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/Didaktik_80">Didaktik 40/80</a> MDOS 1 (1991) (for WD2797 controller)*</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-40-mdos1-92.rom</td>
+        <td>16</td>
+        <td class="hash">b8473235feecff4eccbace56a90cf1d8c79506eb</td>
+        <td class="hash">92c45741</td>
+        <td class="hash">da4ce33c834cbdcd2681a5dd19666418</td>
+        <td>Didaktik 40/80 MDOS 1 (1992) (for WD2797 controller)*</td>
+      </tr>
+      <tr>
+        <td class="fn">didaktik-40-mdos2.rom</td>
+        <td>16</td>
+        <td class="hash">e8d3355051fb287dd0dda34ba8824442130c8254</td>
+        <td class="hash">9e79d022</td>
+        <td class="hash">809f0e2d99049ecc2d5ff8387f583530</td>
+        <td>Didaktik 40/80 MDOS 2 (for GM82C765B/i8272 controller)*</td>
+      </tr>
+      <tr>
+        <td class="fn">disciple-2b.rom</td>
+        <td>8</td>
+        <td class="hash">a03e67e4ee275a85153843f42269fa980875d551</td>
+        <td class="hash">9d971781</td>
+        <td class="hash">5bd962fc7fd80f1fb108e3001b1420b3</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/Miles_Gordon_Technology">MGT</a> <a href="https://sinclair.wiki.zxnet.co.uk/wiki/DISCiPLE">DISCiPLE</a> ROM v2b</td>
+      </tr>
+      <tr>
+        <td class="fn">disciple-3.rom</td>
+        <td>8</td>
+        <td class="hash">9a75ed4b293f968985be4c9aa893cd88276d1ced</td>
+        <td class="hash">82047489</td>
+        <td class="hash">78e61a2a02121873c1756b21fd1398b1</td>
+        <td>MGT DISCiPLE ROM v3</td>
+      </tr>
+      <tr>
+        <td class="fn">kdos-2.rom</td>
+        <td>8</td>
+        <td class="hash">b08e0e30f1db4f57d38b112be0115256528c6621</td>
+        <td class="hash">244816a7</td>
+        <td class="hash">4873c91c2e568a7551d31a1d84689e0c</td>
+        <td>Kempston Disc Interface KDOS v2</td>
+      </tr>
+      <tr>
+        <td class="fn">kdos-2.1.rom</td>
+        <td>8</td>
+        <td class="hash">adebc46c1b6718eaed7e2844506011787117cb05</td>
+        <td class="hash">3a0705eb</td>
+        <td class="hash">e133dfaafcc12a0119a2e691d50d3f02</td>
+        <td>Kempston Disc Interface KDOS v2.1</td>
+      </tr>
+      <tr>
+        <td class="fn">kdos-2.1-italian.rom</td>
+        <td>8</td>
+        <td class="hash">4a75fb4951d74e254c230d56b5566c924b3c38f6</td>
+        <td class="hash">f8ccdf8a</td>
+        <td class="hash">db164bec4e2ec9197959e9155c3476c3</td>
+        <td>Kempston Disc Interface KDOS v2.1 (Italian)</td>
+      </tr>
+      <tr>
+        <td class="fn">opus-1.2.rom</td>
+        <td>8</td>
+        <td class="hash">31999a68901392bba907cf5a15e264b6759f1a29</td>
+        <td class="hash">619973f9</td>
+        <td class="hash">da9e1c52d003b74115b0afa56780afe6</td>
+        <td>Opus Discovery ROM v1.2 (a.k.a. v2.1)</td>
+      </tr>
+      <tr>
+        <td class="fn">opus-2.2.rom</td>
+        <td>8</td>
+        <td class="hash">0eee1c503f71709fce8b7560dadc2d07d15edb80</td>
+        <td class="hash">50f0eae0</td>
+        <td class="hash">1eab43c99c738172820927e01797715b</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/Opus_Discovery">Opus Discovery</a> ROM v2.2</td>
+      </tr>
+      <tr>
+        <td class="fn">opus-2.22.rom</td>
+        <td>8</td>
+        <td class="hash">71f1c8a8b923f7751d1ff48d30b8e18a15b92591</td>
+        <td class="hash">08ce9949</td>
+        <td class="hash">3beeddbf0aa716b7aba7deec2bfb3028</td>
+        <td>Opus Discovery ROM v2.22</td>
+      </tr>
+      <tr>
+        <td class="fn">opus-2.28-excom.rom</td>
+        <td>8</td>
+        <td class="hash">098a812c4707251f647553a2abc1436afa38f43c</td>
+        <td class="hash">29257418</td>
+        <td class="hash">cee0d4e0c6edfb6ab801af167988046b</td>
+        <td>EXCOM replacement ROM for Opus Discovery</td>
+      </tr>
+      <tr>
+        <td class="fn">opus-2.31-quickdos.rom</td>
+        <td>8</td>
+        <td class="hash">2975f7eb61d44e898cdd6e3196893e95637f17ff</td>
+        <td class="hash">d042b32a</td>
+        <td class="hash">81fc5997a35bc0f138d6fcb73df0f14a</td>
+        <td>QuickDOS replacement ROM for Opus Discovery</td>
+      </tr>
+      <tr>
+        <td class="fn">plusd-1.0.rom</td>
+        <td>8</td>
+        <td class="hash">fd7e4557d0080a3532200ce72211eb1b185d7d0a</td>
+        <td class="hash">e29c0d41</td>
+        <td class="hash">d0cbf6c7bac01a2d353240361131d086</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/Miles_Gordon_Technology">MGT</a>'s <a href="https://sinclair.wiki.zxnet.co.uk/wiki/%2BD">+D</a> disk interface ROM v1.0 (rare earlier model)</td>
+      </tr>
+      <tr>
+        <td class="fn">plusd-1.A.rom</td>
+        <td>8</td>
+        <td class="hash">6b841dc5797ef7eb219ad455cd1e434ca3b9d30d</td>
+        <td class="hash">569f7e55</td>
+        <td class="hash">42e5de16fb5e50082bb954ec7ce45851</td>
+        <td>MGT's +D disk interface ROM v1.A</td>
+      </tr>
+      <tr>
+        <td class="fn">sp-dos.rom</td>
+        <td>2</td>
+        <td class="hash">bb0706cf1538da8acd12b8c9cd2cd75ca689ec44</td>
+        <td class="hash">87b954a3</td>
+        <td class="hash">d39efca3d55e8f3bb597fb65d6656bc2</td>
+        <td>Watford SP-DOS</td>
+      </tr>
+      <tr>
+        <td class="fn">unidos-plusd.rom</td>
+        <td>8</td>
+        <td class="hash">399c8c7c8335bc59849a2182c32347603fd0288a</td>
+        <td class="hash">60920496</td>
+        <td class="hash">608896fd1dd1c38d979a0c36e2058e51</td>
+        <td>UniDOS replacement ROM for +D</td>
+      </tr>
+      <tr>
+        <td class="fn">unidos-disciple.rom</td>
+        <td>8</td>
+        <td class="hash">6277abe6358c99ab894795536a1eb9393f25b9b1</td>
+        <td class="hash">1fe7f4fa</td>
+        <td class="hash">202245822151cc45ead834f445aa7e52</td>
+        <td>UniDOS replacement ROM for DISCiPLE</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="footnote"><sup>*</sup> Not a proper ROM dump, upper 2 KiB have been set to $FF as are overlapped by RAM page.</p>
+
+  <h3 id="Other_interfaces">Other interfaces</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Suggested filename</th>
+        <th>Size (KiB)</th>
+        <th>SHA-1</th>
+        <th>FCS32</th>
+        <th>MD5</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="fn">copiasoft.rom</td>
+        <td>16</td>
+        <td class="hash">c85a2bc8da8da40484d262d675ef912e2426ee35</td>
+        <td class="hash">75f0fca5</td>
+        <td class="hash">b014c5c1c8f7cfc6d54e415fbd843ca5</td>
+        <td>Copiasoft (for emulation)</td>
+      </tr>
+      <tr>
+        <td class="fn">copiasoft-munged.rom</td>
+        <td>16</td>
+        <td class="hash">e02ad6bb6a226f8fafb892f570677474999d674e</td>
+        <td class="hash">3d31f5be</td>
+        <td class="hash">b279386bedfe32475efdbc7a12657193</td>
+        <td>Copiasoft (for burning)</td>
+      </tr>
+      <tr>
+        <td class="fn">copiasoft-plus3.rom</td>
+        <td>32</td>
+        <td class="hash">29d160c4782e5097b72d2348a9bee8719bf07847</td>
+        <td class="hash">71bbc7dc</td>
+        <td class="hash">53cd3d9c5e9c10a24ab5b4fe6d6ab6c0</td>
+        <td>Copiasoft +3</td>
+      </tr>
+      <tr>
+        <td class="fn">if1-1.rom</td>
+        <td>8</td>
+        <td class="hash">4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e</td>
+        <td class="hash">e72a12ae</td>
+        <td class="hash">5c11c61a2dd2ca4bf39328d9ff42d289</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/ZX_Interface_1">ZX Interface 1</a> shadow ROM v1</td>
+      </tr>
+      <tr>
+        <td class="fn">if1-2.rom</td>
+        <td>8</td>
+        <td class="hash">5cfb6bca4177c45fefd571734576b55e3a127c08</td>
+        <td class="hash">bb66dd1e</td>
+        <td class="hash">31b704ae925305e74f50699271fddd9a</td>
+        <td>ZX Interface 1 shadow ROM v2</td>
+      </tr>
+      <tr>
+        <td class="fn">kempston-centronics-e.rom</td>
+        <td>2</td>
+        <td class="hash">b26e9f720a215019b8710a4a094d6fde6ecae5fd</td>
+        <td class="hash">a58b1e97</td>
+        <td class="hash">1163f2a91285ad03fc8bbca9c67d2f59</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/w/index.php?title=Kempston&amp;action=edit&amp;redlink=1">Kempston</a> Centronics E</td>
+      </tr>
+      <tr>
+        <td class="fn">messenger.rom</td>
+        <td>8</td>
+        <td class="hash">5e1fc462cd30a97196bbc7d93e23d3d28430c6df</td>
+        <td class="hash">e8917b99</td>
+        <td class="hash">f572727c1ce16de88bbbfdecee2f0004</td>
+        <td>SAMCo's <a href="https://sinclair.wiki.zxnet.co.uk/wiki/Messenger">Messenger</a> interface ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">usource.rom</td>
+        <td>8</td>
+        <td class="hash">fae53678a85ba503b77ed2d877de2635b284eef1</td>
+        <td class="hash">8e9b67d0</td>
+        <td class="hash">ebe1490920cbb62bde7282ae24928d95</td>
+        <td>Currah μSource (or MicroSource) ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">uspeech.rom</td>
+        <td>2</td>
+        <td class="hash">90dbba5afbf07949df9cbdcb0a8ec0b106340422</td>
+        <td class="hash">ce7cf52e</td>
+        <td class="hash">052f6af718337e35e76693723e1d73e3</td>
+        <td>Currah μSpeech (or MicroSpeech) ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">microdriver-1.rom</td>
+        <td>4</td>
+        <td class="hash">da44dfae06566b13424841ecaee3fe2248a0a68d</td>
+        <td class="hash">bba8fe2f</td>
+        <td class="hash">356b31ac397287dc313746d2ad0b946f</td>
+        <td><a href="https://sinclair.wiki.zxnet.co.uk/wiki/Mirage_Microdriver">Mirage Microdriver</a> v1 ROM</td>
+      </tr>
+      <tr>
+        <td class="fn">microdriver-2.rom</td>
+        <td>8</td>
+        <td class="hash">5a55d198627679582b8cdee62c02ad404c0a1a0b</td>
+        <td class="hash">df108bf3</td>
+        <td class="hash">7dfd372c3b09048d83f43631d94c7e5b</td>
+        <td>Mirage Microdriver v2 ROM (for emulation)</td>
+      </tr>
+      <tr>
+        <td class="fn">microdriver-2-munged.rom</td>
+        <td>8</td>
+        <td class="hash">1174b86345f22770d3842ad00172aa8d658a39ce</td>
+        <td class="hash">c4939276</td>
+        <td class="hash">85cd00f39b9c5cfbe87aa78e268cd73a</td>
+        <td>Mirage Microdriver v2 ROM (for burning)</td>
+      </tr>
+      <tr>
+        <td class="fn">microdriver-3.rom</td>
+        <td>8</td>
+        <td class="hash">ec97b08c786a7f7b59884b3d696398ae83e9f957</td>
+        <td class="hash">fe7721d0</td>
+        <td class="hash">bdddd83f0f571daf0ffa69c1085df1bc</td>
+        <td>Mirage Microdriver v3 ROM (for emulation)</td>
+      </tr>
+      <tr>
+        <td class="fn">microdriver-3-munged.rom</td>
+        <td>8</td>
+        <td class="hash">88599602f662032ea5dfaf082320f17d3c4cebd2</td>
+        <td class="hash">5de964ce</td>
+        <td class="hash">f4b06e2080514025d439800c1a96fe60</td>
+        <td>Mirage Microdriver v3 ROM (for burning)</td>
+      </tr>
+      <tr>
+        <td class="fn">speccyboot-1.4.rom</td>
+        <td>8</td>
+        <td class="hash">16af6f052b38a027dd49ba6e96e3a59d16b62672</td>
+        <td class="hash">37c591b2</td>
+        <td class="hash">c54aa8f374b0971f51546c29d5d1eba1</td>
+        <td>SpeccyBoot ROM v1.4</td>
+      </tr>
+      <tr>
+        <td class="fn">ttx2000-1.1.rom</td>
+        <td>8</td>
+        <td class="hash">2158e7d0712ab7f6c69e4a5639fa33482dc271b5</td>
+        <td class="hash">63d97930</td>
+        <td class="hash">8628506f949f0c0d2c81862c4fd42342</td>
+        <td>OEL TTX2000 Teletext Adapter ROM 1.1</td>
+      </tr>
+      <tr>
+        <td class="fn">ttx2000-2.3.rom</td>
+        <td>8</td>
+        <td class="hash">639cd7422fdc2c5ed03d0ea0d5867a5148c6ec78</td>
+        <td class="hash">e99408d6</td>
+        <td class="hash">a00938341d9407eecf15b579425b217e</td>
+        <td>OEL TTX2000 Teletext Adapter ROM 2.3</td>
+      </tr>
+      <tr>
+        <td class="fn">ttx2000s-1.2.rom</td>
+        <td>8</td>
+        <td class="hash">c63d5b6a490a813a6d2890fefe9ce29e66d5c221</td>
+        <td class="hash">5adc4131</td>
+        <td class="hash">f417a9ce8bdc54871ed91d3be10bcd4f</td>
+        <td>Volex TTX2000 S Teletext Adapter ROM 1.2</td>
+      </tr>
+      <tr>
+        <td class="fn">4data-1.2.rom</td>
+        <td>8</td>
+        <td class="hash">07c287d991284e3e61e1ee9183314e4e27cc2a9d</td>
+        <td class="hash">6f447a16</td>
+        <td class="hash">dd45d484c2b416ecdf426d69875d3917</td>
+        <td>4-Data branded TTX2000 S Teletext Adapter ROM 1.2</td>
+      </tr>
+      <tr>
+        <td class="fn">vtx5000-3-1.rom</td>
+        <td>8</td>
+        <td class="hash">42ae2b47c44d8c0d6a6c6a2b39a4a25a6d3a4bda</td>
+        <td class="hash">1431505c</td>
+        <td class="hash">12a62cb7ea7383f109c2711dfca99f5e</td>
+        <td>Prism VTX5000 modem ROM version 3.1</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="Checksum_information">Checksum information</h2>
+  <p>
+    FCS32 and SHA1 are given here as these are what MESS uses. FCS32 in this
+    instance refers to the 32-bit CRC standardised as ISO 3309, ISO/IEC 13239:2002
+    and ITU-T V.42, most notably used as the Ethernet Frame Check Sequence (FCS),
+    which has a polynomial representation of 0x04C11DB7 in normal form. It is
+    also used for zip and gzip files, and within UDI disk images.
+  </p>
+
+  <p>On Unix-like systems, Jacksum will produce an FCS32 sum when using:</p>
+  <pre>jacksum -x -a fcs32 FILES</pre>
+
+  <p>and rhash will do so when using:</p>
+  <pre>rhash --lowercase -C FILES</pre>
+
+  <p>To produce a line similar to that needed for this article, with minimal editing, one can use:</p>
+  <pre>jacksum -a crc32+sha1+md5 -F "{{ROM images table row|#FILENAME|#FILESIZE|#CHECKSUM{0}|#CHECKSUM{1}|#CHECKSUM{2}|DESCRIPTION}}" FILES</pre>
+
+  <p>or:</p>
+  <pre>rhash -p "{{ROM images table row|%f|%s|%c|%h|%m|DESCRIPTION}}\n" FILES</pre>
+
+  <p>
+    Note that checksums can be freely shared on the Internet without concern
+    over copyright, as these simply provide a mechanism for determining validity
+    of ROM dumps that you already have.
+  </p>
+
+  <h2 id="External_links">External links</h2>
+  <ul>
+    <li><a href="https://x128.speccy.cz/multiface/multiface.htm">Multiface ROM Collection Project</a></li>
+    <li><a href="http://www.shadowmagic.org.uk/spectrum/roms.html">Philip Kendall - Spectrum ROMs collection</a></li>
+  </ul>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+.DS_Store
+.envrc
+*.dwarf
+/.claude/settings.local.json
+/.idea/
+/.shards/
+/bin/
+/lib/
+/scratch/
+/tmp/
+/vendor/cimgui/**/*.o
+/vendor/lib/
+generated/
+imgui-docking.ini
+imgui.ini
+LLM.local.md
