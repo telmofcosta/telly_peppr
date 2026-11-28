@@ -6,7 +6,8 @@
 #
 #   version.txt == "dev"      -> "dev.<commits-on-main>.<short-sha>"
 #                                (or plain "dev" when there is no .git)
-#   version.txt == "a.b.c"    -> used verbatim (release tag)
+#   version.txt == "a.b.c" or "a.b.c-suffix" (suffix: a-z, 0-9)
+#                             -> used verbatim (release tag)
 #   anything else / missing   -> exit 1 (compile error)
 set -eu
 
@@ -18,9 +19,9 @@ if [ "$raw" = dev ]; then
   else
     printf 'dev'
   fi
-elif printf '%s' "$raw" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+elif printf '%s' "$raw" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9]+)?$'; then
   printf '%s' "$raw"
 else
-  echo "version.txt: '$raw' is not 'dev' or a.b.c" >&2
+  echo "version.txt: '$raw' is not 'dev', a.b.c or a.b.c-suffix" >&2
   exit 1
 fi

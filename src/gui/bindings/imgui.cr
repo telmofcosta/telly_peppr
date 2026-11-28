@@ -250,7 +250,7 @@ lib LibImGui
   ImGuiStyleVar_WindowPadding   =  2
   ImGuiStyleVar_FramePadding    = 11
   ImGuiStyleVar_FrameBorderSize = 13
-  ImGuiStyleVar_ButtonTextAlign = 36
+  ImGuiStyleVar_ButtonTextAlign = 38
 
   # --- ImGuiIO field offsets (arm64 macOS, cimgui docking branch) ---
   # We read fields via pointer arithmetic from igGetIO rather than mapping
