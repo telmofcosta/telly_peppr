@@ -246,6 +246,61 @@ describe Escript::Parser do
       s.stop_at_pcs.should eq([0x1234_u16, 0x5678_u16])
     end
 
+    it "parses save-snapshot= for .z80, .sna and .szx, whatever the case of the extension" do
+      ["bp.z80", "bp.sna", "bp.szx", "dir/bp.SZX"].each do |path|
+        s = parse <<-ESC
+          machine 48k
+          stop-at-pc 0x1234 save-snapshot=#{path}
+          @F100 stop
+          ESC
+        s.stop_at_pc_save_snapshot.should eq(path)
+      end
+    end
+
+    it "has no snapshot to save without save-snapshot=" do
+      s = parse <<-ESC
+        machine 48k
+        stop-at-pc 0x1234
+        @F100 stop
+        ESC
+      s.stop_at_pc_save_snapshot.should be_nil
+    end
+
+    it "rejects a second save-snapshot=" do
+      expect_parse_error <<-ESC
+        machine 48k
+        stop-at-pc 0x1234 save-snapshot=a.z80
+        stop-at-pc 0x5678 save-snapshot=b.szx
+        @F100 stop
+        ESC
+    end
+
+    it "rejects a save-snapshot= path that is not .z80, .sna or .szx" do
+      ["bp", "bp.json", "bp.tap", "bp.z80x", "bp.z80.txt"].each do |path|
+        expect_parse_error <<-ESC
+          machine 48k
+          stop-at-pc 0x1234 save-snapshot=#{path}
+          @F100 stop
+          ESC
+      end
+    end
+
+    it "no longer takes save-z80= on stop-at-pc" do
+      expect_parse_error <<-ESC
+        machine 48k
+        stop-at-pc 0x1234 save-z80=bp.z80
+        @F100 stop
+        ESC
+    end
+
+    it "rejects unknown named arg" do
+      expect_parse_error <<-ESC
+        machine 48k
+        stop-at-pc 0x1234 foo=bar
+        @F100 stop
+        ESC
+    end
+
     it "rejects out-of-range addr" do
       expect_parse_error <<-ESC
         machine 48k

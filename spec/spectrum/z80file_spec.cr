@@ -10,6 +10,25 @@ private def make_spectrum : {Z80::CPU, Spectrum::ULA::ULA48K, Spectrum::Memory::
   {cpu, ula, memory}
 end
 
+# Helper: saves a machine of the given 128K-class model and returns the file bytes.
+private def saved_128k_class_bytes(model : String) : Bytes
+  rom = Bytes.new(0x4000, 0_u8)
+  mem = if model == "+2A" || model == "+3"
+          Spectrum::Memory::MemoryPlus3.new(rom, rom, rom, rom)
+        else
+          Spectrum::Memory::Memory128K.new(rom, rom)
+        end
+  ula = Spectrum::ULA::ULA128K.new(mem)
+  cpu = Z80::CPU.new(memory: mem, io: ula)
+  tmp = File.tempfile("z80_hw", ".z80") { |_| }
+  begin
+    Spectrum::Snapshot::Z80File.save(tmp.path, cpu, 0_u8, model, memory128k: mem, ay: ula.ay)
+    File.read(tmp.path).to_slice
+  ensure
+    tmp.delete
+  end
+end
+
 # Helper: writes a little-endian 16-bit value into a buffer.
 private def write16(buf : Bytes, offset : Int32, value : UInt16) : Nil
   buf[offset] = (value & 0xFF).to_u8
@@ -264,18 +283,18 @@ describe Spectrum::Snapshot::Z80File do
   # -------------------------------------------------------------------
 
   describe "byte 12 handling" do
-    it "treats byte 12 = 255 as 1" do
+    it "reads byte 12 = 255 as it stands: R bit 7, border 7 and compressed" do
       cpu, ula, _ = make_spectrum
       raw = Bytes.new(30 + 0xC000, 0_u8)
       write16(raw, 6, 0x0001_u16)
       raw[11] = 0x00_u8 # R low 7 = 0
-      raw[12] = 0xFF_u8 # treated as 1: bit0=1 (R bit7), border=0, no compress
+      raw[12] = 0xFF_u8 # bit0=1 (R bit7), border=7, compressed
 
       tmp = File.tempfile("test", ".z80", &.write(raw))
       begin
         Spectrum::Snapshot::Z80File.load(tmp.path, cpu, ula)
-        cpu.r.should eq(0x80_u8)         # bit 7 set (from byte12-as-1 bit 0)
-        ula.border_color.should eq(0_u8) # bits 1-3 of 1 = 0
+        cpu.r.should eq(0x80_u8)         # bit 7 set (from bit 0)
+        ula.border_color.should eq(7_u8) # bits 1-3
       ensure
         tmp.delete
       end
@@ -807,6 +826,84 @@ describe Spectrum::Snapshot::Z80File do
       ensure
         tmp.delete
       end
+    end
+  end
+
+  describe "byte layout" do
+    it "keeps the frame lengths equal to the ULA frame lengths" do
+      rom = Bytes.new(0x4000, 0_u8)
+      Spectrum::ULA::ULA48K.new(Spectrum::Memory::Memory48K.new(rom)).frame_tstates
+        .should eq(Spectrum::Snapshot::Z80File::FRAME_TSTATES_48K)
+      Spectrum::ULA::ULA128K.new(Spectrum::Memory::Memory128K.new(rom, rom)).frame_tstates
+        .should eq(Spectrum::Snapshot::Z80File::FRAME_TSTATES_128K)
+      Spectrum::ULA::ULAPentagon.new(Spectrum::Memory::MemoryPentagon.new(rom, rom)).frame_tstates
+        .should eq(Spectrum::Snapshot::Z80File::FRAME_TSTATES_PENTAGON)
+    end
+
+    it "writes the hardware ids of the 128K, +2, +2A and +3 and no Melodik flag" do
+      {"128k" => 4_u8, "+2" => 12_u8, "+2A" => 13_u8, "+3" => 7_u8}.each do |model, hardware_id|
+        bytes = saved_128k_class_bytes(model)
+        bytes[34].should eq(hardware_id)
+        bytes[37].should eq(0_u8)
+      end
+    end
+
+    it "stores the frame position in bytes 55-57 and restores it" do
+      mem = Spectrum::Memory::Memory128K.new(Bytes.new(0x4000, 0_u8), Bytes.new(0x4000, 0_u8))
+      ula = Spectrum::ULA::ULA128K.new(mem)
+      cpu = Z80::CPU.new(memory: mem, io: ula)
+      quarter = Spectrum::Snapshot::Z80File::FRAME_TSTATES_128K // 4
+      cpu.tstates = (2 * quarter + 100).to_i64
+
+      tmp = File.tempfile("z80_tstates", ".z80") { |_| }
+      begin
+        Spectrum::Snapshot::Z80File.save(tmp.path, cpu, 0_u8, "128k", memory128k: mem, ay: ula.ay)
+        bytes = File.read(tmp.path).to_slice
+        (bytes[55].to_i | (bytes[56].to_i << 8)).should eq(quarter - 100 - 1)
+        bytes[57].should eq(1_u8) # quarter 2, numbered from the third
+
+        cpu2 = Z80::CPU.new(memory: mem, io: ula)
+        Spectrum::Snapshot::Z80File.load(tmp.path, cpu2, ula, memory128k: mem, ay: ula.ay)
+        cpu2.tstates.should eq(2 * quarter + 100)
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "restores the AY selected register from byte 38" do
+      mem = Spectrum::Memory::Memory128K.new(Bytes.new(0x4000, 0_u8), Bytes.new(0x4000, 0_u8))
+      ula = Spectrum::ULA::ULA128K.new(mem)
+      cpu = Z80::CPU.new(memory: mem, io: ula)
+      ula.ay.select_register(7_u8)
+
+      tmp = File.tempfile("z80_ay", ".z80") { |_| }
+      begin
+        Spectrum::Snapshot::Z80File.save(tmp.path, cpu, 0_u8, "128k", memory128k: mem, ay: ula.ay)
+        ula.ay.select_register(2_u8)
+        Spectrum::Snapshot::Z80File.load(tmp.path, cpu, ula, memory128k: mem, ay: ula.ay)
+        ula.ay.selected_register.should eq(7_u8)
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "decodes a compressed block whose last byte is a lone ED" do
+      data = Bytes[0x01, 0xED]
+      Spectrum::Snapshot::Z80File.decompress(data, 0, data.size, 2).should eq(Bytes[0x01, 0xED])
+    end
+
+    it "rejects an extended header length other than 23, 54 or 55" do
+      cpu, ula, _ = make_spectrum
+      data = Bytes.new(32 + 40, 0_u8)
+      write16(data, 30, 31_u16)
+      expect_raises(ArgumentError, /extended header length 31/) do
+        Spectrum::Snapshot::Z80File.load_from_bytes(data, cpu, ula)
+      end
+    end
+
+    it "loads a v2 header that carries a v3 hardware id" do
+      Spectrum::Snapshot::Z80File.classify_z80_hw_mode(23_u16, 9_u8).should eq(:machine_pentagon)
+      Spectrum::Snapshot::Z80File.classify_z80_hw_mode(23_u16, 8_u8).should eq(:machine_plus3)
     end
   end
 end

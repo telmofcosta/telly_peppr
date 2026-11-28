@@ -139,14 +139,14 @@ class Gui::ImGuiPanels
         begin
           emu.start_rzx_seek(@rzx_scrub_value)
           @rzx_scrub_last_seek_value = @rzx_scrub_value
-        rescue ex : ArgumentError
+        rescue ArgumentError
         end
       end
     elsif !active_now && @rzx_scrub_active
       if @rzx_scrub_value != @rzx_scrub_last_seek_value
         begin
           emu.start_rzx_seek(@rzx_scrub_value)
-        rescue ex : ArgumentError
+        rescue ArgumentError
         end
       end
       @rzx_scrub_last_seek_value = -1
@@ -157,7 +157,7 @@ class Gui::ImGuiPanels
     LibImGui.same_line(0, RZX_TAKE_CONTROL_GAP)
     btn_size = LibImGui::ImVec2.new(x: RZX_TAKE_CONTROL_BTN_W, y: 0_f32)
     if LibImGui.button(Gui::Strings::Buttons::RZX_TAKE_CONTROL, btn_size)
-      emu.detach_rzx_player
+      emu.take_rzx_control(branch: @record_on_take_control)
       @paused = false
     end
     hovered || LibImGui.is_item_active || LibImGui.is_item_hovered(0)

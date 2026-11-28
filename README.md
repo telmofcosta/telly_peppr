@@ -126,6 +126,39 @@ and a cheeky acronym for "Telmo's little pet project".
 - **Built with Crystal**
   - Compiled, statically typed, Ruby‑like syntax
 
+## ULAX & Spec256
+
+Telly Peppr supports both **ULAX** and **Spec256** colour overlays on the 48K, 128K and +2 machines.
+Games run their original Z80 code unchanged while replacing 8x8 attribute-cell colour with per-pixel
+colour, eliminating attribute clash. Both modes can be toggled live from the **View** menu.
+
+### ULAX
+
+ULAX (`.dux`) keeps a 16-bit colour word for every pixel of a 352 x 256 raster (border included),
+updated alongside the Z80 by a secondary "point machine" processor. Pair a `.sna`, `.z80`, `.szx`
+snapshot (or `.rzx` recording) with a matching `.dux` driver file of the same base name, or load a
+`.dux` on its own after a snapshot. See [docs/file_formats/ulax.md](docs/file_formats/ulax.md).
+
+![Chuckie Egg running with ULAX 16-bit per-pixel colour](assets/screenshots/chuckieegg.ulax.png)
+
+### Spec256
+
+Spec256 gives every pixel of Spectrum RAM its own 8-bit palette index across 8 parallel bitplanes.
+Load an `.ezx` package directly, or pair a `.sna`, `.z80`, `.szx` snapshot (or `.rzx` recording)
+with a matching `.gfx` file (plus optional `.GF0`-`.GF7` 128K bank files, `.CFG` mixing options,
+`.B00`-`.B99` backgrounds and `.GFB`/`ROM0.GFX` ROM font colour). See
+[docs/file_formats/spec256.md](docs/file_formats/spec256.md).
+
+![Exolon running in Spec256 256-colour mode](assets/screenshots/exolon.spec256.png)
+
+![Pac-Mania running in Spec256 256-colour mode](assets/screenshots/pacmania.spec256.png)
+
+## Telly Tunes
+
+Telly Tunes is a separate music player for the AY and YM chips that comes with Telly Peppr. It plays
+`.ay`, `.pt3`, `.pt2`, `.stc`, `.sqt`, `.asc`, `.psg`, `.vtx`, `.ym` and `.vgm` files on the emulator's AY chip.
+See [docs/telly-tunes.md](docs/telly-tunes.md).
+
 ## How do I get it running?
 
 Read the [HOWTO.md](HOWTO.md) file.

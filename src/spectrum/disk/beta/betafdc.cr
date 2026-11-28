@@ -2,14 +2,19 @@
 # Beta Disk Interface. The model is simplified to what TR-DOS needs:
 #
 #   - Type I commands (Restore, Seek, Step, Step-in, Step-out) complete
-#     instantly, updating the track register and Track-0 status bit.
+#     instantly. The head has a physical position of its own; the track
+#     register follows it except for a Step without the update flag. The
+#     Track-0 status bit shows the physical position.
 #   - Read Sector (Type II) primes a 256-byte buffer from the disk, then
 #     hands bytes to the host through the Data register one at a time,
-#     pulsing DRQ until exhausted.
-#   - Read Address (Type III) returns a synthetic 6-byte ID field
-#     (Cyl/Head/Sec/N/CRC1/CRC2) for the current sector pointer - enough
-#     for TR-DOS's verify path.
-#   - Force Interrupt (Type IV) terminates whatever is in flight.
+#     pulsing DRQ until exhausted. The sector's ID track must equal the
+#     track register. With the multiple-sector flag it goes on with the
+#     next sector until the sector number runs past the end of the track.
+#   - Read Address (Type III) returns the 6-byte ID field (track, side,
+#     sector, length code, CRC1, CRC2) of the next sector, in sector number
+#     order, and copies the track byte to the sector register.
+#   - Force Interrupt (Type IV) terminates whatever is in flight. A command
+#     written while one is in flight is ignored.
 #   - Write Sector / Write Track / Format are not implemented; the write-
 #     protect bit in the status register is held high so TR-DOS treats
 #     every disk as read-only and the user-facing UI doesn't promise
@@ -130,6 +135,10 @@ class Spectrum::Disk::Beta::BetaFdc
   # implemented; commands targeting other drives complete with NOT READY.
   getter drive : UInt8 = 0_u8
 
+  # Physical position of the head. The track register follows it, except after a Step without
+  # the update flag, which moves the head alone.
+  getter head_cylinder : UInt8 = 0_u8
+
   # Last command byte written to port 0x1F. The high nibble selects the command type; the low nibble
   # carries flags. Force Interrupt is a special case - it terminates whatever else was running.
   @last_command : UInt8 = 0_u8
@@ -137,6 +146,14 @@ class Spectrum::Disk::Beta::BetaFdc
   # Whether the last command was a Type I (true) or Type II/III (false).
   # Determines which interpretation of the status bits we surface.
   @type_i_command : Bool = true
+
+  # The multiple-sector flag of the Read Sector in flight, and the sector number the next Read
+  # Address returns.
+  @multi_sector : Bool = false
+  @next_id : UInt8 = 1_u8
+
+  # Force Interrupt with the index-pulse condition: raise INTRQ at the next index pulse.
+  @intrq_on_index : Bool = false
 
   # Sector buffer for the in-flight Read Sector command, and current
   # offset within it. When `@buf_pos == @buf_len`, the transfer is done.
@@ -166,6 +183,7 @@ class Spectrum::Disk::Beta::BetaFdc
   # unit tests that exercise BetaFdc in isolation don't need to fake a clock. ULAPentagon threads
   # `@cpu.tstates` through on real reads.
   def read_status(now : Int64 = 0_i64) : UInt8
+    raise_index_interrupt(now)
     @intrq = false
     out = @status
     # Type I idle: bit 1 reflects the drive's INDEX line. Synthesize a 10 ms / 200 ms pulse driven
@@ -207,39 +225,64 @@ class Spectrum::Disk::Beta::BetaFdc
     end
   end
 
-  def read_system : UInt8
+  def read_system(now : Int64 = 0_i64) : UInt8
+    raise_index_interrupt(now)
     flags = 0_u8
     flags |= SYS_READ_INTRQ if @intrq
     flags |= SYS_READ_DRQ if (@status & STATUS_DRQ) != 0 && @phase == Phase::Data
     flags
   end
 
+  # A Force Interrupt with the index condition raises INTRQ when the index pulse next goes high.
+  private def raise_index_interrupt(now : Int64) : Nil
+    return unless @intrq_on_index && (now % INDEX_ROTATION_TSTATES) < INDEX_PULSE_TSTATES
+    @intrq_on_index = false
+    @intrq = true
+  end
+
   # --- Register writes ----------------------------------------------------
 
-  # ameba:disable Metrics/CyclomaticComplexity
   def write_command(value : UInt8) : Nil
-    @last_command = value
-    @intrq = false
     if (value & 0xF0) == 0xD0
       # Force Interrupt - terminates any in-flight command. The Beta
       # bootstrap issues this aggressively when probing.
+      @last_command = value
+      @intrq = false
       force_interrupt(value)
       return
     end
+    # The controller ignores every command but Force Interrupt while it is busy.
+    return if @phase == Phase::Data
+
+    @last_command = value
+    @intrq = false
+    if (value >> 4) <= 0x7
+      dispatch_type_i(value)
+    else
+      dispatch_type_ii_iii(value)
+    end
+  end
+
+  # Restore, Seek, Step, Step-in, Step-out.
+  private def dispatch_type_i(value : UInt8) : Nil
     case value >> 4
     when 0x0 then cmd_restore
     when 0x1 then cmd_seek(value)
     when 0x2, 0x3
       cmd_step(value, delta: step_direction_for_step)
     when 0x4, 0x5 then cmd_step(value, delta: 1)
-    when 0x6, 0x7 then cmd_step(value, delta: -1)
+    else               cmd_step(value, delta: -1)
+    end
+  end
+
+  # Read Sector, Write Sector, Read Address, Read Track, Write Track.
+  private def dispatch_type_ii_iii(value : UInt8) : Nil
+    case value >> 4
     when 0x8, 0x9 then cmd_read_sector(value)
     when 0xA, 0xB then cmd_write_sector_rejected
     when 0xC      then cmd_read_address
     when 0xE      then cmd_read_track_rejected
-    when 0xF      then cmd_write_track_rejected
-    else
-      complete_type_i_idle # safe fallback
+    else               cmd_write_track_rejected
     end
   end
 
@@ -271,20 +314,22 @@ class Spectrum::Disk::Beta::BetaFdc
 
   private def cmd_restore : Nil
     @track = 0_u8
+    @head_cylinder = 0_u8
     complete_type_i_idle
   end
 
-  private def cmd_seek(_cmd : UInt8) : Nil
+  private def cmd_seek(cmd : UInt8) : Nil
     @track = @data
-    complete_type_i_idle
+    @head_cylinder = @data
+    complete_type_i_idle(verify: (cmd & 0x04) != 0)
   end
 
-  private def cmd_step(_cmd : UInt8, delta : Int32) : Nil
-    new_track = @track.to_i32 + delta
-    new_track = 0 if new_track < 0
-    new_track = 255 if new_track > 255
-    @track = new_track.to_u8
-    complete_type_i_idle
+  # Step, Step-in and Step-out: the head moves one cylinder; the track register
+  # follows only when the update flag (bit 4) is set.
+  private def cmd_step(cmd : UInt8, delta : Int32) : Nil
+    @head_cylinder = (@head_cylinder.to_i32 + delta).clamp(0, 255).to_u8
+    @track = @head_cylinder if (cmd & 0x10) != 0
+    complete_type_i_idle(verify: (cmd & 0x04) != 0)
   end
 
   # Step direction with no explicit sense (commands 0x2X/0x3X) reuses the
@@ -295,8 +340,9 @@ class Spectrum::Disk::Beta::BetaFdc
     @last_step_in ? 1 : -1
   end
 
-  private def cmd_read_sector(_cmd : UInt8) : Nil
+  private def cmd_read_sector(cmd : UInt8) : Nil
     @type_i_command = false
+    @multi_sector = (cmd & 0x10) != 0
     disk = @disk
     if disk.nil? || @drive != 0
       @status = STATUS_NOTREADY
@@ -304,23 +350,34 @@ class Spectrum::Disk::Beta::BetaFdc
       @phase = Phase::Idle
       return
     end
-    cyl = @track.to_i32
-    sec = @sector.to_i32
-    if cyl < 0 || cyl >= disk.cylinders ||
-       sec < 1 || sec > Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK
+    unless load_sector(disk)
       @status = STATUS_RNF
       @intrq = true
       @phase = Phase::Idle
-      return
     end
+  end
+
+  # Primes the buffer with the sector the sector register names, on the cylinder under the head.
+  # False when the controller would not find it: the track register differs from the cylinder the
+  # IDs carry, or the cylinder, side or sector is not on the disk.
+  private def load_sector(disk : Spectrum::Disk::Beta::BetaDisk) : Bool
+    cyl = @head_cylinder.to_i32
+    sec = @sector.to_i32
+    return false if @track != @head_cylinder || cyl >= disk.cylinders || @side.to_i32 >= disk.sides
+    return false if sec < 1 || sec > Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK
+
     @buffer = disk.read_sector(cyl, @side.to_i32, sec)
     @buf_pos = 0
     @buf_len = @buffer.size
     @status = STATUS_BUSY | STATUS_DRQ
     @phase = Phase::Data
-    @accessed[{@track, @side, @sector}] = 255_u8
+    @accessed[{@head_cylinder, @side, @sector}] = 255_u8
+    true
   end
 
+  # Read Address: the ID field of the next sector on the cylinder under the head. The sectors come
+  # round in number order (the interleave of a real disk is not modelled), and the track byte of
+  # the ID ends up in the sector register.
   private def cmd_read_address : Nil
     @type_i_command = false
     disk = @disk
@@ -330,19 +387,35 @@ class Spectrum::Disk::Beta::BetaFdc
       @phase = Phase::Idle
       return
     end
-    # Synthesize CHRN+CRC for the current sector pointer. The host reads
-    # six bytes from the data register: Cyl, Head, Sec, N(=1 for 256B), CRC1, CRC2.
-    @buffer = Bytes[
-      @track,
-      @side,
-      @sector,
-      0x01_u8,          # N=1 → 256 bytes
-      0x00_u8, 0x00_u8, # CRC bytes (not validated by TR-DOS)
-    ]
+    if @head_cylinder.to_i32 >= disk.cylinders || @side.to_i32 >= disk.sides
+      @status = STATUS_RNF
+      @intrq = true
+      @phase = Phase::Idle
+      return
+    end
+
+    @next_id = 1_u8 if @next_id < 1 || @next_id > Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK
+    id = Bytes[@head_cylinder, @side, @next_id, 0x01_u8] # length code 1: 256 bytes
+    crc = id_crc(id)
+    @buffer = Bytes[id[0], id[1], id[2], id[3], (crc >> 8).to_u8, (crc & 0xFF).to_u8]
+    @next_id += 1
+    @sector = @head_cylinder
     @buf_pos = 0
     @buf_len = @buffer.size
     @status = STATUS_BUSY | STATUS_DRQ
     @phase = Phase::Data
+    @multi_sector = false
+  end
+
+  # CRC-16/CCITT (polynomial 0x1021, preset 0xFFFF) of an ID field, which the CRC covers from its
+  # three A1 sync bytes and the FE address mark.
+  private def id_crc(id : Bytes) : UInt16
+    crc = 0xFFFF_u16
+    {0xA1_u8, 0xA1_u8, 0xA1_u8, 0xFE_u8, id[0], id[1], id[2], id[3]}.each do |byte|
+      crc ^= byte.to_u16 << 8
+      8.times { crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021_u16 : crc << 1 }
+    end
+    crc
   end
 
   private def cmd_write_sector_rejected : Nil
@@ -369,23 +442,29 @@ class Spectrum::Disk::Beta::BetaFdc
     @phase = Phase::Idle
   end
 
+  # Bit 3 raises INTRQ at once and bit 2 at the next index pulse. Bits 0 and 1 wait for a drive
+  # ready transition, which this model never has. With no bit set the command only stops what is
+  # in flight; TR-DOS always uses 0xD0.
   private def force_interrupt(cmd : UInt8) : Nil
     @phase = Phase::Idle
     @buf_pos = @buf_len
-    # If any condition bit (0-3) is set, INTRQ is generated; otherwise the
-    # command just clears BUSY. TR-DOS always uses 0xD0 (no condition).
-    @intrq = (cmd & 0x0F) != 0
+    @multi_sector = false
+    @intrq = (cmd & 0x08) != 0
+    @intrq_on_index = (cmd & 0x04) != 0
     @type_i_command = true
-    @status = @track == 0 ? STATUS_TRACK0 : 0_u8
+    @status = @head_cylinder == 0 ? STATUS_TRACK0 : 0_u8
   end
 
-  private def complete_type_i_idle : Nil
+  # *verify* is the V flag of a Type I command: the controller then reads an ID field on the new
+  # track, and finds none past the last cylinder of the disk (or with no disk).
+  private def complete_type_i_idle(verify : Bool = false) : Nil
     @type_i_command = true
     @intrq = true
     @phase = Phase::Idle
     bits = 0_u8
-    bits |= STATUS_TRACK0 if @track == 0
+    bits |= STATUS_TRACK0 if @head_cylinder == 0
     bits |= STATUS_HEAD_LOAD # head is always "loaded" in this model
+    bits |= STATUS_SEEK_ERROR if verify && !id_on_head_cylinder?
     @status = bits
     # Track step-direction memory for the bare Step command.
     case @last_command >> 4
@@ -394,10 +473,28 @@ class Spectrum::Disk::Beta::BetaFdc
     end
   end
 
+  # True when the cylinder under the head, on the side selected, is on the disk.
+  private def id_on_head_cylinder? : Bool
+    return false unless disk = @disk
+    @head_cylinder.to_i32 < disk.cylinders && @side.to_i32 < disk.sides
+  end
+
   private def finish_data_phase : Nil
     # Read Sector is a Type II command - bit 2 of the status register is LOST DATA, NOT Track 0 (the
     # latter is Type I only). A clean transfer must leave LOST = 0; otherwise TR-DOS sees every
     # sector as corrupt and the catalog renders as empty.
+    if @multi_sector
+      # Multiple-sector read: on to the next sector. When the sector number runs past the last of
+      # the track, no such sector is found.
+      @sector += 1
+      disk = @disk
+      return if disk && load_sector(disk)
+      @multi_sector = false
+      @phase = Phase::Idle
+      @status = STATUS_RNF
+      @intrq = true
+      return
+    end
     @phase = Phase::Idle
     @status = 0_u8
     @intrq = true
@@ -407,6 +504,10 @@ class Spectrum::Disk::Beta::BetaFdc
     @phase = Phase::Idle
     @status = STATUS_TRACK0
     @track = 0_u8
+    @head_cylinder = 0_u8
+    @multi_sector = false
+    @intrq_on_index = false
+    @next_id = 1_u8
     @sector = 1_u8
     @data = 0_u8
     @intrq = false

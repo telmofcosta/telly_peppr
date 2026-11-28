@@ -119,6 +119,104 @@ describe Escript::Runner do
     io.to_s.should contain("Stopped at PC=$11CB")
   end
 
+  it "saves a .z80 at the stop-at-pc hit with save-snapshot=" do
+    path = File.tempname("stop-at-pc", ".z80")
+    begin
+      script = Escript::Parser.parse(<<-ESC, "<test>", headless: true)
+        machine 48k
+        stop-at-pc 0x11CB save-snapshot=#{path}
+        @F600 stop
+        ESC
+      io = IO::Memory.new
+      Escript::Runner.run_headless(script, stderr: io)
+      io.to_s.should contain("Stopped at PC=$11CB")
+      # v2/v3 header: the real PC is the little-endian word at offset 32.
+      bytes = File.read(path).to_slice
+      (bytes[32].to_u16 | (bytes[33].to_u16 << 8)).should eq(0x11CB_u16)
+    ensure
+      File.delete(path) if File.exists?(path)
+    end
+  end
+
+  it "saves a .sna at the stop-at-pc hit, with the PC on the stack" do
+    path = File.tempname("stop-at-pc", ".sna")
+    begin
+      script = Escript::Parser.parse(<<-ESC, "<test>", headless: true)
+        machine 48k
+        stop-at-pc 0x11CB save-snapshot=#{path}
+        @F600 stop
+        ESC
+      io = IO::Memory.new
+      Escript::Runner.run_headless(script, stderr: io)
+      io.to_s.should contain("Stopped at PC=$11CB")
+      bytes = File.read(path).to_slice
+      # The 48K .sna is a 27-byte header and the 48K of RAM; it has no PC field, the PC is the
+      # word the snapshot pushes on the stack (SP is the little-endian word at offset 23).
+      bytes.size.should eq(49179)
+      sp = bytes[23].to_i | (bytes[24].to_i << 8)
+      sp.should be >= 0x4000
+      stack = 27 + sp - 0x4000
+      (bytes[stack].to_u16 | (bytes[stack + 1].to_u16 << 8)).should eq(0x11CB_u16)
+    ensure
+      File.delete(path) if File.exists?(path)
+    end
+  end
+
+  it "saves a .szx at the stop-at-pc hit, and it loads back at that PC" do
+    path = File.tempname("stop-at-pc", ".szx")
+    begin
+      script = Escript::Parser.parse(<<-ESC, "<test>", headless: true)
+        machine 48k
+        stop-at-pc 0x11CB save-snapshot=#{path}
+        @F600 stop
+        ESC
+      io = IO::Memory.new
+      Escript::Runner.run_headless(script, stderr: io)
+      io.to_s.should contain("Stopped at PC=$11CB")
+      bytes = File.read(path).to_slice
+      # The 8-byte SZX header starts with "ZXST" (szx.md).
+      bytes[0, 4].should eq(Bytes[0x5A, 0x58, 0x53, 0x54])
+      emu = Api::TellyPeppr.new("48k")
+      emu.load_file(path)
+      emu.cpu.pc.should eq(0x11CB_u16)
+    ensure
+      File.delete(path) if File.exists?(path)
+    end
+  end
+
+  it "writes no snapshot of any format when the stop-at-pc address is never reached" do
+    with_tmp_dir do |dir|
+      paths = ["bp.z80", "bp.sna", "bp.szx"].map { |name| File.join(dir, name) }
+      paths.each do |path|
+        script = Escript::Parser.parse(<<-ESC, "<test>", headless: true)
+          machine 48k
+          stop-at-pc 0x4000 save-snapshot=#{path}
+          @F5 stop
+          ESC
+        Escript::Runner.run_headless(script, stderr: IO::Memory.new)
+        File.exists?(path).should be_false
+      end
+    end
+  end
+
+  it "writes no .z80 when the stop-at-pc address is never reached" do
+    path = File.tempname("stop-at-pc", ".z80")
+    begin
+      # 0x4000 is screen RAM; the ROM never executes there during boot.
+      script = Escript::Parser.parse(<<-ESC, "<test>", headless: true)
+        machine 48k
+        stop-at-pc 0x4000 save-snapshot=#{path}
+        @F5 stop
+        ESC
+      io = IO::Memory.new
+      Escript::Runner.run_headless(script, stderr: io)
+      io.to_s.should contain("Stopped at T=")
+      File.exists?(path).should be_false
+    ensure
+      File.delete(path) if File.exists?(path)
+    end
+  end
+
   it "fires press as down + queued release" do
     # Hold ENTER for 5 frames (default) then verify release happened.
     script_src = <<-ESC

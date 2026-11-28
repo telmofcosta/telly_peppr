@@ -70,6 +70,7 @@ lib LibGL
   fun bind_texture = glBindTexture(target : UInt32, texture : UInt32) : Void
   fun active_texture = glActiveTexture(texture : UInt32) : Void
   fun tex_parameteri = glTexParameteri(target : UInt32, pname : UInt32, param : Int32) : Void
+  fun bind_sampler = glBindSampler(unit : UInt32, sampler : UInt32) : Void
   fun tex_image_2d = glTexImage2D(target : UInt32, level : Int32, internal_format : Int32,
                                   width : Int32, height : Int32, border : Int32,
                                   format : UInt32, type : UInt32, pixels : Void*) : Void

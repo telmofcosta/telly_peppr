@@ -1,6 +1,8 @@
 require "spec"
 require "../../src/spectrum"
 
+private alias Fdc = Spectrum::Disk::Plus3::Plus3Fdc
+
 describe Spectrum::Disk::Plus3::Plus3Fdc do
   describe "initial state" do
     it "starts in idle phase with MSR=0x80" do
@@ -15,13 +17,12 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
   end
 
   describe "Sense Interrupt Status (0x08)" do
-    it "returns ST0=0x80 (invalid) and PCN=0x00 with no pending seek" do
+    it "returns only ST0=0x80 (invalid) with no pending seek" do
       fdc = Spectrum::Disk::Plus3::Plus3Fdc.new
       fdc.write_data(0x08_u8)
       fdc.msr.should eq(0xD0) # result phase
       fdc.read_data.should eq(0x80)
-      fdc.read_data.should eq(0x00)
-      fdc.msr.should eq(0x80) # back to idle
+      fdc.msr.should eq(0x80) # back to idle, no PCN byte
       fdc.phase.should eq(Spectrum::Disk::Plus3::Plus3Fdc::Phase::Idle)
     end
   end
@@ -43,23 +44,23 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
       fdc.msr.should eq(0x80)
 
       # The pending ST0 should have been consumed - a second Sense
-      # Interrupt Status returns 0x80 (invalid) again.
+      # Interrupt Status returns 0x80 (invalid) again, with no PCN.
       fdc.write_data(0x08_u8)
       fdc.read_data.should eq(0x80)
-      fdc.read_data.should eq(0x00)
+      fdc.msr.should eq(0x80)
     end
   end
 
   describe "Sense Drive Status (0x04)" do
-    it "returns ST3 with TRK0 set when at cylinder 0, no media" do
+    it "returns ST3 with TRK0 and WP set when at cylinder 0, no media" do
       fdc = Spectrum::Disk::Plus3::Plus3Fdc.new
       fdc.write_data(0x04_u8)
       fdc.msr.should eq(0x90)
       fdc.write_data(0x00_u8) # drive 0, head 0
       fdc.msr.should eq(0xD0)
-      # Drive 0 + head 0 + TRK0 (cyl=0) = 0x10. No READY (no media,
-      # motor off), no WP (no disk → bit not set), no two-sided.
-      fdc.read_data.should eq(0x10)
+      # Drive 0 + head 0 + TRK0 (cyl=0) + WP (an empty drive reads as protected) = 0x50. No READY (no
+      # media, motor off). The two-sided bit is never set: on the +3 it shares its wire with WP.
+      fdc.read_data.should eq(0x50)
       fdc.msr.should eq(0x80)
     end
 
@@ -112,7 +113,7 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
       # 0x48 = 0100_1000: MT=0, MF=1, SK=0, opcode=0x08 (Sense Int).
       fdc.write_data(0x48_u8)
       fdc.read_data.should eq(0x80)
-      fdc.read_data.should eq(0x00)
+      fdc.msr.should eq(0x80)
     end
   end
 
@@ -159,14 +160,14 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
         fdc.msr.should eq(i == 511 ? 0xD0 : 0xF0)
       end
 
-      # Result phase: ST1.EN set because we ran into the end of the cylinder (delivered through
-      # EOT). R reported is the next would-be sector ID (3).
-      fdc.read_data.should eq(0x00) # ST0 (normal)
+      # Result phase: the +3 never raises the terminal-count line, so a read through EOT ends with
+      # IC=01 and ST1.EN. R stays at the last sector read.
+      fdc.read_data.should eq(0x40) # ST0 (IC=01)
       fdc.read_data.should eq(0x80) # ST1 (EN)
       fdc.read_data.should eq(0x00) # ST2
       fdc.read_data.should eq(0x00) # C
       fdc.read_data.should eq(0x00) # H
-      fdc.read_data.should eq(0x03) # R = next sector after EOT
+      fdc.read_data.should eq(0x02) # R = last sector read
       fdc.read_data.should eq(0x02) # N
       fdc.msr.should eq(0x80)
     end
@@ -191,7 +192,7 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
       # Drain result; ST1.EN signals normal end-of-cylinder.
       st0 = fdc.read_data
       st1 = fdc.read_data
-      st0.should eq(0x00)
+      st0.should eq(0x40)
       st1.should eq(0x80)
     end
 
@@ -211,6 +212,183 @@ describe Spectrum::Disk::Plus3::Plus3Fdc do
        0x02_u8, 0x99_u8, 0x2A_u8, 0xFF_u8].each { |byte| fdc.write_data(byte) }
       fdc.read_data.should eq(0x40) # abnormal
       fdc.read_data.should eq(0x04) # no data
+    end
+  end
+
+  describe "Read Data details" do
+    # Command bytes: opcode, HUS, C, H, R, N, EOT, GPL, DTL.
+    read = ->(fdc : Fdc, opcode : UInt8, c : UInt8, h : UInt8, r : UInt8, n : UInt8, eot : UInt8, dtl : UInt8) do
+      [opcode, 0x00_u8, c, h, r, n, eot, 0x2A_u8, dtl].each { |byte| fdc.write_data(byte) }
+    end
+    drain = ->(fdc : Fdc) do
+      result = [] of UInt8
+      while fdc.msr == 0xF0 || fdc.msr == 0xD0
+        result << fdc.read_data
+      end
+      result
+    end
+
+    it "reads the track under the head, not the one the command names, and reports a wrong cylinder" do
+      fdc = make_fdc_with_disk
+      fdc.motor = true
+      read.call(fdc, 0x06_u8, 5_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8) # C=5 asked, ID says 0
+      result = drain.call(fdc)
+      result.should eq([0x40_u8, 0x04_u8, 0x10_u8, 5_u8, 0_u8, 1_u8, 2_u8]) # ND, WC
+    end
+
+    it "reports a bad cylinder when the ID says 0xFF" do
+      sector = Spectrum::Disk::Plus3::Disk::Sector.new(0xFF_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0_u8, Bytes.new(512, 1_u8))
+      fdc = fdc_with([sector])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      drain.call(fdc)[2].should eq(0x12_u8) # WC | BC
+    end
+
+    it "does not find a sector whose size code differs from N" do
+      fdc = make_fdc_with_disk
+      fdc.motor = true
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 1_u8, 1_u8, 0xFF_u8)
+      drain.call(fdc)[1].should eq(0x04_u8)
+    end
+
+    it "reports no data and a missing address mark on an absent track" do
+      fdc = make_fdc_with_disk
+      fdc.motor = true
+      fdc.write_data(0x0F_u8); fdc.write_data(0x00_u8); fdc.write_data(0x07_u8) # seek to cylinder 7
+      read.call(fdc, 0x06_u8, 7_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      drain.call(fdc)[1].should eq(0x05_u8)
+    end
+
+    it "reads a deleted sector with a control mark and ends, when SK is clear" do
+      deleted = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0x40_u8, Bytes.new(512, 7_u8))
+      normal = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 2_u8, 2_u8, 0_u8, 0_u8, Bytes.new(512, 8_u8))
+      fdc = fdc_with([deleted, normal])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 2_u8, 0xFF_u8)
+      result = drain.call(fdc)
+      result.size.should eq(512 + 7) # the deleted sector only, then the result
+      result[512, 7].should eq([0x40_u8, 0x00_u8, 0x40_u8, 0_u8, 0_u8, 1_u8, 2_u8])
+    end
+
+    it "skips a deleted sector when SK is set" do
+      deleted = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0x40_u8, Bytes.new(512, 7_u8))
+      normal = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 2_u8, 2_u8, 0_u8, 0_u8, Bytes.new(512, 8_u8))
+      fdc = fdc_with([deleted, normal])
+      read.call(fdc, 0x26_u8, 0_u8, 0_u8, 1_u8, 2_u8, 2_u8, 0xFF_u8) # Read Data + SK
+      result = drain.call(fdc)
+      result[0, 512].all?(8_u8).should be_true
+      result[512 + 2].should eq(0x40_u8) # ST2 control mark
+    end
+
+    it "reads a deleted sector with Read Deleted Data" do
+      deleted = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0x40_u8, Bytes.new(512, 7_u8))
+      fdc = fdc_with([deleted])
+      read.call(fdc, 0x0C_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      result = drain.call(fdc)
+      result[0, 512].all?(7_u8).should be_true
+      result[512, 3].should eq([0x40_u8, 0x80_u8, 0x00_u8]) # EN, no control mark
+    end
+
+    it "ends a read of an ID whose CRC is wrong as a sector not found" do
+      bad = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0x20_u8, 0_u8, Bytes.new(512, 7_u8))
+      fdc = fdc_with([bad])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      drain.call(fdc)[1].should eq(0x24_u8) # DE | ND
+    end
+
+    it "delivers the data of a data CRC error and reports it" do
+      bad = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0x20_u8, 0x20_u8, Bytes.new(512, 7_u8))
+      fdc = fdc_with([bad])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      result = drain.call(fdc)
+      result.size.should eq(512 + 7)
+      result[512, 3].should eq([0x40_u8, 0x20_u8, 0x20_u8])
+    end
+
+    it "ignores the other bits of a sector's stored ST1 and ST2" do
+      odd = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0x80_u8, 0x01_u8, Bytes.new(512, 7_u8))
+      fdc = fdc_with([odd])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      drain.call(fdc)[512, 3].should eq([0x40_u8, 0x80_u8, 0x00_u8]) # only EN
+    end
+
+    it "ends at once on a sector with no data" do
+      empty = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0_u8, Bytes.empty)
+      fdc = fdc_with([empty])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      fdc.msr.should eq(0xD0)
+      drain.call(fdc)[0].should eq(0x40_u8)
+    end
+
+    it "delivers one copy of a sector that holds several" do
+      copies = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0_u8,
+        Bytes.new(512, 1_u8) + Bytes.new(512, 2_u8))
+      fdc = fdc_with([copies])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      result = drain.call(fdc)
+      result.size.should eq(512 + 7)
+      result[0, 512].all?(1_u8).should be_true
+    end
+
+    it "pads a sector that holds fewer bytes than its size" do
+      short = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0_u8, Bytes.new(100, 9_u8))
+      fdc = fdc_with([short])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8)
+      result = drain.call(fdc)
+      result.size.should eq(512 + 7)
+      result[99].should eq(9_u8)
+      result[100].should eq(0_u8)
+    end
+
+    it "reads only DTL bytes when N is 0 and DTL is below 128" do
+      sector = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 0_u8, 0_u8, 0_u8, Bytes.new(128, 3_u8))
+      fdc = fdc_with([sector])
+      read.call(fdc, 0x06_u8, 0_u8, 0_u8, 1_u8, 0_u8, 1_u8, 16_u8)
+      drain.call(fdc).size.should eq(16 + 7)
+    end
+
+    it "goes on with side 1 at EOT when MT is set" do
+      side0 = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 0_u8, 1_u8, 2_u8, 0_u8, 0_u8, Bytes.new(512, 1_u8))
+      side1 = Spectrum::Disk::Plus3::Disk::Sector.new(0_u8, 1_u8, 1_u8, 2_u8, 0_u8, 0_u8, Bytes.new(512, 2_u8))
+      tracks = {} of Tuple(UInt8, UInt8) => Spectrum::Disk::Plus3::Disk::Track
+      tracks[{0_u8, 0_u8}] = Spectrum::Disk::Plus3::Disk::Track.new(0_u8, 0_u8, 2_u8, 0x4E_u8, 0xE5_u8, [side0])
+      tracks[{0_u8, 1_u8}] = Spectrum::Disk::Plus3::Disk::Track.new(0_u8, 1_u8, 2_u8, 0x4E_u8, 0xE5_u8, [side1])
+      fdc = Spectrum::Disk::Plus3::Plus3Fdc.new
+      fdc.disk = Spectrum::Disk::Plus3::Disk.new(1_u8, 2_u8, tracks, write_protected: true)
+      fdc.motor = true
+      read.call(fdc, 0x86_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0xFF_u8) # Read Data + MT
+      result = drain.call(fdc)
+      result[0, 512].all?(1_u8).should be_true
+      result[512, 512].all?(2_u8).should be_true
+      result[1024, 7].should eq([0x44_u8, 0x80_u8, 0x00_u8, 0_u8, 1_u8, 1_u8, 2_u8])
+    end
+  end
+
+  describe "commands that do not transfer" do
+    it "refuses Write Data as not writable and takes all nine bytes" do
+      fdc = make_fdc_with_disk
+      fdc.motor = true
+      [0x05_u8, 0x00_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0x2A_u8, 0xFF_u8].each { |byte| fdc.write_data(byte) }
+      fdc.msr.should eq(0xD0)
+      Array.new(7) { fdc.read_data }.should eq([0x40_u8, 0x02_u8, 0_u8, 0_u8, 0_u8, 1_u8, 2_u8])
+      fdc.msr.should eq(0x80)
+    end
+
+    it "refuses Format Track as not writable and takes all six bytes" do
+      fdc = make_fdc_with_disk
+      fdc.motor = true
+      [0x4D_u8, 0x00_u8, 2_u8, 9_u8, 0x2A_u8, 0xE5_u8].each { |byte| fdc.write_data(byte) }
+      fdc.msr.should eq(0xD0)
+      Array.new(7) { fdc.read_data }.should eq([0x40_u8, 0x02_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8])
+    end
+
+    it "takes the whole Read Track and Scan commands and ends them with no data" do
+      {0x02_u8, 0x11_u8, 0x19_u8, 0x1D_u8}.each do |opcode|
+        fdc = make_fdc_with_disk
+        fdc.motor = true
+        [opcode, 0x00_u8, 0_u8, 0_u8, 1_u8, 2_u8, 1_u8, 0x2A_u8, 0xFF_u8].each { |byte| fdc.write_data(byte) }
+        fdc.msr.should eq(0xD0)
+        fdc.read_data.should eq(0x40_u8)
+        fdc.read_data.should eq(0x04_u8)
+      end
     end
   end
 
@@ -313,5 +491,16 @@ private def make_fdc_with_disk : Spectrum::Disk::Plus3::Plus3Fdc
   disk = Spectrum::Disk::Plus3::Disk.new(1_u8, 1_u8, tracks, write_protected: true)
   fdc = Spectrum::Disk::Plus3::Plus3Fdc.new
   fdc.disk = disk
+  fdc
+end
+
+# Builds a 1-cyl 1-head disk with the given sectors on track 0, motor not yet on.
+private def fdc_with(sectors : Array(Spectrum::Disk::Plus3::Disk::Sector)) : Spectrum::Disk::Plus3::Plus3Fdc
+  track = Spectrum::Disk::Plus3::Disk::Track.new(0_u8, 0_u8, 2_u8, 0x4E_u8, 0xE5_u8, sectors)
+  tracks = {} of Tuple(UInt8, UInt8) => Spectrum::Disk::Plus3::Disk::Track
+  tracks[{0_u8, 0_u8}] = track
+  fdc = Spectrum::Disk::Plus3::Plus3Fdc.new
+  fdc.disk = Spectrum::Disk::Plus3::Disk.new(1_u8, 1_u8, tracks, write_protected: true)
+  fdc.motor = true
   fdc
 end

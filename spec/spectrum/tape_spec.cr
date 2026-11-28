@@ -2,6 +2,26 @@ require "spec"
 require "../../src/spectrum"
 
 describe Spectrum::Tape::Cassette do
+  describe "#add_pulse" do
+    it "toggles the level for a zero-length pulse without storing one" do
+      tape = Spectrum::Tape::Cassette.new
+      tape.add_pulse(100)
+      tape.add_pulse(0)
+      tape.add_pulse(100)
+      tape.pulses.should eq([100_i64, 100_i64])
+      tape.pulse_levels.should eq([true, true])
+    end
+
+    it "leaves the level as it was after a pair of zero-length pulses" do
+      tape = Spectrum::Tape::Cassette.new
+      tape.add_pulse(100)
+      tape.add_pulse(0)
+      tape.add_pulse(0)
+      tape.add_pulse(100)
+      tape.pulse_levels.should eq([true, false])
+    end
+  end
+
   describe "#ear_bit" do
     it "returns high when not playing" do
       tape = Spectrum::Tape::Cassette.new

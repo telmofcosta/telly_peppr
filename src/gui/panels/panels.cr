@@ -12,6 +12,7 @@
 require "../bindings/imgui"
 require "../core/machine_image"
 require "../core/fuzzy_match"
+require "../widgets/file_list"
 
 require "./menu_bar"
 require "./status_bar"
@@ -60,11 +61,21 @@ class Gui::ImGuiPanels
   # explanation; flipped on by the Settings panel and persisted.
   property? auto_switch_machine : Bool = false
 
+  # View > Spec256 colour (persisted), and whether the loaded file has Spec256
+  # colour to show. App refreshes `spec256_available` every frame.
+  property? spec256_colour : Bool = true
+  property? spec256_available : Bool = false
+
+  # View > ULAX colour (persisted), and whether a .dux is loaded.
+  property? ulax_colour : Bool = true
+  property? ulax_available : Bool = false
+
   # Auto-start triggers for background recording (persisted). App fires Start
   # on these events; recording is otherwise manual via the transport buttons.
   property? record_on_start : Bool = true
   property? record_on_reset : Bool = true
   property? record_on_tape_end : Bool = false
+  property? record_on_take_control : Bool = false
 
   # Manual recording transport request set by the Recording window's buttons
   # (:start / :stop / :restart). App consumes it each frame and drives the
@@ -139,26 +150,12 @@ class Gui::ImGuiPanels
   # :recording forces a fixed .rzx extension and routes to the recording
   # request channel instead of the state one.
   @browser_save_kind : Symbol = :state # :state | :recording
-  property browser_dir : String = Dir.current
+  @browser_list : Gui::FileList = Gui::FileList.new(Dir.current, BROWSER_EXTS)
   @browser_load_request : String? = nil
   @browser_save_request : String? = nil
   @browser_save_filename_buf : Bytes = Bytes.new(256)
   @browser_overwrite_pending : Bool = false
-
-  # Index of the highlighted entry in the file list (into the nav-entry list
-  # built each frame: parent "..", then dirs, then files). Single-click /
-  # arrow keys move the selection; double-click / Enter activates it. A
-  # request is set so the list scrolls to keep a keyboard selection visible.
-  @browser_selected_index : Int32 = 0
-  @browser_scroll_to_selected : Bool = false
-
-  # Fuzzy-search box (load mode). The list is filtered + ranked while the box
-  # is non-empty. @browser_focus_search asks the next frame to focus the box
-  # (set when the browser opens); @browser_last_query detects query changes so
-  # the selection can snap back to the top result.
-  @browser_search_buf : Bytes = Bytes.new(256)
-  @browser_focus_search : Bool = false
-  @browser_last_query : String = ""
+  @browser_overwrite_open_request : Bool = false
 
   # Anchor for the floating thumbnail-strip preview: the screen-space rect of
   # the selected file row, captured during list rendering and consumed after
@@ -436,12 +433,21 @@ class Gui::ImGuiPanels
     @browser_load_request = path
   end
 
+  # The directory the file browser shows.
+  def browser_dir : String
+    @browser_list.dir
+  end
+
+  def browser_dir=(dir : String) : String
+    @browser_list.dir = dir
+  end
+
   def open_save_browser(default_filename : String) : Nil
     @browser_mode = :save
     @browser_save_kind = :state
     set_browser_filename(default_filename)
     @browser_overwrite_pending = false
-    @browser_selected_index = 0
+    @browser_list.rewind
     @browser_open = true
   end
 
@@ -452,7 +458,7 @@ class Gui::ImGuiPanels
     @browser_save_kind = :recording
     set_browser_filename(default_filename)
     @browser_overwrite_pending = false
-    @browser_selected_index = 0
+    @browser_list.rewind
     @browser_open = true
   end
 
@@ -462,21 +468,8 @@ class Gui::ImGuiPanels
 
   def open_load_browser : Nil
     @browser_mode = :load
-    @browser_selected_index = 0
-    clear_browser_search
-    @browser_focus_search = true
+    @browser_list.rewind(search_too: true)
     @browser_open = true
-  end
-
-  # Empties the fuzzy-search box and its change-tracking state.
-  private def clear_browser_search : Nil
-    @browser_search_buf.to_unsafe.clear(@browser_search_buf.size)
-    @browser_last_query = ""
-  end
-
-  # Current search query (text up to the buffer's NUL terminator).
-  private def browser_search_query : String
-    String.new(@browser_search_buf.to_unsafe)
   end
 
   # --- Browser thumbnail cache ---
@@ -503,7 +496,7 @@ class Gui::ImGuiPanels
   # A return value of nil means "parsed, nothing to show" - the negative
   # result is cached so we don't re-parse on every hover.
   private def browser_thumbnails_for(path : String) : Array(UInt32)?
-    return nil unless browser_previewable?(path)
+    return unless browser_previewable?(path)
     return cached_browser_thumbnails(path) if @browser_thumb_cache.has_key?({path, 0})
     build_browser_thumbnails(path)
   end
@@ -535,7 +528,7 @@ class Gui::ImGuiPanels
     rgbs = browser_preview_rgb(path)
     if rgbs.empty?
       @browser_thumb_cache[{path, 0}] = nil
-      return nil
+      return
     end
 
     result = [] of UInt32
@@ -705,7 +698,7 @@ class Gui::ImGuiPanels
 
   # --- Browser extensions ---
 
-  BROWSER_EXTS = [".tap", ".tzx", ".z80", ".sna", ".szx", ".rzx", ".dsk", ".trd", ".scl"]
+  BROWSER_EXTS = [".tap", ".tzx", ".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx", ".dsk", ".trd", ".scl"]
 
   TRANSPORT_ICON_FONT_SIZE = 24_f32
 end

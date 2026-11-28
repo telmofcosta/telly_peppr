@@ -19,18 +19,18 @@ require "./src/config/settings"
 
 EXAMPLES = <<-EXAMPLES
 
-Positional argument:
-  snapshot                         A snapshot to load at startup (.z80, .sna, .szx).
-                                   Tape and disk files must be passed via --tape/--disk.
+  Positional argument:
+    snapshot                         A snapshot to load at startup (.z80, .sna, .szx, .ezx, .dux).
+                                     Tape and disk files must be passed via --tape/--disk.
 
-Examples:
-  telly-peppr game.z80                                    # 48K with snapshot
-  telly-peppr --machine 128k --tape game.tzx              # 128K + tape
-  telly-peppr --machine +3   --disk game.dsk              # +3 with a disk
-  telly-peppr --machine +3 --tape t.tzx --disk d.dsk save.szx
-  telly-peppr --script session.escript                    # run a script
-  telly-peppr --headless --script session.escript
-EXAMPLES
+  Examples:
+    telly-peppr game.z80                                    # 48K with snapshot
+    telly-peppr --machine 128k --tape game.tzx              # 128K + tape
+    telly-peppr --machine +3   --disk game.dsk              # +3 with a disk
+    telly-peppr --machine +3 --tape t.tzx --disk d.dsk save.szx
+    telly-peppr --script session.escript                    # run a script
+    telly-peppr --headless --script session.escript
+  EXAMPLES
 
 machine : String? = nil
 headless = false
@@ -41,14 +41,14 @@ snapshot_path : String? = nil
 
 option_parser = OptionParser.new do |opts|
   opts.banner = <<-BANNER
-  ZX Spectrum Emulator
+    ZX Spectrum Emulator
 
-  Usage:
-    telly-peppr [options] [snapshot]
-    telly-peppr --script PATH [--headless]
+    Usage:
+      telly-peppr [options] [snapshot]
+      telly-peppr --script PATH [--headless]
 
-  Options:
-  BANNER
+    Options:
+    BANNER
 
   opts.on("--machine MODEL", "Machine model: 48k, 128k, +2, +2A, +3, or pentagon (default: 48k).") { |v| machine = v }
   opts.on("--tape PATH", "Tape image (.tap or .tzx) to insert at startup.") { |v| tape_path = v }
@@ -96,7 +96,7 @@ if path = script_path
   rescue ex : Escript::ParseError
     STDERR.puts ex.message
     exit 2
-  rescue ex : File::NotFoundError
+  rescue File::NotFoundError
     STDERR.puts "Error: script not found: #{path}"
     exit 1
   end
@@ -144,18 +144,16 @@ emu = Api::TellyPeppr.new(effective_machine)
 # state last; tape and disk just attach media to the ULA / drive.
 load_paths = [tape_path, disk_path, snapshot_path].compact
 load_paths.each do |filename|
-  begin
-    emu.load_file(filename)
-  rescue ex : File::NotFoundError
-    STDERR.puts "Error: file not found: #{filename}"
-    exit 1
-  rescue ex : File::AccessDeniedError
-    STDERR.puts "Error: cannot read #{filename}: permission denied"
-    exit 1
-  rescue ex : ArgumentError
-    STDERR.puts "Error: #{ex.message}"
-    exit 1
-  end
+  emu.load_file(filename)
+rescue File::NotFoundError
+  STDERR.puts "Error: file not found: #{filename}"
+  exit 1
+rescue File::AccessDeniedError
+  STDERR.puts "Error: cannot read #{filename}: permission denied"
+  exit 1
+rescue ex : ArgumentError
+  STDERR.puts "Error: #{ex.message}"
+  exit 1
 end
 
 app = Gui::App.new(emu, config)

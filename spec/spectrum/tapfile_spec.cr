@@ -99,6 +99,24 @@ describe Spectrum::Tape::TapFile do
     end
   end
 
+  describe "zero-length block" do
+    it "plays an empty block with the header pilot and carries on with the next one" do
+      raw = Array(UInt8).new
+      write16(raw, 0)
+      write16(raw, 2)
+      raw << 0xFF_u8 << 0xFF_u8
+
+      with_tap(raw) do |tape|
+        tape.blocks.size.should eq(2)
+        tape.blocks[0].data.size.should eq(0)
+        tape.blocks[1].data.size.should eq(2)
+        # Empty block: header pilot, 2 sync and the 2 pause pulses.
+        tape.pulses[0, 8063].all? { |pulse| pulse == 2168 }.should be_true
+        tape.segments.size.should eq(2)
+      end
+    end
+  end
+
   describe "empty file" do
     it "loads an empty TAP file" do
       with_tap([] of UInt8) do |tape|

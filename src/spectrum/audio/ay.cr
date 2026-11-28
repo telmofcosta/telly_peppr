@@ -34,6 +34,18 @@ class Spectrum::Audio::AY
   # speed and of the 48K's 3.5 MHz crystal - only 128K models have an AY.
   CLOCK_HZ = 1_773_400
 
+  # This chip's input clock in Hz. The emulator only builds 128K-class machines, which use
+  # CLOCK_HZ; other platforms clock the chip differently (Atari ST 2 MHz, CPC 1 MHz, MSX about
+  # 1.79 MHz), and a music player passes the clock stored in the file.
+  getter clock_hz : Int32
+
+  # The channels that reach the output: bit 0 is A, bit 1 is B, bit 2 is C. A music player can
+  # mute channels; the emulator never does.
+  property channel_mask : UInt8 = 0b111_u8
+
+  def initialize(@clock_hz : Int32 = CLOCK_HZ)
+  end
+
   # Number of addressable registers (14 real + 2 I/O port registers).
   NUM_REGISTERS = 16
 
@@ -169,7 +181,7 @@ class Spectrum::Audio::AY
   #
   # *machine_clock_hz* is the CPU clock of the emulated machine and drives
   # `tstates_per_sample` (used to walk register transitions in real T-state
-  # time). On real hardware the AY's own oscillator clock is `CLOCK_HZ` and
+  # time). On real hardware the AY's own oscillator clock is `clock_hz` and
   # is independent of the CPU - it doesn't scale with the host machine.
   #
   # *speed_scale* is the audio-speed-mode multiplier (1.0 = real time).
@@ -185,13 +197,14 @@ class Spectrum::Audio::AY
   def generate(buffer : Slice(Float32), count : Int32,
                frame_start_tstates : Int64, sample_rate : Int32,
                machine_clock_hz : Int32 = Spectrum::ULA::ULA48K::CLOCK_HZ,
-               speed_scale : Float64 = 1.0) : Nil
+               speed_scale : Float64 = 1.0,
+               channel_taps : Array(Slice(Float32))? = nil) : Nil
     return if count <= 0
 
     tstates_per_sample = machine_clock_hz.to_f64 * speed_scale / sample_rate
     # /8 prescaler matches the tone divider; the /16 noise/envelope
     # divider is realized inside step_oscillators by gating on @subtick.
-    ticks_per_sample = CLOCK_HZ.to_f64 * speed_scale / (8.0 * sample_rate)
+    ticks_per_sample = @clock_hz.to_f64 * speed_scale / (8.0 * sample_rate)
 
     sample_t = frame_start_tstates.to_f64
     t_idx = 0
@@ -214,16 +227,19 @@ class Spectrum::Audio::AY
       whole_ticks = @phase_accumulator.to_i
       @phase_accumulator -= whole_ticks
 
-      sample = 0.0_f32
       if whole_ticks > 0
         accum = 0.0_f32
+        levels = StaticArray(Float32, 3).new(0.0_f32)
         whole_ticks.times do
           step_oscillators
           accum += current_output
+          3.times { |channel| levels[channel] += channel_output(channel) } if channel_taps
         end
         sample = accum / whole_ticks
+        channel_taps.try { |taps| 3.times { |channel| taps[channel][i] = levels[channel] / whole_ticks } }
       else
         sample = current_output
+        channel_taps.try { |taps| 3.times { |channel| taps[channel][i] = channel_output(channel) } }
       end
 
       buffer[i] += sample
@@ -242,23 +258,27 @@ class Spectrum::Audio::AY
   # be forced open by the disable bits in R7).
   @[AlwaysInline]
   private def current_output : Float32
-    mixer = @registers[7]
     sample = 0.0_f32
-
     3.times do |channel|
-      tone_disabled = (mixer >> channel) & 1
-      noise_disabled = (mixer >> (channel + 3)) & 1
-
-      tone_out = @tone_outputs[channel] | tone_disabled
-      noise_out = @noise_output | noise_disabled
-
-      if (tone_out & noise_out) != 0
-        amp_reg = @registers[8 + channel]
-        amplitude = (amp_reg & 0x10) != 0 ? @envelope_amplitude : (amp_reg & 0x0F).to_i32
-        sample += DAC_TABLE[amplitude] * CHANNEL_VOLUME
-      end
+      sample += channel_output(channel) if (@channel_mask >> channel) & 1 != 0
     end
     sample
+  end
+
+  # The level of one channel, whatever the channel mask says.
+  @[AlwaysInline]
+  private def channel_output(channel : Int32) : Float32
+    mixer = @registers[7]
+    tone_disabled = (mixer >> channel) & 1
+    noise_disabled = (mixer >> (channel + 3)) & 1
+
+    tone_out = @tone_outputs[channel] | tone_disabled
+    noise_out = @noise_output | noise_disabled
+    return 0.0_f32 if (tone_out & noise_out) == 0
+
+    amp_reg = @registers[8 + channel]
+    amplitude = (amp_reg & 0x10) != 0 ? @envelope_amplitude : (amp_reg & 0x0F).to_i32
+    DAC_TABLE[amplitude] * CHANNEL_VOLUME
   end
 
   # Steps all oscillators by one base period tick. The base tick is 8 AY clock cycles - every base

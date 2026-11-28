@@ -14,7 +14,7 @@ class Spectrum::Audio::SpeedStrategy::RateCompress < Spectrum::Audio::SpeedStrat
     scale = ctx.speed_pct.to_f64 / 100.0
     scale = 1.0e-3 if scale < 1.0e-3
     n = ctx.ula.generate_audio(@mix_buffer, ctx.effective_rate, ctx.frame_tstates, scale)
-    return nil if n <= 0
+    return if n <= 0
     @aa_fir.apply_for_speed!(@mix_buffer, n, ctx.effective_rate, ctx.speed_pct)
     @mix_buffer[0, n]
   end

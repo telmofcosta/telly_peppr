@@ -23,10 +23,13 @@ file formats, and the Beta Disk Interface + TR-DOS.
   border generation, and Pentagon clone differences.
 - [File Formats](file-formats.md) -- Index of all supported formats, each with
   a link to its dedicated reference page under `docs/file_formats/`:
-  `.z80`, `.sna`, `.szx`, `.tap`, `.tzx`, `.dsk`, `.trd`, `.scl`.
+  `.z80`, `.sna`, `.szx`, `.tap`, `.tzx`, `.dux`, `.dsk`, `.trd`, `.scl`.
 - [Custom Tape Loaders](custom-loaders.md) -- Notebook of custom loaders we've
   encountered (Bleepload, Speedlock, Paul Owens / POk), their pulse-stream
   fingerprints, and the current emulator state for each.
+- [Telly Tunes](telly-tunes.md) -- The AY/YM music player that comes with
+  the emulator: what it does, the files it plays, the window, the command
+  line and how to build it.
 - [AY-3-891X PSG (chip reference)](AY-3-891X.md) -- Self-contained,
   implementation-oriented reference for the General Instrument
   AY-3-8910 family. Variants, machines, pinout, bus protocol, full
@@ -103,6 +106,19 @@ to this directory are documented in `LLM.md`.
   [PDF](external/FD179X_Application_Notes_Jun1980.pdf). Companion
   app-note bundle covering format, head-load timing, write-precompensation
   and other interfacing concerns.
+- *µPD765A Single/Double Density Floppy Disk Controller* (NEC Electronics
+  U.S.A. Inc.) -
+  [PDF](external/NEC%20-%20uPD765A%20Data%20Sheet.pdf). Primary source for
+  the +3 floppy controller in `src/spectrum/disk/plus3/plus3fdc.cr`: command
+  set, Status Register 0-3 bits, Sense Interrupt Status (Table 5). Cited
+  from [dsk.md](file_formats/dsk.md). Source:
+  <https://www.shot.org/mirrors/misc/mindcandydvd.com/pub/drivers/NEC/765.pdf>,
+  a scan with some OCR errors.
+- *µPD765 Data Sheet* (NEC, December 1978) -
+  [PDF](external/NEC%20-%20uPD765%20Data%20Sheet%20Dec1978.pdf). Earlier
+  revision of the same chip, with the same Seek, Recalibrate and Table 5
+  text. Source:
+  <https://bitsavers.mirrorservice.org/components/nec/_dataSheets/uPD765_Data_Sheet_Dec78.pdf>.
 - *Beta Disk Interface User Manual* (Technology Research, 1984) -
   [PDF](external/Technology%20Research%20-%20Beta%20Disk%20Interface%20User%20Manual%20%281984%29.pdf).
   Port map, system register, ROM auto-paging, drive selection.
@@ -139,3 +155,15 @@ to this directory are documented in `LLM.md`.
 - *AY-3-8910 Data Sheet* (General Instrument) -
   [PDF](external/generalinstrument_ay-3-8910.pdf). Short-form variant
   of the data manual, useful as a quicker cross-reference.
+
+### AY / YM music formats
+
+- [VGM Specification](external/vgmrips.net%20-%20VGM%20Specification.html) -
+  vgmrips wiki, revision 6200 (28 Aug 2026), CC BY-NC-SA 3.0. Official VGM
+  format specification including the 1.72 beta additions. Upstream:
+  <https://vgmrips.net/wiki/VGM_Specification>. Cited from
+  [vgm.md](file_formats/ay_music/vgm.md).
+- [YM File format (ST-Sound)](external/leonard.oxg.free.fr%20-%20YM%20File%20format.html) -
+  Arnaud Carré (Leonard), YM6 format description. Upstream:
+  <http://leonard.oxg.free.fr/ymformat.html>. Cited from
+  [ym.md](file_formats/ay_music/ym.md).

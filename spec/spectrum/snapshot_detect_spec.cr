@@ -37,9 +37,9 @@ describe Spectrum::Snapshot::Detect do
     end
 
     it "identifies 131103-byte file as 128K-family (ambiguous)" do
-      tmp = File.tempfile("d", ".sna") { |file|
+      tmp = File.tempfile("d", ".sna") do |file|
         file.write(Bytes.new(Spectrum::Snapshot::SnaFile::SNA_128K_SIZE_5, 0_u8))
-      }
+      end
       begin
         m = Spectrum::Snapshot::Detect.detect(tmp.path).not_nil!
         m.accepted.should eq(Spectrum::Snapshot::Detect::MATCH_128K_AMBIGUOUS)
@@ -213,9 +213,9 @@ describe Spectrum::Snapshot::Detect do
     end
 
     it "case 4 compatible: returns the flag" do
-      tmp = File.tempfile("d", ".sna") { |file|
+      tmp = File.tempfile("d", ".sna") do |file|
         file.write(Bytes.new(Spectrum::Snapshot::SnaFile::SNA_128K_SIZE_5, 0_u8))
-      }
+      end
       begin
         # 128K SNA is family-ambiguous; pentagon is in the accepted set.
         Spectrum::Snapshot::Detect.resolve_machine("pentagon", "48k", tmp.path).should eq("pentagon")

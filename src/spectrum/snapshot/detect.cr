@@ -10,6 +10,7 @@
 #   .z80 v1 (PC != 0)        - 48K exactly.
 #   .z80 v2/v3               - hardware mode byte identifies the machine.
 #   .szx                     - machine_id byte identifies the machine.
+#   .ezx                     - paging locked: 48K; otherwise 128K / +2.
 #   .dsk                     - +3 / +2A class.
 #   .trd / .scl              - Pentagon.
 #   .tap / .tzx              - no machine info (any machine accepted).
@@ -54,12 +55,12 @@ module Spectrum::Snapshot::Detect
     when ext.ends_with?(".sna") then detect_sna(path)
     when ext.ends_with?(".z80") then detect_z80(path)
     when ext.ends_with?(".szx") then detect_szx(path)
+    when ext.ends_with?(".ezx") then detect_ezx(path)
     when ext.ends_with?(".rzx") then detect_rzx(path)
     when ext.ends_with?(".dsk") then MachineMatch.new(MATCH_PLUS3_FAMILY, "+3")
     when ext.ends_with?(".trd") then MachineMatch.new(["pentagon"], "pentagon")
     when ext.ends_with?(".scl") then MachineMatch.new(["pentagon"], "pentagon")
-    else                             nil # .tap, .tzx, or unknown
-    end
+    end # .tap, .tzx or an unknown extension: nil
   rescue File::NotFoundError
     nil
   end
@@ -103,9 +104,21 @@ module Spectrum::Snapshot::Detect
       MachineMatch.new(["48k"], "48k")
     when Spectrum::Snapshot::SnaFile::SNA_128K_SIZE_5, Spectrum::Snapshot::SnaFile::SNA_128K_SIZE_6
       MachineMatch.new(MATCH_128K_AMBIGUOUS, "128k")
-    else
-      nil
     end
+  end
+
+  # An EmuZWin package keeps the 128K paging-lock flag: set for the 48K
+  # games, clear for the 128K ones. Nil when the file is not a valid package.
+  private def self.detect_ezx(path : String) : MachineMatch?
+    image = Spectrum::Spec256::Ezx.unpack(File.read(path).to_slice)
+    return if image.size < Spectrum::Spec256::Ezx::FIXED_SIZE
+    if image[Spectrum::Spec256::Ezx::LOCK_AT] != 0
+      MachineMatch.new(["48k"], "48k")
+    else
+      MachineMatch.new(MATCH_128K_FAMILY, "128k")
+    end
+  rescue ArgumentError
+    nil
   end
 
   private def self.detect_z80(path : String) : MachineMatch?
@@ -119,13 +132,13 @@ module Spectrum::Snapshot::Detect
   # Same as `detect_z80` but operates on an in-memory header. Used when the
   # .z80 snapshot is embedded inside another container (e.g. RZX).
   def self.detect_z80_bytes(bytes : Bytes) : MachineMatch?
-    return nil if bytes.size < 30
+    return if bytes.size < 30
 
     # v1: PC at offset 6-7 is non-zero.
     pc = bytes[6].to_u16 | (bytes[7].to_u16 << 8)
     return MachineMatch.new(["48k"], "48k") if pc != 0
 
-    return nil if bytes.size < 35
+    return if bytes.size < 35
     ext_len = bytes[30].to_u16 | (bytes[31].to_u16 << 8)
     classify_z80(ext_len, bytes[34])
   end
@@ -151,7 +164,7 @@ module Spectrum::Snapshot::Detect
   private def self.detect_szx(path : String) : MachineMatch?
     File.open(path) do |io|
       header = Bytes.new(8)
-      return nil if io.read(header) != 8
+      return if io.read(header) != 8
       detect_szx_bytes(header)
     end
   end
@@ -159,8 +172,8 @@ module Spectrum::Snapshot::Detect
   # Same as `detect_szx` but operates on an in-memory header. Used when the
   # .szx snapshot is embedded inside another container (e.g. RZX).
   def self.detect_szx_bytes(bytes : Bytes) : MachineMatch?
-    return nil if bytes.size < 8
-    return nil unless bytes[0, 4] == Spectrum::Snapshot::SzxFile::MAGIC
+    return if bytes.size < 8
+    return unless bytes[0, 4] == Spectrum::Snapshot::SzxFile::MAGIC
 
     case bytes[6]
     when Spectrum::Snapshot::SzxFile::MACHINE_48K
@@ -175,8 +188,6 @@ module Spectrum::Snapshot::Detect
       MachineMatch.new(MATCH_PLUS3_FAMILY, "+3")
     when Spectrum::Snapshot::SzxFile::MACHINE_PENTAGON
       MachineMatch.new(["pentagon"], "pentagon")
-    else
-      nil
     end
   end
 
@@ -189,7 +200,6 @@ module Spectrum::Snapshot::Detect
     case snapshot.ext
     when "Z80" then detect_z80_bytes(snapshot.bytes)
     when "SZX" then detect_szx_bytes(snapshot.bytes)
-    else            nil
     end
   rescue ArgumentError
     nil

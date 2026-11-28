@@ -1,27 +1,29 @@
 # RZX input-recording writer - the inverse of `RzxFile.load_from_bytes`.
 #
-# Emits the minimal three-block RZX the parser round-trips: a creator
-# block (0x10), one embedded snapshot block (0x30), and one input
-# recording block (0x80) holding every frame's fetch count + IN bytes.
-# The output is uncompressed - input streams are a few bytes per frame
-# and the embedded SZX already zlib-compresses its RAM pages, so a second
-# container-level pass buys little. Periodic keyframe (intermission)
-# snapshots are a later addition; this writer produces a single-snapshot
-# recording that boots from frame 0.
+# Emits a creator block (0x10), then an embedded snapshot block (0x30)
+# followed by an input recording block (0x80) holding the frames' fetch
+# counts + IN bytes. Each intermission (the snapshot of a multi-load
+# recording) adds one more snapshot block + input block pair, starting at
+# the intermission's frame. Input blocks are zlib-compressed, as other RZX
+# players expect. Snapshots are stored uncompressed, as given: an embedded
+# SZX already zlib-compresses its RAM pages.
 #
 # Spec: https://worldofspectrum.net/RZXformat.html
 
+require "compress/zlib"
 require "./rzxfile"
 
 module Spectrum::Rzx::RzxFile
   # Serialise a recording to RZX bytes. `snapshot` is the embedded machine
   # image, `snapshot_ext` its producer tag ("SZX"). `start_tstates` is the
-  # T-state offset stamped on the input block (cosmetic for our fetch-count
-  # driven playback). `creator` is truncated/padded to the 20-byte field.
+  # T-state counter at the start of the first frame, stamped on the input block.
+  # `creator` is truncated/padded to the 20-byte field. `intermissions` must
+  # be in frame order, each at a frame in (0, frames.size).
   def self.write_to_bytes(snapshot : Bytes, snapshot_ext : String,
                           frames : Array(Frame), start_tstates : UInt32,
                           creator : String,
-                          creator_version : Tuple(UInt16, UInt16)) : Bytes
+                          creator_version : Tuple(UInt16, UInt16),
+                          intermissions : Array(Intermission) = [] of Intermission) : Bytes
     io = IO::Memory.new
 
     io.write(MAGIC)
@@ -31,7 +33,19 @@ module Spectrum::Rzx::RzxFile
 
     write_creator(io, creator, creator_version)
     write_snapshot(io, snapshot, snapshot_ext)
-    write_input_recording(io, frames, start_tstates)
+    first = 0
+    t0 = start_tstates
+    intermissions.each do |intermission|
+      unless first < intermission.frame && intermission.frame < frames.size
+        raise ArgumentError.new("RZX intermission at frame #{intermission.frame} " \
+                                "is not inside (#{first}, #{frames.size})")
+      end
+      write_input_recording(io, frames[first...intermission.frame], t0)
+      write_snapshot(io, intermission.snapshot.bytes, intermission.snapshot.ext)
+      first = intermission.frame
+      t0 = intermission.start_tstates
+    end
+    write_input_recording(io, frames[first..], t0)
 
     io.to_slice
   end
@@ -61,16 +75,21 @@ module Spectrum::Rzx::RzxFile
 
   private def self.write_input_recording(io : IO, frames : Array(Frame),
                                          start_tstates : UInt32) : Nil
-    payload = IO::Memory.new
-    write32(payload, frames.size.to_u32) # NF
-    payload.write_byte(0_u8)             # reserved
-    write32(payload, start_tstates)      # t0
-    write32(payload, 0_u32)              # flags: unprotected, uncompressed
+    stream = IO::Memory.new
     frames.each do |frame|
-      write16(payload, frame.ic)
-      write16(payload, frame.ins.size.to_u16)
-      payload.write(frame.ins)
+      write16(stream, frame.ic)
+      write16(stream, frame.ins.size.to_u16)
+      stream.write(frame.ins)
     end
+    compressed = IO::Memory.new
+    Compress::Zlib::Writer.open(compressed, &.write(stream.to_slice))
+
+    payload = IO::Memory.new
+    write32(payload, frames.size.to_u32)    # NF
+    payload.write_byte(0_u8)                # reserved
+    write32(payload, start_tstates)         # t0
+    write32(payload, INPUT_FLAG_COMPRESSED) # flags: unprotected, compressed
+    payload.write(compressed.to_slice)
     write_block(io, BLOCK_INPUT_RECORD, payload.to_slice)
   end
 

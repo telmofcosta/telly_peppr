@@ -14,14 +14,12 @@ Vendored dependencies. None of these are managed by Shards.
 - **Output**: `vendor/lib/libcimgui.dylib` / `.so` / `.dll` depending on platform
   (produced by `make build`)
 
-To update:
+To update to the latest `*dock` tag:
 
 ```bash
-git submodule update --remote vendor/cimgui
+make vendor-update-cimgui
 make build
 # test the UI — widget behaviour can shift between ImGui versions
-git add vendor/cimgui
-git commit -m "Update cimgui submodule"
 ```
 
 ---
@@ -29,7 +27,7 @@ git commit -m "Update cimgui submodule"
 ## miniaudio (single-header)
 
 - **What**: Cross-platform audio library used for beeper, tape, and AY mixing.
-- **Version**: 0.11.22
+- **Version**: 0.11.25
 - **Source**: https://github.com/mackron/miniaudio
 - **License**: MIT-0 / CC0 (public domain)
 - **Files**:
@@ -46,12 +44,11 @@ To check whether an update is available:
 make vendor-check
 ```
 
-To update, replace `miniaudio.h` with the new version from upstream and rebuild:
+To update (downloads latest header and patches the version in this file):
 
 ```bash
-curl -Lo vendor/miniaudio.h https://raw.githubusercontent.com/mackron/miniaudio/master/miniaudio.h
+make vendor-update-miniaudio
 make build
-# update the version number in this file
 ```
 
 `ma_glue.c` and `miniaudio_impl.c` are project files — they evolve with the codebase,

@@ -66,9 +66,9 @@ The loader must reconstruct PC and fix the stack:
 
 This mirrors what the Z80 `RETN` instruction (return from NMI) does.
 
-**Prerequisite:** The stack must have had room for at least two bytes at the
-time the snapshot was taken. If SP was at 0xFFFF, the pushed PC would wrap
-into the ROM, producing a corrupt snapshot.
+**Prerequisite:** The stack must have had room for at least two bytes of RAM at
+the time the snapshot was taken. A 48K file whose SP is below 0x4000 or equal
+to 0xFFFF is corrupt: the pop would read ROM or wrap past the end of memory.
 
 ## References
 
@@ -96,6 +96,11 @@ port.
 The 48K loader restores IFF1 = IFF2 (the format only stores IFF2;
 `RETN`-style recovery means IFF1 inherits IFF2's value). Border colour,
 the R register, and PC-from-stack recovery all work as described above.
+The loader rejects a 48K file whose SP is below 0x4000 or equal to 0xFFFF,
+and the saver refuses to write one when SP is below 0x4002, because the PC
+would not fit in RAM below SP. The interrupt mode is masked to 0-3 and the
+border colour to 0-7 on load. The format stores neither HALT nor an `EI`
+that has just run, so both are cleared on load.
 The stack-dependency caveat in the spec (PC popped from `[SP]`) applies:
 if a 48K file was produced by a non-NMI tool that did not push PC, the
 restored PC will be wrong - this is a property of the format, not a

@@ -49,8 +49,8 @@ Signal Level` block forces it.
 | Offset | Size | Field                                        |
 | ------ | ---- | -------------------------------------------- |
 | 0-7    | 8    | Signature: `ZXTape!` followed by byte 0x1A   |
-| 8      | 1    | Major version (must be 1)                    |
-| 9      | 1    | Minor version (informational; not validated) |
+| 8      | 1    | Major version (not validated)                |
+| 9      | 1    | Minor version (not validated)                |
 
 Files with a wrong signature or size < 10 bytes are rejected with an error.
 Parsing begins at byte 10.
@@ -108,15 +108,16 @@ Same structure as 0x10 but all timing parameters are customisable.
   0x06    2     Zero-bit half-period T-states
   0x08    2     One-bit half-period T-states
   0x0A    2     Pilot pulse count
-  0x0C    1     Used bits in last byte (1-8; 0 is treated as 8)
+  0x0C    1     Used bits in last byte (1-8)
   0x0D    2     Pause after block (ms)
   0x0F    3     Data length N (24-bit little-endian)
   0x12+   N     Data bytes
 ```
 
 The "used bits in last byte" field means only the top N bits of the final
-data byte generate pulses; the remaining (8 − N) bits are discarded. A
-`used_bits` value of 0 is interpreted as 8 (full last byte) per the spec.
+data byte generate pulses; the remaining (8 − N) bits are discarded. A value
+above 8 counts as 8. A value of 0 leaves the last byte without any bits, which
+is how libspectrum and ZEsarUX read it; the specification does not define 0.
 
 Notable real-world patterns inside 0x11:
 
@@ -265,15 +266,51 @@ They do not affect the physical tape emulation (they do not generate any sound o
 Text content from 0x30, 0x31, 0x32, and 0x35 is captured as a candidate
 loader name for the GUI tape panel.
 
+### Flow Blocks
+
+Every block's size is read from its own fields, so a block of any kind can be
+passed over whatever it does.
+
+| ID   | Name             | Body layout                                              |
+| ---- | ---------------- | -------------------------------------------------------- |
+| 0x23 | Jump to Block    | 2-byte signed offset, counted in blocks from this block  |
+| 0x26 | Call Sequence    | 2-byte count N + N 2-byte signed offsets                 |
+| 0x27 | Return           | none                                                     |
+| 0x28 | Select Block     | 2-byte length + 1-byte count + (2-byte offset + string)  |
+
+- **Jump** continues at the block `offset` blocks away. An offset of 0 would
+  loop forever, so the tape ends there.
+- **Call** plays the block at the first offset, and every **Return** moves on
+  to the next offset of the sequence. After the last one the tape continues
+  with the block after the Call block. A Return with nothing to return to is
+  ignored.
+- **Select** needs a choice that only a person can make, so the tape plays on
+  with the block that follows it.
+
+A tape plays at most 1,000,000 blocks, which ends a Jump or Loop that never
+finishes.
+
+### Blocks That Are Framed but Not Played
+
+| ID          | Name                              | Body layout                          |
+| ----------- | --------------------------------- | ------------------------------------ |
+| 0x16, 0x17  | C64 ROM / turbo data              | 4-byte length + data                 |
+| 0x18        | CSW Recording                     | 4-byte length + data                 |
+| 0x19        | Generalized Data                  | 4-byte length + data                 |
+| 0x34        | Emulation Info                    | 8 bytes                              |
+| 0x40        | Snapshot                          | 1-byte type + 3-byte length + data   |
+
+Each shows as a "Not played" row in the tape browser and produces no pulses.
+
 ### Unknown Blocks
 
 Blocks with ID ≥ 0x20 that are not listed above use the **General Extension
 Rule**: the first 4 bytes after the ID form a little-endian 32-bit body
-length. That many bytes are skipped. This ensures forward-compatibility with
-future TZX additions.
+length. That many bytes are skipped. A length that does not fit in 31 bits
+ends the tape. This ensures forward-compatibility with future TZX additions.
 
 Blocks with ID < 0x20 that are unknown indicate a malformed or too-new TZX
-file and raise an error.
+file and end the tape; the blocks before them still play.
 
 ## Current Pulse Level Rules
 
@@ -333,9 +370,14 @@ duration 0) is preserved.
 
 ## Emulator Notes
 
-Every documented block listed above is parsed; nothing is silently
-dropped. Unknown blocks with ID ≥ 0x20 are skipped via the General
-Extension Rule; IDs < 0x20 raise a parse error.
+Every documented block is framed by its own fields. Blocks that are not
+played show as a "Not played" row. Unknown blocks with ID ≥ 0x20 are skipped
+via the General Extension Rule; IDs < 0x20 end the tape. Archive Info (0x32) is
+read string by string and its length field is not used.
+
+A block that is malformed, or runs past the end of the file, ends the tape and
+the blocks before it still play. libspectrum refuses the whole file in that
+case.
 
 Block-by-block coverage:
 
@@ -354,10 +396,9 @@ Block-by-block coverage:
 | 0x2B                                  | ✓ Level forced                     |
 | 0x30-0x35                             | ✓ Text captured for UI             |
 | 0x5A                                  | ✓ Skipped (glue block)             |
-| 0x18 CSW                              | ✗ Not implemented                  |
-| 0x19 Generic                          | ✗ Not implemented                  |
-| 0x23 Jump                             | ✗ Not implemented                  |
-| 0x26, 0x27, 0x28 (Call/Return/Select) | ✗ Not implemented                  |
+| 0x23, 0x26, 0x27                      | ✓ Jump, Call Sequence, Return      |
+| 0x28                                  | ✓ Plays on with the next block     |
+| 0x16-0x19, 0x34, 0x40                 | Framed, not played                 |
 | others ≥ 0x20                         | Skipped via extension rule         |
 
 Nested loops are not enforced; a Loop Start inside an active loop
@@ -368,9 +409,13 @@ There is **no ROM trap** for the `LD-BYTES` entry on TZX (unlike TAP),
 and **no accelerated-loader** detection. Every byte is delivered through
 real-time pulse playback, which makes timing bugs visible immediately but
 guarantees that any tape that loads here also loads on a real Spectrum
-without special help. Direct Recording (0x15) inherits toggle-first
-alternation, so the absolute polarity of the first run depends on the
-input samples - prefix with `0x2B` if strict polarity matters.
+without special help. Direct Recording (0x15) holds each run at the level of
+its samples.
+
+A zero-length pulse in blocks 0x12 and 0x13 is an edge that takes no time: it
+toggles the level and stores no pulse, so a pair of them, which is how loaders
+use them, leaves the level as it was. An empty Standard Speed block (0x10)
+plays the header pilot, the sync pulses and the pause.
 
 Source files: `src/spectrum/tape/tzxfile.cr` (parser),
 `src/spectrum/tape/tape.cr` (pulse stream, `add_pulse` /

@@ -119,7 +119,9 @@ module Gui::Strings
     GIGASCREEN_INTERLACE = "Scanline interlace"
 
     # View, leaf items
-    FULL_DISPLAY = "Full display"
+    FULL_DISPLAY   = "Full display"
+    SPEC256_COLOUR = "Spec256 colour"
+    ULAX_COLOUR    = "ULAX colour"
 
     # Machine
     HARD_RESET = "Hard reset"
@@ -264,7 +266,9 @@ module Gui::Strings
   # Status bar (the strip at the bottom of the main viewport).
   module Status
     # "arch   N.NN MHz" - consumed by String#% with (display_name, mhz).
-    CLOCK_FMT = "%s   %.2f MHz"
+    CLOCK_FMT         = "%s   %.2f MHz"
+    CLOCK_SPEC256_FMT = "%s (Spec256)   %.2f MHz"
+    CLOCK_ULAX_FMT    = "%s (ULAX)   %.2f MHz"
     # Shown in the status bar when a file can't be opened. Consumed by
     # String#% with (basename, error_message).
     LOAD_FAILED_FMT = "Couldn't load %s: %s"
@@ -290,10 +294,11 @@ module Gui::Strings
     RESTART  = "Restart"
 
     # Auto-start trigger section.
-    AUTOSTART   = "Auto-start"
-    ON_START    = "On emulator start"
-    ON_RESET    = "On hard reset / machine change"
-    ON_TAPE_END = "On tape end"
+    AUTOSTART       = "Auto-start"
+    ON_START        = "On emulator start"
+    ON_RESET        = "On hard reset / machine change"
+    ON_TAPE_END     = "On tape end"
+    ON_TAKE_CONTROL = "On taking control of a recording"
 
     # Controls section (rewind key rebind).
     CONTROLS         = "Controls"

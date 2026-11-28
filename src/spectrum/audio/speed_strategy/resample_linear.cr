@@ -18,11 +18,11 @@ class Spectrum::Audio::SpeedStrategy::ResampleLinear < Spectrum::Audio::SpeedStr
 
   def process(ctx : Spectrum::Audio::FrameContext) : Slice(Float32)?
     n = ctx.ula.generate_audio(@mix_buffer, ctx.effective_rate, ctx.frame_tstates)
-    return nil if n <= 0
+    return if n <= 0
     @aa_fir.apply_for_speed!(@mix_buffer, n, ctx.effective_rate, ctx.speed_pct)
     step = ctx.speed_pct / 100.0_f32
     out_n = @resampler.process(@mix_buffer, n, step, @output_buffer)
-    return nil if out_n <= 0
+    return if out_n <= 0
     @output_buffer[0, out_n]
   end
 

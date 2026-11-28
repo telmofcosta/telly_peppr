@@ -20,9 +20,9 @@ class Spectrum::Audio::SpeedStrategy::Wsola < Spectrum::Audio::SpeedStrategy
 
   def process(ctx : Spectrum::Audio::FrameContext) : Slice(Float32)?
     n = ctx.ula.generate_audio(@mix_buffer, ctx.effective_rate, ctx.frame_tstates)
-    return nil if n <= 0
+    return if n <= 0
     out_n = @wsola.process(@mix_buffer, n, ctx.speed_pct, @output_buffer)
-    return nil if out_n <= 0
+    return if out_n <= 0
     @output_buffer[0, out_n]
   end
 

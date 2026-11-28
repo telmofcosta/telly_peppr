@@ -29,7 +29,14 @@ class Gui::ImGuiPanels
       arch = Gui::Strings::Machine.display_name(emu.model)
       mhz = emu.ula.machine_clock_hz.to_f32 * @speed_multiplier / 1_000_000_f32
       LibImGui.set_cursor_pos_y((bar_h - Gui::App::FONT_SIZE) / 2)
-      ig_text(Gui::Strings::Status::CLOCK_FMT % {arch, mhz})
+      clock_fmt = if emu.ulax
+                    Gui::Strings::Status::CLOCK_ULAX_FMT
+                  elsif emu.spec256
+                    Gui::Strings::Status::CLOCK_SPEC256_FMT
+                  else
+                    Gui::Strings::Status::CLOCK_FMT
+                  end
+      ig_text(clock_fmt % {arch, mhz})
       draw_status_flash(bar_h)
       draw_window_toggles(emu, bar_h, bar_w)
     end

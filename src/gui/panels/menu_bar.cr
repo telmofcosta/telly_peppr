@@ -95,6 +95,12 @@ class Gui::ImGuiPanels
       draw_gigascreen_mode_item(Gui::Strings::Menus::GIGASCREEN_INTERLACE, Config::GigascreenMode::Interlace)
       LibImGui.end_menu
     end
+    if LibImGui.menu_item(Gui::Strings::Menus::SPEC256_COLOUR, Pointer(UInt8).null, @spec256_colour, @spec256_available)
+      @spec256_colour = !@spec256_colour
+    end
+    if LibImGui.menu_item(Gui::Strings::Menus::ULAX_COLOUR, Pointer(UInt8).null, @ulax_colour, @ulax_available)
+      @ulax_colour = !@ulax_colour
+    end
     if LibImGui.menu_item(Gui::Strings::Menus::FULL_DISPLAY, "F5", @full_display, true)
       toggle_full_display
     end

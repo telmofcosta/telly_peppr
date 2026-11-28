@@ -54,12 +54,13 @@ module Spectrum::Disk::Beta::SclFile
       raise ArgumentError.new("#{path}: missing SINCLAIR signature")
     end
     file_count = raw[SIGNATURE.bytesize].to_i32
-    if file_count > 128
-      raise ArgumentError.new("#{path}: file count #{file_count} exceeds TR-DOS catalog limit (128)")
+    if file_count < 1 || file_count > 128
+      raise ArgumentError.new("#{path}: file count #{file_count} is outside 1..128 (TR-DOS catalog limit)")
     end
 
     header_off = SIGNATURE.bytesize + 1
     data_off = header_off + file_count * ENTRY_SIZE
+    raise ArgumentError.new("#{path}: file headers are truncated") if data_off > raw.size
     image = Bytes.new(Spectrum::Disk::Beta::BetaDisk::IMAGE_SIZE, 0_u8)
 
     used_sectors = 0
@@ -86,13 +87,12 @@ module Spectrum::Disk::Beta::SclFile
       image[cat_off + 14] = start_sector_in_track.to_u8
       image[cat_off + 15] = start_track.to_u8
 
-      # File data - sector_count * 256 bytes straight into the image.
+      # File data - sector_count * 256 bytes straight into the image. An archive that ends early
+      # leaves the rest of its data as zeros, as libspectrum and ZEsarUX both load it.
       file_bytes = sector_count * SECTOR_BYTES
-      if data_off + file_bytes > raw.size
-        raise ArgumentError.new("#{path}: data for file #{i} is truncated")
-      end
+      available = (raw.size - data_off).clamp(0, file_bytes)
       dst_off = DATA_START_OFFSET + used_sectors * SECTOR_BYTES
-      raw[data_off, file_bytes].copy_to(image[dst_off, file_bytes])
+      raw[data_off, available].copy_to(image[dst_off, available])
 
       data_off += file_bytes
       used_sectors += sector_count

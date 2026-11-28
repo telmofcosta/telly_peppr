@@ -138,4 +138,116 @@ describe Spectrum::Disk::Plus3::DskFile do
       end
     end
   end
+
+  describe "Standard DSK in memory" do
+    # A one-head Standard DSK of `tracks` present tracks of one 128-byte sector, whose header
+    # claims `claimed` cylinders, with the given disk and track signatures.
+    dsk = ->(claimed : Int32, tracks : Int32, disk_signature : String, track_signature : String) do
+      track_size = 256 + 128
+      bytes = Bytes.new(256 + tracks * track_size, 0_u8)
+      disk_signature.to_slice.copy_to(bytes)
+      bytes[0x30] = claimed.to_u8
+      bytes[0x31] = 1_u8
+      bytes[0x32] = (track_size & 0xFF).to_u8
+      bytes[0x33] = (track_size >> 8).to_u8
+      tracks.times do |cyl|
+        base = 256 + cyl * track_size
+        track_signature.to_slice.copy_to(bytes[base, track_signature.bytesize])
+        bytes[base + 0x10] = cyl.to_u8
+        bytes[base + 0x15] = 1_u8
+        bytes[base + 0x18] = cyl.to_u8 # sector C
+        bytes[base + 0x1A] = 1_u8      # sector R
+        bytes[base + 0x1B] = 0_u8      # N = 0: 128 bytes
+      end
+      bytes
+    end
+    sig = "MV - CPCEMU Disk-File\r\nDisk-Info\r\n"
+
+    it "reads a disk whose signatures differ after their start" do
+      bytes = dsk.call(1, 1, "MV - CPC format Disk Image (DU54)", "Track-Info  ")
+      disk = Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      disk.cylinders.should eq(1)
+      disk.track(0_u8, 0_u8).should_not be_nil
+    end
+
+    it "keeps the tracks of a file that ends early and counts only the cylinders it holds" do
+      bytes = dsk.call(5, 2, sig, "Track-Info\r\n")
+      disk = Spectrum::Disk::Plus3::DskFile.new(bytes[0, bytes.size - 10]).parse
+      disk.cylinders.should eq(1)
+      disk.tracks.size.should eq(1)
+    end
+
+    it "rejects a file with no track data at all" do
+      bytes = dsk.call(5, 1, sig, "Track-Info\r\n")
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /no track data/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes[0, 256 + 100]).parse
+      end
+    end
+
+    it "reads a track of more than 29 sectors, whose header grows to a multiple of 256 bytes" do
+      # 32 sectors of 128 bytes: the header holds 24 + 32 * 8 = 280 bytes, which rounds up to 512.
+      header = 512
+      track_size = header + 32 * 128
+      bytes = Bytes.new(256 + track_size, 0_u8)
+      sig.to_slice.copy_to(bytes)
+      bytes[0x30] = 1_u8
+      bytes[0x31] = 1_u8
+      bytes[0x32] = (track_size & 0xFF).to_u8
+      bytes[0x33] = (track_size >> 8).to_u8
+      base = 256
+      "Track-Info\r\n".to_slice.copy_to(bytes[base, 12])
+      bytes[base + 0x15] = 32_u8
+      32.times do |i|
+        bytes[base + 0x18 + i * 8 + 2] = (i + 1).to_u8 # sector R
+        bytes[base + 0x18 + i * 8 + 3] = 0_u8          # N = 0: 128 bytes
+        bytes[base + header + i * 128] = (0xA0 + i).to_u8
+      end
+      disk = Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      track = disk.track(0_u8, 0_u8).not_nil!
+      track.sectors.size.should eq(32)
+      disk.find_sector(0_u8, 0_u8, 1_u8).not_nil!.data[0].should eq(0xA0)
+      disk.find_sector(0_u8, 0_u8, 32_u8).not_nil!.data[0].should eq(0xBF)
+    end
+
+    it "rejects a track whose sector list does not fit in the track" do
+      bytes = dsk.call(1, 1, sig, "Track-Info\r\n")
+      bytes[256 + 0x15] = 200_u8
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /header extends past track/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      end
+    end
+
+    it "rejects a track without the Track-Info signature" do
+      bytes = dsk.call(1, 1, sig, "Track-Xnfo\r\n")
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /missing Track-Info signature/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      end
+    end
+
+    it "rejects a head count other than 1 or 2" do
+      bytes = dsk.call(1, 1, sig, "Track-Info\r\n")
+      bytes[0x31] = 3_u8
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /invalid head count 3/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      end
+    end
+
+    it "rejects an Extended DSK whose track size table does not fit in the file" do
+      bytes = Bytes.new(256, 0_u8)
+      "EXTENDED CPC DSK File\r\nDisk-Info\r\n".to_slice.copy_to(bytes)
+      bytes[0x30] = 255_u8
+      bytes[0x31] = 2_u8
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /track table truncated/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      end
+    end
+
+    it "clamps a sector size code above 8" do
+      bytes = dsk.call(1, 1, sig, "Track-Info\r\n")
+      bytes[256 + 0x1B] = 12_u8
+      expect_raises(Spectrum::Disk::Plus3::DskFile::FormatError, /extends past track/) do
+        Spectrum::Disk::Plus3::DskFile.new(bytes).parse
+      end
+    end
+  end
 end

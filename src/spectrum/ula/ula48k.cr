@@ -240,21 +240,21 @@ class Spectrum::ULA::ULA48K < Z80::IOBus
   # Sized (composite_w × composite_h × 3) per machine. Allocated lazily
   # on first frame so subclass overrides of `composite_dims` apply.
   def composite_framebuffer : Bytes?
-    return nil unless @beam_painter_enabled
+    return unless @beam_painter_enabled
     @composite_fb || ensure_composite_fb
   end
 
   # Previous frame's composite framebuffer (N-1). Nil until the second
   # frame completes; same dimensions as `composite_framebuffer`.
   def previous_composite_framebuffer : Bytes?
-    return nil unless @beam_painter_enabled
+    return unless @beam_painter_enabled
     @prev1_composite_fb
   end
 
   # Composite from two frames ago (N-2). Nil until enough frames have
   # been rendered; same dimensions as `composite_framebuffer`.
   def composite_history_2 : Bytes?
-    return nil unless @beam_painter_enabled
+    return unless @beam_painter_enabled
     @prev2_composite_fb
   end
 
@@ -364,6 +364,11 @@ class Spectrum::ULA::ULA48K < Z80::IOBus
   # frame for fallback sync, halving in-game speed.
   def read(port : UInt16) : UInt8
     @on_io_read.try &.call(port)
+    peek(port)
+  end
+
+  # The value `read` returns for `port`, without firing the debugger hook.
+  def peek(port : UInt16) : UInt8
     if port & 0x01 != 0
       # Kempston joystick interface: A0=1 and A5=0 (loose decoding, so 0x1F, 0x3F, 0x5F, 0x7F all
       # respond). Bits 0..4 are R/L/D/U/F active-high; 5..7 always 0. Only respond when an emulated
@@ -889,13 +894,13 @@ class Spectrum::ULA::ULA48K < Z80::IOBus
     # non-visible region (vertical or horizontal retrace, off-screen).
     def position_at(t : Int64) : NamedTuple(x: Int32, y: Int32)?
       rel = t - @anchor
-      return nil if rel < 0
+      return if rel < 0
       y = (rel // @line_t).to_i32
-      return nil if y >= @height
+      return if y >= @height
       line_off = (rel - y.to_i64 * @line_t).to_i32
-      return nil if line_off >= @visible_line_t.to_i32
+      return if line_off >= @visible_line_t.to_i32
       x = line_off * 2
-      return nil if x < 0 || x >= @width
+      return if x < 0 || x >= @width
       {x: x, y: y}
     end
 

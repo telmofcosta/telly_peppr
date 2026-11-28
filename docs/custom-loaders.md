@@ -127,8 +127,7 @@ loader. Hot PCs we've identified:
 | `$8238` | Pulse-width verify (`LD A,$C6 / CP B / JR NC, fail`)             |
 | `$86DA` | Stage-2 edge-detect (used after the first checkpoint on 48K)     |
 
-The `$8225` delay is `LD HL,$0415; DJNZ $8225; DEC HL; LD A,H; OR L; JR NZ`
-- pure counter-based. Math: `1045 outer × (256 inner × 13 + 26) ≈ 3,504,000`
+The `$8225` delay is `LD HL,$0415; DJNZ $8225; DEC HL; LD A,H; OR L; JR NZ` - pure counter-based. Math: `1045 outer × (256 inner × 13 + 26) ≈ 3,504,000`
 T-states. That's exactly 1 second at 3.5 MHz, regardless of frame rate.
 The loader uses this delay to *skip pilot lead-in* before measuring the
 remaining pilot for sync detection.

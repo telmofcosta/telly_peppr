@@ -26,7 +26,7 @@ module Spectrum::ULA::ScreenRenderer
   # Returns a 256×192×3 RGB24 buffer, or nil when `data` is not exactly
   # 6912 bytes.
   def self.render(data : Bytes) : Bytes?
-    return nil unless data.size == TOTAL_SIZE
+    return unless data.size == TOTAL_SIZE
 
     rgb = Bytes.new(WIDTH * HEIGHT * 3, 0_u8)
 

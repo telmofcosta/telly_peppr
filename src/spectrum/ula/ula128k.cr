@@ -84,6 +84,12 @@ class Spectrum::ULA::ULA128K < Spectrum::ULA::ULA48K
     super(port)
   end
 
+  # The value `read` returns for `port`, without firing the debugger hook.
+  def peek(port : UInt16) : UInt8
+    return @ay.read_register if (port & 0xC002) == 0xC000
+    super(port)
+  end
+
   # Begins a new frame. Forwards to both the parent ULA (beeper/border)
   # and the AY chip (clears register transitions).
   def begin_frame(tstates : Int64) : Nil

@@ -26,6 +26,8 @@
 # contended only when the currently-mapped page's mask bit is set. The
 # contention timing and delay pattern are identical to the 48K.
 class Spectrum::Memory::Memory128K < Z80::MemoryBus
+  include Spectrum::Memory::RamMapped
+
   # Size of each ROM/RAM page in bytes (16 KB).
   PAGE_SIZE = 0x4000_u16
 
@@ -151,6 +153,45 @@ class Spectrum::Memory::Memory128K < Z80::MemoryBus
     else
       @slot3_page.unsafe_fetch(address &- SLOT3_START)
     end
+  end
+
+  # Reads a byte without firing the debugger read hook.
+  def peek(address : UInt16) : UInt8
+    if address < PAGE_SIZE
+      @slot0.unsafe_fetch(address)
+    elsif address < CONTENDED_END
+      @slot1_page.unsafe_fetch(address &- PAGE_SIZE)
+    elsif address < SLOT3_START
+      @slot2_page.unsafe_fetch(address &- CONTENDED_END)
+    else
+      @slot3_page.unsafe_fetch(address &- SLOT3_START)
+    end
+  end
+
+  def basic_rom : Bytes
+    @roms[1]
+  end
+
+  def basic_rom_active? : Bool
+    trap_rom_active?
+  end
+
+  # Where `address` falls in the 8 RAM pages laid end to end (`ram_pages`):
+  # page * 16384 + offset in page, for the page currently mapped there. -1 for
+  # ROM.
+  def ram_offset(address : UInt16) : Int32
+    return -1 if address < PAGE_SIZE && @slot0_is_rom
+    mapped = if address < PAGE_SIZE
+               @slot0
+             elsif address < CONTENDED_END
+               @slot1_page
+             elsif address < SLOT3_START
+               @slot2_page
+             else
+               @slot3_page
+             end
+    page = @pages.index { |candidate| candidate.to_unsafe == mapped.to_unsafe }
+    page ? page * PAGE_SIZE + (address & 0x3FFF) : -1
   end
 
   # Writes a byte to the given 16-bit address. ROM writes (slot 0) are silently ignored. Contention

@@ -35,13 +35,13 @@ module Spectrum::Tape::TapFile
     while pos + 2 <= data.size
       block_len = data[pos].to_i32 | (data[pos + 1].to_i32 << 8)
       pos += 2
-      break if block_len == 0 || pos + block_len > data.size
+      break if pos + block_len > data.size
 
       block_data = data[pos, block_len]
       pulse_start = tape.pulses.size
 
       # Pilot tone - count depends on flag byte.
-      pilot_count = block_data[0] < 128 ? HEADER_PILOTS : DATA_PILOTS
+      pilot_count = block_len > 0 && block_data[0] >= 128 ? DATA_PILOTS : HEADER_PILOTS
       pilot_count.times { tape.add_pulse(PILOT_PULSE) }
 
       # Sync pulses.

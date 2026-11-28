@@ -31,6 +31,12 @@ module Spectrum::Rzx
       @desync
     end
 
+    # The snapshot the recording loads just before it plays frame `idx`, if it
+    # has one.
+    def intermission_at(idx : Int32) : RzxFile::Snapshot?
+      @recording.intermissions.find(&.frame.==(idx)).try(&.snapshot)
+    end
+
     def mark_desync : Nil
       @desync = true
     end

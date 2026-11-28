@@ -8,6 +8,8 @@ license: MIT
 dependencies:
   stumpy_png:
     github: stumpycr/stumpy_png
+  lha:
+    path: shards/lha
 
 development_dependencies:
   ameba:

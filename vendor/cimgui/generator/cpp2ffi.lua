@@ -1,100 +1,22 @@
 local M = {}
 local insert = table.insert
-local function ToStr(t,dometatables)
-	local function basicToStr (o)
-		if type(o) == "number" or type(o)=="boolean" then
-			return tostring(o)
-		elseif type(o) == "string" then
-			return string.format("%q", o)
-		else
-			return tostring(o) --"nil"
-		end
-	end
-	local strTG = {}
-	--local basicToStr= basicSerialize --tostring
-	if type(t) ~="table" then  return basicToStr(t) end
-	local recG = 0
-	local nameG="SELF"..recG
-	local ancest ={}
-	local function _ToStr(t,strT,rec,name)
-		if ancest[t] then
-			strT[#strT + 1]=ancest[t]
-			return
-		end
-		rec = rec + 1
-		ancest[t]=name
-		strT[#strT + 1]='{'
-		local count=0
-		-------------
-		--if t.name then strT[#strT + 1]=string.rep("\t",rec).."name:"..tostring(t.name) end
-		----------------
-		for k,v in pairs(t) do
-			count=count+1
-			strT[#strT + 1]="\n"
-			local kstr
-			if type(k) == "table" then
-				local name2=string.format("%s.KEY%d",name,count)
-				strT[#strT + 1]=string.rep("\t",rec).."["
-				local strTK = {}
-				_ToStr(k,strTK,rec,name2)
-				kstr=table.concat(strTK)
-				strT[#strT + 1]=kstr.."]="
-			else
-				kstr = basicToStr(k)
-				strT[#strT + 1]=string.rep("\t",rec).."["..kstr.."]="
-			end
-			
-			if type(v) == "table" then
-					local name2=string.format("%s[%s]",name,kstr)
-					_ToStr(v,strT,rec,name2)
-			else
-				strT[#strT + 1]=basicToStr(v)
-			end
-		end
-		if dometatables then
-			local mt = getmetatable(t)
-			if mt then
-				local namemt = string.format("%s.METATABLE",name)
-				local strMT = {}
-				_ToStr(mt,strMT,rec,namemt)
-				local metastr=table.concat(strMT)
-				strT[#strT + 1] = "\n"..string.rep("\t",rec).."[METATABLE]="..metastr
-			end
-		end
-		strT[#strT + 1]='}'
-		rec = rec - 1
-		return
-	end
-	_ToStr(t,strTG,recG,nameG)
-	return table.concat(strTG)
-end
-M.ToStr = ToStr
-function M.prtable(...)
-	for i=1, select('#', ...) do
-		local t = select(i, ...)
-		print(ToStr(t))
-		print("\n")
-	end
-end
-local function deepcopy(object)
-    local lookup_table = {}
-    local function _copy(object)
-		--assert(object~=REST)
-        if type(object) ~= "table" then
-            return object
-        elseif lookup_table[object] then
-            return lookup_table[object]
-        end
-        local new_table = {}
-        lookup_table[object] = new_table
-        for index, value in pairs(object) do
-            new_table[_copy(index)] = _copy(value)
-        end
-        return setmetatable(new_table, getmetatable(object))
-    end
-    return _copy(object)
-end
-M.deepcopy = deepcopy
+local extra = require"cpp2ffi_extra"
+
+M.prtable = extra.prtable
+M.table_do_sorted = extra.table_do_sorted
+M.deepcopy = extra.deepcopy
+M.copyfile = extra.copyfile
+local save_data = extra.save_data
+M.save_data = save_data
+local read_data = extra.read_data
+M.read_data = read_data
+M.func_implementation = extra.func_implementation
+M.func_header_generate_structs = extra.func_header_generate_structs
+M.func_header_generate_funcs = extra.func_header_generate_funcs
+M.func_header_generate = extra.func_header_generate
+M.serializeTableF = extra.serializeTableF
+------------------------------------------------------------
+
 local function str_split(str, pat)
 	local t = {} 
 	local fpat = "(.-)" .. pat
@@ -207,6 +129,26 @@ local function check_template(code)
 	return ttype,template,te,code2
 end
 ----------------------------------------
+local CCCnum = 0
+local function getffiint32val(val)
+	local str = [[
+	local ffi = require"ffi"
+	ffi.cdef("static const int32_t CCC]]..CCCnum..[[ = ]]..val..[[;") return ffi.C.CCC]]..CCCnum
+	local f,err = loadstring(str)
+	assert(f,err)
+	CCCnum = CCCnum + 1
+	return f()
+end
+local function getffival(name,val)
+	local str = [[
+	local ffi = require"ffi"
+	ffi.cdef("static const int32_t ]]..name..[[ = ]]..val..[[;") return ffi.C.]]..name
+	print(str)
+	local f,err = loadstring(str)
+	assert(f,err)
+	return f()
+end
+
 local function parse_enum_value(value, allenums,dontpost)
 	local function clean(val)
 		if type(val)=="string" then
@@ -229,12 +171,23 @@ local function parse_enum_value(value, allenums,dontpost)
 		------------precedence order (hope not ())
 		--delete (int)
 		value = value:gsub("%(int%)","")
+		value = value:gsub("%(%w+%)","")
 		--first drop outer ()
 		value = value:gsub("^(%()",""):gsub("(%))$","")
 		assert(not value:match("[%(%)]"),value)
 		
+		local numval = tonumber(value)
+		--check int32_t
+		-- if numval then
+			-- local ok,numval2 = pcall(getffiint32val,value)
+			-- if ok and numval~=numval2 then
+				-- print("===========",value,numval,numval2)
+			-- end
+		-- end
+		if numval then return numval end 
+		
 		local several,seps = strsplit(value,"([<>&|~%+%-]+)") 
-		--M.prtable(value,several,seps)
+		--M.prtable("ccc",value,tonumber(value),several,seps)
 		assert(#seps+1==#several)
 		
 		local i = 1
@@ -293,7 +246,7 @@ local function parse_enum_value(value, allenums,dontpost)
 			--M.prtable("allenums",allenums)
 		end
 		assert(#seps==0)
-		assert(type(several[1])=="number" or type(several[1])=="cdata")
+		assert(type(several[1])=="number" or type(several[1])=="cdata",type(several[1]))
 		--converst 1ULL to "1ULL"
 		if type(several[1])=="cdata" then several[1] = tostring(several[1]) end
 		return several[1]
@@ -301,54 +254,18 @@ local function parse_enum_value(value, allenums,dontpost)
 end
 M.parse_enum_value = parse_enum_value
 --------------------------------------------------------------------------
-local function save_data(filename,...)
-    local file,err = io.open(filename,"w")
-    if not file then error(err) end
-    for i=1, select('#', ...) do
-        local data = select(i, ...)
-        file:write(data)
-    end
-    file:close()
-end
-M.save_data = save_data
-----------------------------------------
-local function  read_data(filename)
-    local hfile,err = io.open(filename,"r")
-    if not hfile then error(err) end
-    local hstrfile = hfile:read"*a"
-    hfile:close()
-    return hstrfile
-end
-M.read_data = read_data
-------------------------------------------------------------
-local function copyfile(src,dst,blocksize)
-    blocksize = blocksize or 1024*4
-    print( "copyfile", src, dst)
-    local srcf, err = io.open(src,"rb")
-    if not srcf then error(err) end
-    local dstf, err = io.open(dst,"wb")
-    if not dstf then error(err) end
-    while true do
-        local data = srcf:read(blocksize)
-        if not data then break end
-        dstf:write(data)
-    end
-    srcf:close()
-    dstf:close()
-end
-M.copyfile = copyfile
 
 --gives the re table
 local function getRE()
 	local res = {
 	function_re = "^([^;{}]+%b()[\n%s]*;)%s*",
 	function_re = "^([^;{}=]+%b()[\n%s%w]*;)", --const at the end
-	function_re = "^([^;{}=]+%b()[\n%s%w%(%)_]*;)", --attribute(deprecated)
+	function_re = "^([^;{}=]+%b()[\n%s=%w%(%)_]*;)", --attribute(deprecated)
 	--we need to skip = as function because of "var = f()" initialization in struct fields
 	-- but we don want operator== to appear as a var and as we should skip this kind of function solution is:
 	operator_re = "^([^;{}]+operator[^;{}]+%b()[\n%s%w%(%)_]*;)",
 	struct_re = "^([^;{}]-struct[^;{}]-%b{}[%s%w_%(%)]*;)",
-	class_re   = "^([^;{}]-class[^;{}]-%b{}[%s%w_%(%)]*;)",
+	class_re  = "^([^;{}]-class[^;{}]-%b{}[%s%w_%(%)]*;)",
 	--class_re   = "^([^;{}]-class[^;{}]-%b{}%s*;)",
 	enum_re = "^([^;{}]-enum[^;{}]-%b{}[%s%w_%(%)]*;)",
 	union_re = "^([^;{}]-union[^;{}]-%b{}[%s%w_%(%)]*;)",
@@ -594,6 +511,7 @@ local function typetoStr(typ)
     --typ = typ:gsub("ImStr","STR")
     typ = typ:gsub("Im","")
     typ = typ:gsub("[<>]","")
+	typ = typ:gsub("::","_")
 	return typ
    -- return "_"..typ
 end
@@ -716,7 +634,7 @@ end
 local function parseFunction(self,stname,itt,namespace,locat)
 
 	local lineorig,comment = split_comment(itt.item)
-	line = clean_spaces(lineorig)
+	local line = clean_spaces(lineorig)
 	--move *
 	line = moveptr(line)
 
@@ -744,11 +662,21 @@ local function parseFunction(self,stname,itt,namespace,locat)
 		--print("template",lineorig)
 		return 
 	end
-    
+	
     local ret = line:match("([^%(%):,]+[%*%s])%s?~?[_%w]+%b()")
+	
+    local rettt = line:match("(.+[%*%s])%s?~?[_%w]+%b()")
+	--if rettt and rettt:match"::" then print("rettt",rettt,ret);error"debug" end
+	--if ret~=rettt then print("++++++++ret~=rettt",ret,rettt) end
+	if rettt and rettt:match"^const" and not ret:match"^const" then
+		ret = "const "..ret
+		print("++++++++++++add const",ret)
+	end
+
 	--local ret = line:match("(.+[%*%s])%s?~?[_%w]+%b()")
     --local funcname, args = line:match("(~?[_%w]+)%s*(%b())")
 	local funcname, args, extraconst = line:match("(~?[_%w]+)%s*(%b())(.*)")
+	if extraconst == "=delete;" then return end
 	extraconst = extraconst:match("const")
 
 	if not args then
@@ -810,8 +738,9 @@ local function parseFunction(self,stname,itt,namespace,locat)
 	local argsTa2 = {}
 	local noname_counter = 0
 	for i,ar in ipairs(argsTa) do
+		--print("argsTa",i,ar)
 		local ttype,template,te,code2 = check_template(ar) --ar:match("([^%s,%(%)]+)%s*<(.-)>")
-		if template then
+		if template and not self.skip_template[ttype] then
 			if self.typenames[stname] ~= template then --rule out template typename
 				self.templates[ttype] = self.templates[ttype] or {}
 				self.templates[ttype][template] = te
@@ -871,6 +800,15 @@ local function parseFunction(self,stname,itt,namespace,locat)
                 typ = typ..siz
                 name = name:gsub("(%[%d*%])","")
             end
+		end
+		
+		if typ:match"::" then  
+			local const,typsimp,ptr = typ:match("(const )([^%*&]+)([%*&]*)")
+			print("= = = = 0 = =typ",typ,const,typsimp,ptr)
+			if self.opaque_structs_inv and self.opaque_structs_inv[typsimp] then 
+				print("(((())))))=======self.opaque",const,typsimp,ptr); 
+				typ = (const or "")..self.opaque_structs_inv[typsimp]..(ptr or "") 
+			end
 		end
 		argsTa2[i] = {type=typ,name=name,default=defa,reftoptr=reftoptr,ret=retf,signature=sigf,has_cdecl=has_cdecl,template_orig=template_orig}
 		if ar:match("&") and not ar:match("const") then
@@ -948,7 +886,8 @@ local function parseFunction(self,stname,itt,namespace,locat)
 		end
 	end
 	
-	--if ismanual then M.prtable(argsArr) end
+	-- print(cimguiname)
+	-- if ismanual then M.prtable("===================================\n",argsArr) end
 	
 	defT.templated = self.typenames[stname] and true
 	defT.namespace = namespace
@@ -962,7 +901,7 @@ local function parseFunction(self,stname,itt,namespace,locat)
     defT.call_args = caar --call_args
     defT.isvararg = signat:match("%.%.%.%)$")
     defT.location = locat
-    local comentario = (itt.comments or "")..(comment or "")
+    local comentario = (itt.prevcomments or "")..(itt.comments or "")..(comment or "")
 	if comentario=="" then comentario=nil end
     defT.comment = comentario
     defT.argsT = argsArr
@@ -979,7 +918,7 @@ local function parseFunction(self,stname,itt,namespace,locat)
 		--name_conversion
 		local rr = defT.ret:gsub("*","")
 		rr = rr:gsub("const ","")
-		if self.name_conversion and self.name_conversion[rr] then
+		if self.name_conversion[rr] then
 			defT.ret = defT.ret:gsub(rr,self.name_conversion[rr])
 		end
         defT.retref = ret:match("&")
@@ -1162,8 +1101,15 @@ local function get_nonPOD(FP)
 		end
 		end
 	end
+	if FP.forced_nonPOD then
+		for k,v in pairs(FP.forced_nonPOD) do
+			nonPOD[k] = true
+		end
+	end
 	FP.structs_and_enums_table.nonPOD = nonPOD
+	if next(nonPOD) then
 	M.prtable("nonPOD",nonPOD)
+	end
 	return nonPOD
 end
 local function recur_calc_depth(FP, structs, k,n)
@@ -1237,12 +1183,27 @@ local function gen_field_conversion(tab, struct,structs, FP, to,prefix)
 	for i,field in ipairs(struct) do
 		local ftype = field.type:gsub("*","")
 		if FP.nP_used[field.type] then
-			gen_field_conversion(tab, structs[field.type],structs,FP, to,prefix..field.name..".")
+			if not field.size then
+				gen_field_conversion(tab, structs[field.type],structs,FP, to,prefix..field.name..".")
+			else
+				local fname = field.name:match("(.+)%[[^%[%]]+%]")
+				for j = 0,field.size-1 do
+					gen_field_conversion(tab, structs[field.type],structs,FP, to,prefix..fname.."["..tostring(j).."].")
+				end
+			end
 		elseif FP.nP_used[ftype] then
+			assert(not field.size, "size not worked in Convert")
 			local ftypec = field.type:gsub(ftype,not to and (ftype.."_c") or ftype)
 			insert(tab, "    dest."..prefix..field.name.." = reinterpret_cast<"..ftypec..">(src."..prefix..field.name..");")
 		else
-			insert(tab,"    dest."..prefix..field.name.." = src."..prefix..field.name..";")
+			if not field.size then
+				insert(tab,"    dest."..prefix..field.name.." = src."..prefix..field.name..";")
+			else
+				local fname = field.name:match("(.+)%[%d+%]")
+				for j = 0,field.size-1 do
+					insert(tab,"    dest."..prefix..fname.."["..tostring(j).."] = src."..prefix..fname.."["..tostring(j).."];")
+				end
+			end
 		end
 	end
 end
@@ -1261,6 +1222,7 @@ local function genConversions(FP)
 	local convers = {}
 	--for k,v in pairs(FP.nP_used) do
 	M.table_do_sorted(FP.nP_used, function(k,v)
+		if not FP.skip_convert_gen[k] then
 		--print("genConversions",k)
 		insert(convers,"static inline "..k.." ConvertToCPP_"..k.."(const "..k.."_c& src)")
 		insert(convers,"{")
@@ -1276,6 +1238,7 @@ local function genConversions(FP)
 		gen_field_conversion(convers,struct,structs,FP,  false)
 		insert(convers,"    return dest;")
 		insert(convers,"}")
+		end --skip_convert_gen
 	end)
 	--print(table.concat(convers,"\n"))
 	return table.concat(convers,"\n")
@@ -1330,7 +1293,9 @@ local function get_nonPODused(FP)
 	FP.structs_and_enums_table.nonPOD_used = FP.nP_used
 	FP.nP_args = typeargs
 	FP.nP_ret = typeargs_ret
+	if next(FP.nP_ret) then
 	M.prtable("np_ret",FP.nP_ret)
+	end
 
 end
 local function header_subs_nonPOD(FP,txt)
@@ -1347,7 +1312,9 @@ local function header_subs_nonPOD(FP,txt)
 	return txt
 end
 M.header_subs_nonPOD = header_subs_nonPOD
-local function get_std_function(ar)
+local function get_std_function(ar,def)
+	print("get_std_function",ar.template_orig)
+	print("   from",def.ov_cimguiname)
 	local skip = false
 	local ty=ar.template_orig:gsub(ar.name,"")
 	ty = ty:match("std::function(%b<>)")
@@ -1365,12 +1332,14 @@ local function get_std_function(ar)
 	local argsT2 = {}
 	local noname_counter = 0
 	for i,v in ipairs(argsT) do
-		local typ, name = v:match("(.+)%s+(%w+)")
+		print("    arg",i,v)
+		local typ, name = v:match("^(.+)%s+(%w*)$")
 		if not name then
 			typ = v
 			noname_counter = noname_counter + 1
 			name = "noname" .. noname_counter
 		end
+		print("    ",typ,name)
 		argsT2[i] = {type=typ,name=name}
 	end
 	--get conversions
@@ -1386,6 +1355,13 @@ local function get_std_function(ar)
 		elseif v.type:match("std::") then
 			skip = true
 		else
+			print("    get_std_function found type",v.type)
+			if v.type:match"&$" then
+				typ = v.type:gsub("&","*")
+				conv = "&"..v.name
+			end
+			-- require"anima.utils"
+			-- prtable(ar)
 		end
 		argsT3[i] = {type=typ or v.type,conv=conv,name=v.name} 
 	end
@@ -1424,10 +1400,12 @@ local function get_std_function(ar)
 	return caar,asp,skip
 end
 local function ADDnonUDT(FP)
+	print"===================ADDnonUDT==================================="
 	local nonPOD = get_nonPOD(FP)
 	get_nonPODused(FP)
 	for k,defs in pairs(FP.defsT) do
 		for i, def in ipairs(defs) do
+			--print("    ADDnonUDT",def.ov_cimguiname,def.ret)
 			local skip = nil
 			--ret
 			local rets = (def.ret or ""):gsub("const ","")
@@ -1451,6 +1429,7 @@ local function ADDnonUDT(FP)
 					--assert(def.ret:match"%*","return opaque struct without pointer")
 					--M.prtable(def)
 					--error"return opaque struct without pointer"
+					print("opaque in return================")
 					def.nonUDT = "opaque"
 					def.ret = def.ret.."*" --def.ret:gsub(rets,rets.."_opq")
 				else
@@ -1458,15 +1437,18 @@ local function ADDnonUDT(FP)
 				end
 			--return std:: -> skip function
 			elseif def.stdret then -- not std::string
+				print("skip",def.stdret,"on return")
 				skip = true
 			end
 			--args
 			local caar,asp
+			local argsTN = {}
 			if #def.argsT > 0 then
 				caar = "("
 				asp = "("
 				for i,v in ipairs(def.argsT) do
 					local name = v.name 
+					argsTN[i] = M.deepcopy(v)
 					if v.ret then --function pointer
 						local f_ = v.has_cdecl and "(__cdecl*" or "(*"
 						asp = asp .. v.ret .. f_ .. v.name .. ")" .. v.signature .. ","
@@ -1476,23 +1458,29 @@ local function ADDnonUDT(FP)
 						local typ2 = typ:gsub("*","")
 						--nonPOD arg -> convert
 						if FP.nP_args[v.type] then
+							local typ3 = v.type:gsub(typ,typ.."_c")
 							caar = caar .. "ConvertToCPP_"..typ.."("..name.."),"
-							asp = asp .. v.type:gsub(typ,typ.."_c").." "..v.name..","
+							asp = asp .. typ3 .." "..v.name..","
+							--argsTN[i].type = typ3
 						--nonPOD* arg -> reinterpret_cast
 						elseif FP.nP_args[typ2] then
 							local typ3 = v.type:gsub(typ2,typ2.."_c")
 							caar = caar .. "reinterpret_cast<"..v.type..">("..name.."),"
 							asp = asp .. typ3 .." "..v.name..","
+							--argsTN[i].type = typ3
 						elseif v.type:match("std::string_view") then
+							argsTN[i].type = "const char*"
 							caar = caar ..name..","
 							asp = asp .. "const char* "..v.name..","
 						elseif v.type:match("std::string") then
+							argsTN[i].type = "const char*"
 							caar = caar .. "std::string("..name.."),"
 							asp = asp .. "const char* "..v.name..","
 						elseif v.type:match"std::function" then
-							local ca2,asp2,skip2 = get_std_function(v)
+							local ca2,asp2,skip2 = get_std_function(v,def)
 							caar = caar .. ca2..","
 							asp = asp .. asp2..","
+							argsTN[i].type = asp2
 							if skip2 then skip = true end
 							--skip = true
 						elseif v.type:match("std::") then
@@ -1506,11 +1494,13 @@ local function ADDnonUDT(FP)
 								local callname = "*"..name
 								caar = caar .. callname .. ","
 								asp = asp .. newt.." "..name .. ","
+								argsTN[i].type = newt
 							else
 								local newt = v.type --v.type:gsub(typ2.."%s*%*",typ2.."_opq")
 								local callname = v.reftoptr and "*"..name or name
 								caar = caar .. callname .. ","
 								asp = asp .. newt.." "..name .. ","
+								argsTN[i].type = newt
 							end
 						else
 							local siz = v.type:match("(%[%d*%])") or ""
@@ -1518,6 +1508,7 @@ local function ADDnonUDT(FP)
 							asp = asp .. typ .. (v.name~="..." and " "..v.name or "") .. siz .. ","
 							local callname = v.reftoptr and "*"..name or name 
 							caar = caar .. callname .. ","
+							argsTN[i].type = typ .. siz
 						end
 					end
 				end
@@ -1528,14 +1519,22 @@ local function ADDnonUDT(FP)
 				asp = "()"
 			end
 			if skip then
+				print("-------ADDnonUDT skips",def.ov_cimguiname)
 				def.skipped = skip
 				FP.skipped[def.ov_cimguiname] = true
 			else
-				def.call_args_old = def.call_args
-				def.call_args = caar
+				--def.call_args_old = def.call_args
+				if caar~=def.call_args then
+					def.call_args_conv = caar
+				end
 				def.args = asp
+				def.argsT = argsTN
 			end
 		end
+	end
+	if next(FP.skipped) then
+		print("    =======skipped functions=====")
+		M.prtable(FP.skipped)
 	end
 end
 local function ADDnonUDT_OLD(FP)
@@ -1605,6 +1604,9 @@ local function ADDnonUDT_OLD(FP)
 end
 
 local function ADDdestructors(FP)
+	print"======================================================="
+	print"==============ADDdestructors========================="
+	print"======================================================="
     local defsT = FP.defsT
     local newcdefs = {}
 
@@ -1708,41 +1710,8 @@ local function printItems(items)
 	end
 end
 
--------------------------------json saving
---avoid mixed tables (with string and integer keys)
-local function json_prepare(defs)
-    --delete signatures in function
-    for k,def in pairs(defs) do
-        for k2,v in pairs(def) do
-            if type(k2)=="string" then
-                def[k2] = nil
-            end
-        end
-    end
-    return defs
-end
 
 
-local function save_output(self)
-	save_data("./output/overloads.txt",self.overloadstxt)
-	save_data("./output/definitions.lua",M.serializeTableF(self.defsT))
-	save_data("./output/structs_and_enums.lua",M.serializeTableF(self.structs_and_enums_table))
-	save_data("./output/typedefs_dict.lua",M.serializeTableF(self.typedefs_dict))
-	save_data("./output/constants.lua",M.serializeTableF(self.constants))
-	
-	local json = require"json"
-	local json_opts = {dict_on_empty={defaults=true}}
-	save_data("./output/definitions.json",json.encode(json_prepare(self.defsT),json_opts))
-	save_data("./output/structs_and_enums.json",json.encode(self.structs_and_enums_table))
-	save_data("./output/typedefs_dict.json",json.encode(self.typedefs_dict))
-	save_data("./output/constants.json",json.encode(self.constants))
-	
-	local modulename = self.modulename
-	copyfile("./output/"..modulename..".h", "../"..modulename..".h")
-	copyfile("./output/"..modulename..".cpp", "../"..modulename..".cpp")
-	os.remove("./output/"..modulename..".h")
-	os.remove("./output/"..modulename..".cpp")
-end
 -------------
 local numerr = 0 --for popen error file
 function M.Parser()
@@ -1763,8 +1732,14 @@ function M.Parser()
 	par.skipped = {}
 	par.UDTs = {}
 	par.opaque_structs = {}
+	par.forced_opaque = {}
+	par.forced_nonPOD = {}
+	par.skip_template = {}
+	par.skip_convert_gen = {}
+	par.name_conversion = {}
+	par.enum_prepend = {}
 	
-	par.save_output = save_output
+	par.save_output = extra.save_output
 	par.genConversors = genConversions
 	par.gen_structs_c = gen_structs_c
 	function par:insert(line,loca)
@@ -1794,6 +1769,8 @@ function M.Parser()
 		return par.skipped[def.ov_cimguiname] or par.skipped[def.cimguiname]
 	end
 	function par:take_lines(cmd_line,names,compiler)
+		assert(compiler)
+		self.COMPILER = compiler
 		if self.COMMENTS_GENERATION then
 			cmd_line = cmd_line .. (compiler=="cl" and " /C " or " -C ")
 		end
@@ -1824,13 +1801,90 @@ function M.Parser()
 		self.constants = defines
 		return defines
 	end
+	--------------------------------------------------------------------
+	local function get_cdefs(gccline,locat,cdef)
+		--print("get_cdefs",gccline,locat,cdef)
+		cdef = cdef or {}
+		numerr = numerr + 1
+		local errfile = "err_cdefs"..numerr..".txt"
+		local pipe,err = io.popen(gccline.." 2>"..errfile,"r")
+		--local pipe,err = io.popen(gccline,"r")
+		if not pipe then error("could not execute gcc "..err) end
+		local skip
+		for line in M.location(pipe,{locat}) do
+			--print(line)
+			line = line:gsub("extern __attribute__%(%(dllexport%)%)%s*","")
+			line = line:gsub("extern __declspec%(dllexport%)%s*","")
+			skip = false
+			if line~="" then 
+				if line:match("^%s*static const") and not line:match("static const int") then skip=true end
+				if not skip then
+					table.insert(cdef,line) 
+				end
+			end
+		end
+		pipe:close()
+		
+		local f = assert(io.open(errfile,"r"))
+		local errstr = f:read"*a"
+		f:close()
+		print(#errstr,"errstr")
+		print(errstr)
+		--try to guess a compiler error
+		assert(not errstr:match" error")
+		os.remove(errfile)
+		return cdef
+	end
+	local ffi = require"ffi"
+	--utility functions
+	local ffi_cdef = function(code)
+		local ret,err = pcall(ffi.cdef,code)
+		if not ret then
+			local lineN = 1
+			for line in code:gmatch("([^\n\r]*)\r?\n") do
+				print(lineN, line)
+				lineN = lineN + 1
+			end
+			print(err)
+			error"bad cdef"
+		end
+	end
+
+	function par:get_cal_value_ffi()
+		local COMPILER, CPRE = self.COMPILER
+		if COMPILER == "cl" then
+			CPRE = COMPILER..[[ /E /DCIMGUI_DEFINE_ENUMS_AND_STRUCTS -DIMGUI_ENABLE_FREETYPE ./ccode.h]]
+		else
+			CPRE = COMPILER..[[ -E -DCIMGUI_DEFINE_ENUMS_AND_STRUCTS -DIMGUI_ENABLE_FREETYPE ./ccode.h]]
+		end
+		local cdefs = "typedef void FILE;"
+		cdefs = cdefs..self.structs_and_enums[1]..self.structs_and_enums[2]
+		save_data("ccode.h", cdefs)
+		
+		local cdefs = get_cdefs(CPRE,"ccode")
+		--M.prtable(cdefs)
+		cdefs = table.concat(cdefs,"\n")
+		--print("===================================",cdefs)
+		save_data("ccode.h.lua", cdefs)
+		local ffi = require"ffi"
+		ffi_cdef(cdefs)
+		for k,enum in pairs(self.structs_and_enums_table.enums) do
+			for i,field in ipairs(enum) do
+				--print(field.calc_value)
+				if field.calc_value ~= ffi.C[field.name] then
+					print(field.name,field.calc_value , ffi.C[field.name])
+				end
+			end
+		end
+	end
 	function par:do_parse()
 		self:parseItems()
 		self:gen_structs_and_enums_table()
 		self:compute_overloads()
 		self:gen_structs_and_enums()
-		--self:compute_overloads()
 		--self:compute_templated()
+		--check int32_t and others
+		--self:get_cal_value_ffi()
 		ADDdestructors(self)
 	end
 	function par:initTypedefsDict()
@@ -1939,14 +1993,14 @@ function M.Parser()
 			--clean class and get name
 			if it.re_name == "class_re" then
 				it.name = it.item:match("class%s+(%S+)")
-				print("cleaning class",it.name)
+				print("cleaning class",it.name,"-------------------------------------")
 				--it.item = it.item:gsub("private:.+};$","};")
 				--it.item = it.item:gsub("private:","")
 				it.item = it.item:gsub("public:","")
 				it.item = it.item:gsub("enum%s*class","enum")
 			elseif it.re_name == "struct_re" then
 				it.name = it.item:match("struct%s+([^%s{]+)")
-				if self.name_conversion and self.name_conversion[it.name] then
+				if self.name_conversion[it.name] then
 					it.name = self.name_conversion[it.name]
 					print("=========conversion",it.name)
 				end
@@ -2002,17 +2056,22 @@ function M.Parser()
 						if derived then
 							local derived2 = derived:gsub("%b<>","") 
 							derived2 = derived2:gsub("%w+::","")
-							print("--derived check",stname, derived, derived2)
-							M.prtable(self.opaque_structs)
+							print("    --derived check",stname, derived, derived2)
+							--M.prtable(self.opaque_structs)
 							if self.opaque_structs[derived2] then
-								print("--make opaque opaque derived",it.name,derived,derived2)
+								print("    --make opaque opaque derived",it.name,derived,derived2)
 								it.opaque_struct = get_parents_name(it)..it.name
 								self.opaque_structs[it.name] = it.opaque_struct
 							end
 						end
 					if derived and derived:match"std::" then
-						print("--make opaque std::derived",it.name,derived)
+						print("    --make opaque std::derived",it.name,derived)
 						--it.opaque_struct = (itparent and itparent.name .."::" or "")..it.name
+						it.opaque_struct = get_parents_name(it)..it.name
+						self.opaque_structs[it.name] = it.opaque_struct
+					end
+					if self.forced_opaque[it.name] then
+						print("    --make forced opaque opaque derived",it.name)
 						it.opaque_struct = get_parents_name(it)..it.name
 						self.opaque_structs[it.name] = it.opaque_struct
 					end
@@ -2020,13 +2079,13 @@ function M.Parser()
 						-- if child.re_name == "vardef_re" and child.item:match"using" then
 							-- print("=====using",child.item)
 						-- end
-						if child.re_name == "vardef_re" and child.item:match"std::" then
-							print("--make opaque",it.name,child.item)
+						if (child.re_name == "vardef_re") and child.item:match"std::" then
+							print("    --make opaque with child std::",it.name,child.item)
 							--M.prtable(itparent)
 							--it.opaque_struct = (itparent and itparent.name .."::" or "")..it.name
 							it.opaque_struct = get_parents_name(it)..it.name
-							print("===parents1",get_parents_name(it),"===parents2",(itparent and itparent.name .."::" or ""))
-							print("===",it.opaque_struct)
+							print("    ===parents1",get_parents_name(it),"===parents2",(itparent and itparent.name .."::" or ""))
+							print("    ===",it.opaque_struct)
 							--cant do that as function is recursive
 							--self.opaque_structs[it.name] = get_parents_name(it)..it.name--(itparent and itparent.name .."::" or "")..it.name
 							self.opaque_structs[it.name] = it.opaque_struct
@@ -2054,6 +2113,9 @@ function M.Parser()
 		return table.concat(txtclean)
 	end
 	function par:parseItems()
+		print"================================================================"
+		print"===================parseItems==================================="
+		print"================================================================"
 		--self:initTypedefsDict()
 		
 		self.linenumdict = {}
@@ -2076,9 +2138,13 @@ function M.Parser()
 		local txt = table.concat(cdefs2,"\n")
 		--string substitution
 		if self.str_subst then
+			print("========== str_subst")
+			local nn
 			for k,v in pairs(self.str_subst) do
-				txt = txt:gsub(k,v)
+				txt,nn = txt:gsub(k,v)
+				print(k,"done times:",nn)
 			end
+			print("========== str_subst end")
 		end
 		--clean = default in constructor (implot3d)
 		txt = txt:gsub("=%s*default","")
@@ -2111,11 +2177,11 @@ function M.Parser()
 		table.insert(txtclean,txt:sub(ini))
 		print("end cleaning ------------------------------",nn)
 		txt = table.concat(txtclean)
+		--]]
 		end
 		--save_data("./preparse"..tostring(self):gsub("table: ","")..".c",txt)
-		--]]
 		self.itemsarr = par:parseItemsR2(txt)
-		save_data("./itemsarr.lua",ToStr(self.itemsarr))
+		save_data("./itemsarr.lua",M.serializeTableF(self.itemsarr))--ToStr(self.itemsarr))
 		itemsarr = self.itemsarr
 		---find opaque_structs
 		self:Listing(itemsarr,function(it) 
@@ -2125,11 +2191,247 @@ function M.Parser()
 				end
 			end
 		end)
-		if next(self.opaque_structs) then M.prtable("opaque_structs:",self.opaque_structs) end
+		if next(self.opaque_structs) then 
+			M.prtable("opaque_structs:",self.opaque_structs) 
+			self.opaque_structs_inv = {}
+			for k,v in pairs(self.opaque_structs) do
+				self.opaque_structs_inv[v]=k
+			end
+		end
 	end
 	
 	function par:printItems()
 		printItems(items)
+	end
+	-- for manuals not present in original module
+	-- copied from parseFuncion
+	local function split_args(self, funcname, stname, args, ret)
+		print("split args",funcname, stname, args, ret)
+		args = clean_spaces(args)
+		args = moveptr(args)
+		ret = clean_spaces(ret)
+		ret = moveptr(ret)
+		if stname==true then stname="" end
+		local constructor = ret:match(stname) and true or nil
+
+		local argsp = args:sub(2,-2)..","
+		local argsTa = {}
+		for tynam in argsp:gmatch("([^,]+),") do
+			if tynam:match("%)") and not tynam:match("%b()") then
+				error"split_args"
+				--patenthesis not closed are merged in previous (happens in some defaults)
+				argsTa[#argsTa] = argsTa[#argsTa]..","..tynam
+				while argsTa[#argsTa]:match("%)") and not argsTa[#argsTa]:match("%b()") do
+					argsTa[#argsTa-1] = argsTa[#argsTa-1] .. "," .. argsTa[#argsTa]
+					argsTa[#argsTa] = nil
+				end
+			else
+				argsTa[#argsTa+1] = tynam
+			end
+		end
+		----------------------------
+		--get typ, name and defaults
+	local functype_re =        "^%s*[%w%s%*]+%(%*%s*[%w_]+%)%([^%(%)]*%)"
+    local functype_reex =     "^(%s*[%w%s%*]+)%(%*%s*([%w_]+)%)(%([^%(%)]*%))"
+	local argsTa2 = {}
+	local noname_counter = 0
+	for i,ar in ipairs(argsTa) do
+		local ttype,template,te,code2 = check_template(ar) --ar:match("([^%s,%(%)]+)%s*<(.-)>")
+		if template then
+			error"manuals should not have templates"
+			if self.typenames[stname] ~= template then --rule out template typename
+				self.templates[ttype] = self.templates[ttype] or {}
+				self.templates[ttype][template] = te
+			end
+		end
+	    argsTa[i] = te and code2 or ar 
+		local template_orig = te and ar or nil
+		ar = argsTa[i]
+		--avoid var name without space type&name -> type& name
+		-- also do type &name -> type& name
+		--ar = ar:gsub("(%S)&(%S)","%1& %2")
+		ar = ar:gsub("(%S)%s*&(%S)","%1& %2")
+		local typ,name,retf,sigf,reftoptr,defa,ar1
+		local has_cdecl = ar:match"__cdecl"
+		if has_cdecl then ar = ar:gsub("__cdecl","") end
+		if ar:match(functype_re) then
+			local t1,namef,t2 = ar:match(functype_reex)
+			local f_ = has_cdecl and "(__cdecl*)" or "(*)"
+            typ, name = t1..f_..t2, namef
+            retf = t1
+            sigf = t2
+		else
+			reftoptr = nil
+			if ar:match("&") then
+				ar1,defa = ar:match"([^=]+)=([^=]+)"
+				ar1 = ar1 or ar
+				local typ11,name11 = ar1:match("(.+)%s([^%s]+)")
+				typ11 = typ11:gsub("const ","")
+				typ11 = typ11:gsub("&","")
+				if ar:match("const") and not self.opaque_structs[typ11] then
+					--if ar:match"Palette" then print("--w---w--w",ar,typ11,name11) end
+					--print("--w---w--w",ar,cname)
+					ar = ar:gsub("&","")
+				else
+					ar = ar:gsub("&","*")
+					reftoptr = true
+				end
+            end
+			if ar:match("%.%.%.") then 
+				typ, name = "...", "..."
+			else
+				ar1,defa = ar:match"([^=]+)=([^=]+)"
+				ar1 = ar1 or ar
+				typ,name = ar1:match("(.+)%s([^%s]+)")
+			end
+			if not typ or not name or name:match"%*" or M.c_types[name]  or self.typedefs_dict[name] then
+				print("argument without name",funcname,typ,name,ar)
+				ar1,defa = ar:match"([^=]+)=([^=]+)"
+				ar1 = ar1 or ar
+				typ = ar1
+				noname_counter = noname_counter + 1
+				name = "noname"..noname_counter
+			end
+			--float name[2] to float[2] name
+            local siz = name:match("(%[%d*%])")
+            if siz then
+                typ = typ..siz
+                name = name:gsub("(%[%d*%])","")
+            end
+		end
+		
+		if typ:match"::" then  
+			local const,typsimp,ptr = typ:match("(const )([^%*&]+)([%*&]*)")
+			print("= = = = 0 = =typ",typ,const,typsimp,ptr)
+			if self.opaque_structs_inv and self.opaque_structs_inv[typsimp] then 
+				print("(((())))))=======self.opaque",const,typsimp,ptr); 
+				typ = (const or "")..self.opaque_structs_inv[typsimp]..(ptr or "") 
+			end
+		end
+		argsTa2[i] = {type=typ,name=name,default=defa,reftoptr=reftoptr,ret=retf,signature=sigf,has_cdecl=has_cdecl,template_orig=template_orig}
+		if ar:match("&") and not ar:match("const") then
+            --only post error if not manual
+            local cname = self.getCname(stname,funcname, namespace) --cimguiname
+            if not self.manuals[cname] then
+                print("reference to no const arg in",funcname,argscsinpars,ar)
+            end
+        end
+	end
+	
+	local argsArr = argsTa2
+
+	--recreate argscsinpars, call_args and signature from argsArr
+	local asp, caar,signat
+	if #argsArr > 0 then
+		asp = "("
+		caar = "("
+		signat = "("
+		for i,v in ipairs(argsArr) do
+			if v.ret then --function pointer
+				local f_ = v.has_cdecl and "(__cdecl*" or "(*"
+				asp = asp .. v.ret .. f_ .. v.name .. ")" .. v.signature .. ","
+				caar = caar .. v.name .. ","
+				signat = signat .. v.ret .. f_..")" .. clean_names_from_signature(self,v.signature) .. ","
+			else
+				local siz = v.type:match("(%[%d*%])") or ""
+				local typ = v.type:gsub("(%[%d*%])","")
+				asp = asp .. typ .. (v.name~="..." and " "..v.name or "") .. siz .. ","
+				local callname = v.reftoptr and "*"..v.name or v.name 
+				caar = caar .. callname .. ","
+				signat = signat .. typ .. siz .. ","
+			end
+		end
+		asp = asp:sub(1,-2)..")"
+		caar = caar:sub(1,-2)..")"
+		signat = signat:sub(1,-2)..")" .. (extraconst or "")
+	else
+		asp = "()"
+		caar = "()"
+		signat = "()" .. (extraconst or "")
+	end
+	--if ismanual then print("manual",asp, caar, signat) end
+		----------------------------
+	--[[
+	if not ret and stname then --must be constructors
+        if not (stname == funcname or "~"..stname==funcname) then --break end
+            print("false constructor:",line);
+            print("b2:",ret,stname,funcname,args)
+            return --are function defs
+        end
+    end
+    --]]
+    local cimguiname = funcname --self.getCname(stname,funcname, namespace)
+   -- table.insert(self.funcdefs,{stname=stname,funcname=funcname,args=args,signature=signat,cimguiname=cimguiname,call_args=caar,ret =ret})
+   local funcdef = {stname=stname,funcname=funcname,args=args,signature=signat,cimguiname=cimguiname,call_args=caar,ret =ret}
+	-- local defsT = self.defsT
+	            -- defsT[cimguiname] = defsT[cimguiname] or {}
+                -- table.insert(defsT[cimguiname],{})
+                -- local defT = defsT[cimguiname][#defsT[cimguiname]] 
+	local defT = {constructor = constructor}
+    defT.defaults = {}
+	for i,ar in ipairs(argsArr) do
+		if ar.default then
+			--clean defaults
+			--do only if not a c string
+				local is_cstring = ar.default:sub(1,1)=='"' and ar.default:sub(-1,-1) =='"'
+				if not is_cstring then
+					ar.default = ar.default:gsub("%(%(void%s*%*%)0%)","NULL")
+					if ar.default:match"%(ImU32%)" and not ar.default:match"sizeof" then
+						ar.default = tostring(CleanImU32(ar.default))
+					end
+				end
+			defT.defaults[ar.name] = ar.default
+			ar.default = nil
+		end
+	end
+	
+	-- print(cimguiname)
+	-- if ismanual then M.prtable("===================================\n",argsArr) end
+	
+	defT.templated = self.typenames[stname] and true
+	defT.namespace = namespace
+    defT.cimguiname = cimguiname
+	defT.ov_cimguiname = cimguiname
+    defT.stname = stname
+    defT.is_static_function = is_static_function
+    defT.funcname = funcname
+    defT.argsoriginal = args
+    defT.args= asp 
+    defT.signature = signat --signature
+    defT.call_args = caar --call_args
+    defT.isvararg = signat:match("%.%.%.%)$")
+    defT.location = locat
+    --local comentario = (itt.prevcomments or "")..(itt.comments or "")..(comment or "")
+	--if comentario=="" then comentario=nil end
+    --defT.comment = comentario
+    defT.argsT = argsArr
+    if self.get_manuals(defT) then
+        defT.manual = true
+    end
+    if self.get_skipped(defT) then
+        defT.skipped = true
+    end
+	---[[
+    if ret then
+		--defT.stdret = line:match("^\n*%s*std::")
+		--if ret:match"string" then print("parsefunction",defT.cimguiname, ret, line) end
+        defT.ret = clean_spaces(ret:gsub("&","*"))
+		--name_conversion
+		local rr = defT.ret:gsub("*","")
+		rr = rr:gsub("const ","")
+		if self.name_conversion[rr] then
+			defT.ret = defT.ret:gsub(rr,self.name_conversion[rr])
+		end
+        defT.retref = ret:match("&")
+        -- if defT.ret=="ImVec2" or defT.ret=="ImVec4" or defT.ret=="ImColor" then
+            -- defT.ret = defT.ret.."_Simple"
+        -- end
+    end
+	--]]
+	--defsT[cimguiname][signat] = defT
+		--M.prtable(defT)
+		defT.call_args_old = defT.call_args
+		return defT --, funcdef
 	end
 	function par:set_manuals(manuals, modulen, erase)
 		erase = erase or {"CIMGUI_API"}
@@ -2140,10 +2442,12 @@ function M.Parser()
 				ret = ret:gsub(ww,"")
 			end
 			local args = moddata:match(k.."%s*(%b())")
-			manuals[k] = {args = args, ret = ret}
+			manuals[k] = split_args(self,k,v,args,ret)
+			--manuals[k] = {args = args, ret = ret, argsT = split_args(self,args), manual = true, stname = ""}
 			--print(k,args,ret)
 		end
 		self.manuals = manuals
+		M.prtable("manuals",manuals)
 	end
 	par.parseFunction = parseFunction
 	local uniques = {}
@@ -2157,7 +2461,6 @@ function M.Parser()
 	function par:generate_templates()
 		local ttd = {}
 		M.table_do_sorted(self.templates , function (ttype, v)
-			--print("generate_templates",ttype,v)
 			M.table_do_sorted(v, function(te,newte) 
 				table.insert(ttd,self:gentemplatetypedef(ttype,te,newte))
 			end)
@@ -2210,11 +2513,11 @@ function M.Parser()
 			end
 		end
 		
-		if self.name_conversion and self.name_conversion[stname] then
+		if self.name_conversion[stname] then
 			itst.or_name = stname
 			stname = self.name_conversion[stname]
 		end
-		--stname = self.name_conversion and self.name_conversion[stname] or stname
+
 		--initial
 
 		table.insert(outtab,"\nstruct "..stname.."\n")
@@ -2248,9 +2551,11 @@ function M.Parser()
 						--print("not doheader",ttype,template,te, self.typenames[ttype])
 						--M.prtable(self.typenames)
 						if self.typenames[ttype] and self.typenames[ttype] ~= template and self.typenames[ttype].."*" ~= template then --rule out T (template typename)
+							if not self.skip_template[ttype] then
 							self.templates[ttype] = self.templates[ttype] or {}
 							self.templates[ttype][template] = te
 							it2=code2
+							end
 						end
 						if doheader and self.templates[ttype] then
 							local templatetypedef = self:gentemplatetypedef(ttype, template,self.templates[ttype][template])
@@ -2259,7 +2564,7 @@ function M.Parser()
 					end
 					--clean using
 					if it.re_name == "vardef_re" and it.item:match("using%s+([^=%s]+)%s*=%s*([^;]+);") then
-						print("===using",it.item)
+						print("===using clean",it.item)
 						local typedef, assign = it2:match("using%s+([^=%s]+)%s*=%s*([^;]+);")
 						print(typedef,assign)
 						assign = assign:gsub("%w+::","")
@@ -2397,11 +2702,23 @@ function M.Parser()
 						enumbody = "{"..enumbody.."\n}"
 						--table.insert(outtab,"\ntypedef enum ".. enumbody..enumname..";"..extraenums)
 						local it2 = "\ntypedef enum ".. enumbody..enumname..";"..extraenums
+						-- print(it2)
+						-- print("extraenums",extraenums)
+						-- error"debug2"
 						self:header_text_insert(outtab, it2, it)
 					else
-						local enumbody = it.item:match"(%b{})"
-						enumbody = clean_comments(enumbody)
-						--table.insert(outtab,"\ntypedef enum ".. enumbody..enumname..";")
+						local enumbody = ""
+						if self.enum_prepend[enumname] then 
+							for i,v in ipairs(self.structs_and_enums_table.enums[enumname]) do
+								--print("========",enumname,v.name,v.value,v.calc_value);
+								enumbody = enumbody .. "\n" ..v.name .."="..v.value..","
+							end
+							enumbody = "{"..enumbody.."\n}"
+						else
+							enumbody = it.item:match"(%b{})"
+							enumbody = clean_comments(enumbody)
+							--table.insert(outtab,"\ntypedef enum ".. enumbody..enumname..";")
+						end
 						local it2 = "\ntypedef enum ".. enumbody..enumname..";"
 						self:header_text_insert(outtab, it2, it)
 					end
@@ -2423,7 +2740,9 @@ function M.Parser()
 				end
 	end
 	function par:gen_structs_and_enums()
+		print"======================================================="
 		print"--------------gen_structs_and_enums"
+		print"======================================================="
 		--M.prtable(self.typenames)
 		local outtab = {} 
 		local outtabpre = {}
@@ -2480,7 +2799,7 @@ function M.Parser()
 						end
 						if it2:match("using") then
 							local typedef, assign = it2:match("using%s+([^=%s]+)%s*=%s*([^;]+);")
-							print("====using",string.format("%q %q",typedef, assign))
+							print("====using as typedef",string.format("%q %q",typedef, assign))
 							if assign and assign:match"%(%s*%*%s*%)" then --function typedef
 								it2 = "\ntypedef "..assign:gsub("%(%s*%*%s*%)","(*"..typedef..")")..";"
 							end
@@ -2539,9 +2858,19 @@ function M.Parser()
 						self:header_text_insert(outtab, tst, it)
 					end
 					self.typedefs_dict[structname]="struct "..structname
-					--dont insert child structs as they are inserted before parent struct
-					if not (it.parent and (it.parent.re_name == "struct_re" or it.parent.re_name == "class_re")) then
-						--table.insert(outtab,predec .. cleanst)
+					if not self.forced_nonPOD[structname] then
+						--dont insert child structs as they are inserted before parent struct
+						if not (it.parent and (it.parent.re_name == "struct_re" or it.parent.re_name == "class_re")) then
+							--table.insert(outtab,predec .. cleanst)
+							self:header_text_insert(outtab, predec .. cleanst, it)
+						end
+					else
+						local tab = self.forced_nonPOD[structname]
+						local cleanst = "\nstruct "..structname.."\n{\n"
+						for i,v in ipairs(tab) do
+							cleanst = cleanst.."    "..v.type.." "..v.name..";\n"
+						end
+						cleanst = cleanst .. "};"
 						self:header_text_insert(outtab, predec .. cleanst, it)
 					end
 				end
@@ -2592,6 +2921,13 @@ function M.Parser()
 		--table.insert(outtab,"\n/////outtab end\n")
 		local outtabprest, outtabst = table.concat(outtabpre,""),table.concat(outtab,"")
 		outtabprest = M.header_subs_nonPOD(self,outtabprest)
+		local txt2 = ""
+		M.table_do_sorted(self.nP_used, function(k,v)
+			if v~="inherited" then
+				txt2 = txt2.."typedef struct "..k.."_c "..k..";\n"
+			end
+		end)
+		outtabprest = txt2..outtabprest
 		outtabst = M.header_subs_nonPOD(self,outtabst)
 		self.structs_and_enums = {outtabprest, outtabst or ""}
 		
@@ -2648,7 +2984,7 @@ function M.Parser()
 	end
 	
 	local unnamed_enum_counter = 0
-	local function enums_for_table(it, outtab, enumsordered)
+	local function enums_for_table(self, it, outtab, enumsordered)
 		--local enumname = it.item:match"^%s*enum%s+([^%s;{}]+)"
 		--local enumname = it.item:match"^[^;{}]-enum%s+([^%s;{}]+)"
 		local enumname = it.item:match"^%s*enum%s+([^%s;{}:]+)"
@@ -2688,11 +3024,20 @@ function M.Parser()
 			comment = comment and comment:gsub("^[^\n%S]*(//.-)$","%1") or nil
 			assert(line~="")
 			local name,value = line:match("%s*([%w_]+)%s*=%s*([^,]+)")
+
 			if value then
+				if self.enum_prepend[enumname] then
+					--print("enum_prepend",enumname,name,value)
+					name = enumname.."_"..name
+				end
 				table.insert(outtab.enums[enumname],{name=name,value=value,comment=comment})
 				outtab.locations[enumname] = it.locat
 			else --increment by one
 				local name = line:match("%s*([^,]+)")
+				if self.enum_prepend[enumname] then
+					--print("enum_prepend",enumname,name,value)
+					name = enumname.."_"..name
+				end
 				local enum_table = outtab.enums[enumname]
 				local prevvalue = enum_table[#enum_table] and enum_table[#enum_table].value
 				local value --= enum_table[#enum_table] and (enum_table[#enum_table].value + 1) or 0
@@ -2709,10 +3054,13 @@ function M.Parser()
 				end
 			end
 		end
+		--if self.enum_prepend[enumname] then M.prtable(outtab.enums[enumname]) end
 	end
 	par.enums_for_table = enums_for_table
 	function par:gen_structs_and_enums_table()
-		print"--------------gen_structs_and_enums_table"
+		print"================================================================"
+		print"===================gen_structs_and_enums_table==================================="
+		print"================================================================"
 		local outtab = {enums={},structs={},locations={},enumtypes={},struct_comments={},enum_comments={},opaque_structs={}}
 		--self.typedefs_table = {}
 		local enumsordered = {}
@@ -2773,29 +3121,33 @@ function M.Parser()
 					end
 				end
 			elseif it.re_name == "enum_re" then
-				enums_for_table(it, outtab, enumsordered)
+				self:enums_for_table(it, outtab, enumsordered)
 			elseif it.re_name == "struct_re" or it.re_name == "typedef_st_re" or it.re_name == "class_re" then
 				local cleanst,structname,strtab,comstab = self:clean_structR1(it)
 				if it.name then outtab.opaque_structs[it.name] = it.opaque_struct end
 				--if not void stname or templated
 				if not structname then print("NO NAME",cleanst,it.item) end
 				if structname and not self.typenames[structname] then
-					outtab.structs[structname] = {}
-					outtab.struct_comments[structname] = {sameline=it.comments,above=it.prevcomments}
-					outtab.struct_comments[structname] = next(outtab.struct_comments[structname]) and outtab.struct_comments[structname] or nil
-					outtab.locations[structname] = it.locat
-					if strtab then
-					for j=3,#strtab-1 do
-						self:parse_struct_line(strtab[j],outtab.structs[structname],comstab[j])
-					end
+					if self.forced_nonPOD[structname] then
+						outtab.structs[structname] = self.forced_nonPOD[structname]
+					else
+						outtab.structs[structname] = {}
+						outtab.struct_comments[structname] = {sameline=it.comments,above=it.prevcomments}
+						outtab.struct_comments[structname] = next(outtab.struct_comments[structname]) and outtab.struct_comments[structname] or nil
+						outtab.locations[structname] = it.locat
+						if strtab then
+						for j=3,#strtab-1 do
+							self:parse_struct_line(strtab[j],outtab.structs[structname],comstab[j])
+						end
+						end
 					end
 					-- if structname == "Change" then
 						-- print(it.item)
 						-- M.prtable(outtab.structs[structname])
 					-- end
 				else --self.typenames[structname]
-					M.prtable("--self.typenames",structname,self.typenames[structname])
-					M.prtable("strtab 3, -1",strtab)
+					--M.prtable("--self.typenames",structname,self.typenames[structname])
+					--M.prtable("strtab 3, -1",strtab)
 					--templated struct
 					if structname then
 						print("saving templated struct",structname)
@@ -2805,7 +3157,7 @@ function M.Parser()
 							self:parse_struct_line(strtab[j],self.templated_structs[structname],comstab[j])
 						end
 						end
-						M.prtable("--template_structs",structname,self.templated_structs[structname])
+						--M.prtable("--template_structs",structname,self.templated_structs[structname])
 					else
 						print("skipped unnamed struct",structname)
 					end
@@ -2888,6 +3240,9 @@ function M.Parser()
     end
 	
     function par:compute_overloads()
+		print"================================================================"
+		print"===================compute_overloads==================================="
+		print"================================================================"
 		-- if self.IMGUI_HAS_TEXTURES then
 			-- print"----------replacing ImTextureID with ImTextureUserID"
 			-- REPLACE_TEXTUREID(self)
@@ -2907,14 +3262,16 @@ function M.Parser()
                 --print(k,#v)
                 table.insert(strt,string.format("%s\t%d",k,#v))
                 local typesc,post,pat = name_overloadsAlgo(v)
-				-- if k=="ImPlot_PlotLine" then
-				-- print"----------------------"
-				-- M.prtable(v)
-				-- M.prtable(typesc)
-				-- M.prtable(post)
-				-- M.prtable(pat)
-				-- os.exit()
-				-- end
+				--[[
+				if k=="TextEditor_SetText" then
+					print"----------------------"
+					M.prtable(v)
+					M.prtable(typesc)
+					M.prtable(post)
+					M.prtable(pat)
+					os.exit()
+				end
+				--]]
                 for i,t in ipairs(v) do
                     --take overloaded name from manual table or algorythm
                     t.ov_cimguiname = self.getCname_overload(t.stname,t.funcname,t.signature,t.namespace) or k.."_"..typetoStrpat(pat[i],post[i],typesc)
@@ -3066,8 +3423,11 @@ function M.Parser()
 		return self:gen_template_typedef_auto(ttype,te,newte)
 	end
 	function par:gen_template_typedef_auto(ttype,te,newte)
+		--print("gen_template_typedef_auto",ttype,te,newte)
+		--if te=="T" then M.prtable("TTTT",debug.getinfo(2));error"debug" end
 		--M.prtable(self.templated_structs)
 		--assert(self.templated_structs[ttype],ttype)
+		local ttype_watched = nil --"ImPool"
 		if not self.templated_structs[ttype] then
 			print("----gentemplatetypedef failed for", ttype)
 			return ""
@@ -3084,43 +3444,57 @@ function M.Parser()
 			Targ[i] = Targ[i]:gsub("%s*=.+","")
 			Targ[i] = Targ[i]:match"%S+$"
 		end
-
+		if ttype==ttype_watched then M.prtable(ttype_watched,"Targ",Targ,"defa",defa,"defi",defi,"tes",tes) end
 		--assert(not Targ:match",") --still not several
 		local code = {}
 		local precode = {}
 		for i,v in ipairs(defi) do
 			local typ = v.type  --:gsub(Targ,te)
 			local nam = v.name  --:gsub(Targ,te)
+			if ttype==ttype_watched then  print(ttype_watched,"typ nam1",typ,nam) end
 			for j,w in ipairs(Targ) do
 				local subs = tes[j] or defa[j]
-				typ = typ:gsub(w,subs)
+				if ttype==ttype_watched then  print(ttype_watched,"subs",string.format("%q %q %q %q",typ,nam,w,subs)) end
+				if w==subs then print("w is subs")end
+				if typ==w or typ==w.."*" or typ==w.."**" or typ:match("<"..w..">") or typ:match("<"..w.."%*>") then 
+					typ = typ:gsub(w,subs) 
+				elseif typ:match(w) then
+					print("=========no subs",string.format("%q %q %q %q",typ,nam,w,subs))
+				end
 				nam = nam:gsub(w,subs)
 			end
+			if ttype==ttype_watched then  print(ttype_watched,"typ nam2",typ,nam) end
 			--if typ still has template
 			local ttypet,templatet,tet,code2t =  check_template(typ)
 			if templatet then
+				print("templatet typ",typ,ttypet,templatet,tet,code2t)
 				typ = code2t
 				table.insert(precode, self:gentemplatetypedef(ttypet,templatet,tet))
 			end
 			--if name still has template
 			local ttypet,templatet,tet,code2t =  check_template(nam)
 			if templatet then
+				print("templatet nam",nam,ttypet,templatet,tet,code2t)
 				nam = code2t
 				table.insert(precode, self:gentemplatetypedef(ttypet,templatet,tet))
 			end
 			table.insert(code, typ.." "..nam..";")
 		end
+		if ttype==ttype_watched then  M.prtable(ttype_watched,code) end
 		return table.concat(precode).."\ntypedef struct "..ttype.."_"..newte.." {"..table.concat(code).."} "..ttype.."_"..newte..";\n"
 	end
 	--generate cimgui.cpp cimgui.h 
 	function par:cimgui_generation( cimgui_header)
+		print"=========================================================="
+		print"===============cimgui_generation==========================="
+		print"=========================================================="
 		local name = self.modulename
 		local hstrfile = read_data("./"..name.."_template.h")
 		M.prtable("templates",self.templates)
 		M.prtable("typenames",self.typenames)
 		local outpre,outpost = self.structs_and_enums[1], self.structs_and_enums[2]
 		local tdt = self:generate_templates()
-		M.prtable("generate_templates",tdt)
+		--M.prtable("generate_templates",tdt)
 		local cstructsstr = outpre..tdt..outpost 
 	
 		hstrfile = hstrfile:gsub([[#include "imgui_structs%.h"]],cstructsstr)
@@ -3136,181 +3510,20 @@ function M.Parser()
 	
 		hstrfile = hstrfile:gsub([[#include "auto_funcs%.cpp"]],cimplem)
 		save_data("./output/"..name..".cpp",cimgui_header,hstrfile)
-	
+		------------------------test header----------
+		local COMPILER, CPRE = self.COMPILER
+		COMPILER = COMPILER=="g++" and "gcc" or COMPILER
+		if COMPILER=="gcc" then
+		local include_cmd = COMPILER=="cl" and [[ /I ]] or [[ -I ]]
+		local extra_includes = include_cmd.." ../../cimgui "
+		local CPRE = COMPILER..[[ -fsyntax-only -x c -std=c99 -DCIMGUI_DEFINE_ENUMS_AND_STRUCTS -DIMGUI_ENABLE_FREETYPE ]] ..extra_includes.. "./output/"..name..".h"
+		print(CPRE)
+		get_cdefs(CPRE,"name")
+		end
 	end
 	return par
 end
--- more compact serialization
-local function basicSerialize (o)
-    if type(o) == "number" then
-		return string.format("%.17g", o)
-	elseif type(o)=="boolean" then
-        return tostring(o)
-    elseif type(o) == "string" then
-        return string.format("%q", o)
-	elseif pcall(function() return o.__serialize end) then
-		return o.__serialize(o)
-	elseif type(o)=="cdata" then
-		return cdataSerialize(o)
-	else
-		return tostring(o) --"nil"
-    end
-end
--- very readable and now suited for cyclic tables
-local kw = {['and'] = true, ['break'] = true, ['do'] = true, ['else'] = true,
-	['elseif'] = true, ['end'] = true, ['false'] = true, ['for'] = true,
-	['function'] = true, ['goto'] = true, ['if'] = true, ['in'] = true,
-	['local'] = true, ['nil'] = true, ['not'] = true, ['or'] = true,
-	['repeat'] = true, ['return'] = true, ['then'] = true, ['true'] = true,
-	['until'] = true, ['while'] = true}
-function tb2st_serialize(t,options)
-	options = options or {}
-	local function sorter(a,b)
-        if type(a)==type(b) then 
-            return a<b 
-        elseif type(a)=="number" then
-            return true
-        else
-            assert(type(b)=="number")
-            return false
-        end
-    end
-	local function serialize_key(val, dodot, pretty)
-		local dot = dodot and "." or ""
-		if type(val)=="string" then
-			if  val:match '^[_%a][_%w]*$' and not kw[val] then
-				return dot..tostring(val)
-			else
-				return "[\""..tostring(val).."\"]"
-			end
-		elseif (not pretty) and (not dodot) and (type(val) == "number") and (math.floor(val)==val) then
-			return  --array index
-		else
-			return "["..tostring(val).."]"
-		end
-	end
-	local function serialize_key_name(val)
-		return serialize_key(val, true)
-	end
-	local insert = table.insert
-	local function _tb2st(t,saved,sref,level,name)
-		saved = saved or {}		-- initial value
-		level = level or 0
-		sref = sref or {}
-		name = name or "t"
-		if type(t)=="table" then
-			if saved[t] then
-				sref[#sref+1] = {saved[t],name}
-				return"nil"
-			else
-				saved[t] = name
 
-				local ordered_keys = {}
-				for k,v in pairs(t) do
-					insert(ordered_keys,k)
-				end
-				table.sort(ordered_keys,sorter)
-				
-				local str2 = {}
-				insert(str2,"{")
-				if options.pretty then insert(str2,"\n") end
-				for _,k in ipairs(ordered_keys) do
-					if options.pretty then insert(str2,("  "):rep(level+1)) end
-					local v = t[k]
-					local kser = serialize_key(k, nil, options.pretty)
-					insert(str2, (kser and (kser .."=") or ""))
-					if type(v)~="table" then
-						insert(str2, basicSerialize(v))
-					else
-						local name2 = name .. serialize_key_name(k)
-						insert(str2,_tb2st(v,saved,sref,level+1,name2))
-					end
-					if options.pretty then insert(str2,",\n") else insert(str2, ",") end
-				end
-				str2[#str2] = "}"
-				if level == 0 then
-					--insert(str2, 1,"local ffi = require'ffi'\nlocal t=")
-					insert(str2, 1,"local t=")
-					for i,v in ipairs(sref) do 
-						insert(str2, "\n"..v[2].."="..v[1])
-					end
-					insert(str2,"\n return t")
-				end
-				return table.concat(str2)
-			end
-		else
-			return basicSerialize(t)
-		end
-	end
-	return(_tb2st(t))
-end
-M.tb2st_serialize = tb2st_serialize
-------serializeTable("anyname",table) gives a string that recreates the table with dofile(generated_string)
-local function serializeTable(name, value, saved)
-    
-    local function basicSerialize (o)
-        if type(o) == "number" or type(o)=="boolean" then
-            return tostring(o)
-        elseif type(o) == "string" then
-            return string.format("%q", o)
-        else
-            return "nil"
-        end
-    end
-    
-    local string_table = {}
-    if not saved then 
-        table.insert(string_table, "local "..name.." = ") 
-    else
-        table.insert(string_table, name.." = ") 
-    end
-    
-    saved = saved or {}       -- initial value
-    
-    if type(value) == "number" or type(value) == "string" or type(value)=="boolean" then
-        table.insert(string_table,basicSerialize(value).."\n")
-    elseif type(value) == "table" then
-        if saved[value] then    -- value already saved?
-            table.insert(string_table,saved[value].."\n")          
-        else
-            saved[value] = name   -- save name for next time
-            table.insert(string_table, "{}\n")  
----[[
-            local ordered_keys = {}
-            for k,v in pairs(value) do
-                table.insert(ordered_keys,k)
-            end
-            local function sorter(a,b)
-                if type(a)==type(b) then 
-                    return a<b 
-                elseif type(a)=="number" then
-                    return true
-                else
-                    assert(type(b)=="number")
-                    return false
-                end
-            end
-            table.sort(ordered_keys,sorter)
-            for _,k in ipairs(ordered_keys) do
-                local v = value[k]
---]]
-           -- for k,v in pairs(value) do      -- save its fields
-
-                local fieldname = string.format("%s[%s]", name,basicSerialize(k))
-                table.insert(string_table, serializeTable(fieldname, v, saved))
-            end
-        end
-    --else
-        --error("cannot save a " .. type(value))
-    end
-    
-    return table.concat(string_table)
-end
--- M.serializeTable = serializeTable
--- M.serializeTableF = function(t)
-	-- return M.serializeTable("defs",t).."\nreturn defs"
--- end
-M.serializeTableF = function(t) return tb2st_serialize(t,{pretty=true}) end --new serialization more compact
 --iterates lines from a gcc/clang -E in a specific location
 local function location(file,locpathT,defines,COMPILER,keepemptylines)
 	local define_re = "^#define%s+([^%s]+)%s+(.+)$"
@@ -3351,10 +3564,12 @@ local function location(file,locpathT,defines,COMPILER,keepemptylines)
                 -- Is this a location pragma?
                 local loc_num_t,location_match = line:match(location_re)
                 if location_match then
+					--print(location_match)
                     in_location = false
                     for i,path_re in ipairs(path_reT) do
 						local locpath = location_match:match(path_re)
-                        if locpath then 
+                        if locpath then
+							--print("locpath",locpath)
                             in_location = true;
                             loc_num = loc_num_t
                             loc_num_incr = 0
@@ -3397,293 +3612,8 @@ local function location(file,locpathT,defines,COMPILER,keepemptylines)
     return location_it
 end
 M.location = location
----------------------- C writing functions
-local function paramListWithoutDots(params)
-	i, j = string.find(params, "%.%.%.")
-	while i > 1 do
-		i = i - 1
-		c = string.sub(params,i,i)
-		if c == "," then
-			return string.sub(params, 1, i-1) .. params:sub(j+1)
-		elseif c == "(" then
-			return string.sub(params, 1, i) .. params:sub(j+1)
-		end
-	end
-
-	error("paramListWithoutDots failed")
-	return "()"
-end
-local function ImGui_f_implementation(def)
-	local outtab = {}
-    local ptret = def.retref and "&" or ""
-    table.insert(outtab,"CIMGUI_API".." "..def.ret.." "..def.ov_cimguiname..def.args.."\n")
-    table.insert(outtab,"{\n")
-	local namespace = def.namespace and def.namespace.."::" or ""
-	--namespace = def.is_static_function and namespace..def.stname.."::" or namespace
-    if def.isvararg then
-        local call_args = def.call_args:gsub("%.%.%.","args")
-        table.insert(outtab,"    va_list args;\n")
-        table.insert(outtab,"    va_start(args, fmt);\n")
-        if def.ret~="void" then
-            table.insert(outtab,"    "..def.ret.." ret = "..namespace..def.funcname.."V"..call_args..";\n")
-        else
-            table.insert(outtab,"    "..namespace..def.funcname.."V"..call_args..";\n")
-        end
-        table.insert(outtab,"    va_end(args);\n")
-        if def.ret~="void" then
-            table.insert(outtab,"    return ret;\n")
-        end
-		table.insert(outtab,"}\n")
-		-- For variadic functions we add a function implementation with zero argumets, for compatibility with languages such as C#.
-		table.insert(outtab, "#ifdef CIMGUI_VARGS0\n")
-		table.insert(outtab, "CIMGUI_API".." "..def.ret.." "..def.ov_cimguiname.."0"..paramListWithoutDots(def.args).."\n")
-		table.insert(outtab, "{\n")
-		table.insert(outtab, "    return "..def.ov_cimguiname..paramListWithoutDots(def.call_args_old)..";\n")
-		table.insert(outtab, "}\n")
-		table.insert(outtab, "#endif\n")
-    elseif def.nonUDT then
-        if def.nonUDT == 1 then
-            --table.insert(outtab,"    *pOut = "..namespace..def.funcname..def.call_args..";\n")
-			insert(outtab,"    return ConvertFromCPP_"..def.conv.."("..namespace..def.funcname..def.call_args..");\n")
-		elseif def.nonUDT == 2 then
-			insert(outtab,"    return reinterpret_cast<"..def.ret..">("..ptret..namespace..def.funcname..def.call_args..");\n")
-		elseif def.nonUDT == "string" then
-			insert(outtab,"    static std::string str = "..ptret..namespace..def.funcname..def.call_args..";\n")
-			insert(outtab,"    return str.c_str();\n")
-		elseif def.nonUDT == "opaque" then
-			insert(outtab,"    static auto opq = "..ptret..namespace..def.funcname..def.call_args..";\n")
-			insert(outtab,"    return &opq;\n")
-        end
-		table.insert(outtab,"}\n")
-    else --standard ImGui
-        table.insert(outtab,"    return "..ptret..namespace..def.funcname..def.call_args..";\n")
-		table.insert(outtab,"}\n")
-    end
-    --table.insert(outtab,"}\n")
-	return table.concat(outtab, "")
-end
-local function struct_f_implementation(def)
-	local outtab = {}
-    local empty = def.args:match("^%(%)") --no args
-    local ptret = def.retref and "&" or ""
-
-    local imgui_stname = def.stname
-
-    table.insert(outtab,"CIMGUI_API".." "..def.ret.." "..def.ov_cimguiname..def.args.."\n")
-    table.insert(outtab,"{\n")
-    if def.isvararg then
-        local call_args = def.call_args:gsub("%.%.%.","args")
-        table.insert(outtab,"    va_list args;\n")
-        table.insert(outtab,"    va_start(args, fmt);\n")
-        if def.ret~="void" then
-            table.insert(outtab,"    "..def.ret.." ret = self->"..def.funcname.."V"..call_args..";\n")
-        else
-            table.insert(outtab,"    self->"..def.funcname.."V"..call_args..";\n")
-        end
-        table.insert(outtab,"    va_end(args);\n")
-        if def.ret~="void" then
-            table.insert(outtab,"    return ret;\n")
-        end
-    elseif def.nonUDT then
-        if def.nonUDT == 1 then
-            --table.insert(outtab,"    *pOut = self->"..def.funcname..def.call_args..";\n")
-			--local typret = (def.ret):gsub("const ","")
-			insert(outtab,"    return ConvertFromCPP_"..def.conv.."(self->"..def.funcname..def.call_args..");\n")
-		elseif def.nonUDT == 2 then
-			insert(outtab,"    return reinterpret_cast<"..def.ret..">("..ptret.."self->"..def.funcname..def.call_args..");\n")
-		elseif def.nonUDT == "string" then
-			insert(outtab,"    static std::string str = "..ptret.."self->"..def.funcname..def.call_args..";\n")
-			insert(outtab,"    return str.c_str();\n")
-		elseif def.nonUDT == "opaque" then
-			insert(outtab,"    static auto opq = "..ptret.."self->"..def.funcname..def.call_args..";\n")
-			insert(outtab,"    return &opq;\n")
-        end
-    else --standard struct
-        table.insert(outtab,"    return "..ptret.."self->"..def.funcname..def.call_args..";\n")
-    end
-    table.insert(outtab,"}\n")
-	return table.concat(outtab, "")
-end
-local function func_implementation(FP)
-
-    local outtab = {}
-    for _,t in ipairs(FP.funcdefs) do
-        repeat -- continue simulation
-        if not t.cimguiname then break end
-        local cimf = FP.defsT[t.cimguiname]
-        local def = cimf[t.signature]
-        assert(def)
-		local custom
-		if FP.custom_implementation then
-			custom = FP.custom_implementation(outtab, def, FP)
-		end
-        local manual = FP.get_manuals(def)
-        if not custom and not manual and not def.templated and not FP.get_skipped(def) 
-		and not (FP.opaque_structs[def.stname] and not def.is_static_function) 
-		then
-            if def.constructor then
-				local tab = {}
-                assert(def.stname ~= "","constructor without struct")
-                local empty = def.args:match("^%(%)") --no args
-                table.insert(tab,"CIMGUI_API "..def.stname.."* "..def.ov_cimguiname..(empty and "(void)" or def.args).."\n")
-                table.insert(tab,"{\n")
-                table.insert(tab,"    return IM_NEW("..def.stname..")"..def.call_args..";\n")
-                table.insert(tab,"}\n")
-				if FP.CONSTRUCTORS_GENERATION then
-					table.insert(tab,"CIMGUI_API void "..def.ov_cimguiname.."_Construct("..def.stname.."* self"..(empty and "" or ","..def.args:sub(2,-2))..")\n")
-					table.insert(tab,"{\n")
-					table.insert(tab,"    IM_PLACEMENT_NEW(self)"..def.stname..def.call_args..";\n")
-					table.insert(tab,"}\n")
-				end
-				table.insert(outtab, table.concat(tab, ""))
-            elseif def.destructor then
-				local tab = {}
-                local args = "("..def.stname.."* self)"
-                local fname = def.stname.."_destroy" 
-                table.insert(tab,"CIMGUI_API void "..fname..args.."\n")
-                table.insert(tab,"{\n")
-                table.insert(tab,"    IM_DELETE(self);\n")
-                table.insert(tab,"}\n")
-				table.insert(outtab, table.concat(tab, ""))
-            elseif def.stname == "" or def.is_static_function then
-                table.insert(outtab, ImGui_f_implementation(def))
-            else -- stname
-                table.insert(outtab, struct_f_implementation(def))
-            end
-        end
-		if FP.custom_function_post then
-			FP:custom_function_post(outtab, def)
-		end
-        until true
-    end
-	local conversors = FP:genConversors()
-	local cimplem = conversors .. table.concat(outtab)
-    return cimplem
-end
-
-M.func_implementation = func_implementation
-local function table_do_sorted(t,f)
-	local sorted = {}
-	for k,v in pairs(t) do
-		table.insert(sorted,k)
-	end
-	table.sort(sorted)
-	for ii,k in ipairs(sorted) do
-		f(k,t[k])
-	end
-end
-M.table_do_sorted = table_do_sorted
-
-local function func_header_generate_structs(FP)
-
-    local outtab = {}--"\n/////func_header_generate_structs\n"}
-
-	table_do_sorted(FP.embeded_structs,function(k,v) 
-		if not FP.typenames[k] then
-			print("embeded",k,v)
-			table.insert(outtab,"typedef "..v.." "..k..";\n")
-		end
-	end)
-	
-	table_do_sorted(FP.embeded_enums,function(k,v) table.insert(outtab,"typedef "..v.." "..k..";\n") end)
-	--table.insert(outtab, "\n//////////templates\n")
-	table_do_sorted(FP.templates,function(ttype,v)
-		--print("func_header_generate_structs",ttype)
-		if not (ttype == "std::function") then
-			table_do_sorted(v,function(ttypein,te)
-				local ttype2 = ttype:gsub("::","_") --std::string
-				table.insert(outtab,"typedef "..ttype.."<"..ttypein.."> "..ttype2.."_"..te..";\n")
-			end)
-		end
-	end)
-	--M.prtable(FP.typenames)
-	table_do_sorted(FP.opaque_structs,function(k,v)
-		if not FP.typenames[k] then
-			table.insert(outtab,"typedef "..v.." "..k..";\n") 
-			--table.insert(outtab,"typedef const "..v.."* "..k.."_opq;\n") 
-			--table.insert(outtab,"typedef "..v.."* "..k.."_opq;\n") 
-		end
-	end)
-	--table.insert(outtab, "\n//////////end func header\n")
-	return outtab
-end
-M.func_header_generate_structs = func_header_generate_structs
 
 
-local function func_header_generate_funcs(FP)
-
-    local outtab = {}
-   
-    for _,t in ipairs(FP.funcdefs) do
-
-        if t.cimguiname then
-        local cimf = FP.defsT[t.cimguiname]
-        local def = cimf[t.signature]
-        assert(def,t.signature..t.cimguiname)
-		local custom
-		if FP.custom_header then
-			custom = FP.custom_header(outtab, def)
-		end
-        local manual = FP.get_manuals(def)
-        if not custom and not manual and not def.templated and not FP.get_skipped(def) and 
-		not (FP.opaque_structs[def.stname] and not def.is_static_function) then
-
-            local addcoment = "" --def.comment or ""
-            local empty = def.args:match("^%(%)") --no args
-            if def.constructor then
-                assert(def.stname ~= "","constructor without struct")
-                table.insert(outtab,"CIMGUI_API "..def.stname.."* "..def.ov_cimguiname ..(empty and "(void)" or def.args)..";"..addcoment.."\n")
-				if FP.CONSTRUCTORS_GENERATION then
-					outtab[#outtab] = outtab[#outtab].."\nCIMGUI_API void "..def.ov_cimguiname.."_Construct("..def.stname.."* self"..(empty and "" or ","..def.args:sub(2,-2))..");\n"
-				end
-            elseif def.destructor then
-                table.insert(outtab,"CIMGUI_API void "..def.ov_cimguiname..def.args..";"..addcoment.."\n")
-            else --not constructor
-				--local ret = FP.nP_ret[def.ret] or def.ret
-				local ret = def.ret
-                if def.stname == "" or def.is_static_function then --ImGui namespace or top level
-                    table.insert(outtab,"CIMGUI_API "..ret.." ".. def.ov_cimguiname ..(empty and "(void)" or def.args)..";"..addcoment.."\n")
-					if def.isvararg then
-						-- For variadic functions we add a function implementation with zero argumets, for compatibility with languages such as C#.
-						table.insert(outtab, "#ifdef CIMGUI_VARGS0\n")
-						table.insert(outtab, "CIMGUI_API".." "..ret.." "..def.ov_cimguiname.."0"..paramListWithoutDots(def.args)..";\n")
-						table.insert(outtab, "#endif\n")
-					end
-                else
-                    table.insert(outtab,"CIMGUI_API "..ret.." "..def.ov_cimguiname..def.args..";"..addcoment.."\n")
-                end
-            end 
-        end
-		if FP.custom_function_post then
-			FP:custom_function_post(outtab, def)
-		end
-        else --not cimguiname
-            table.insert(outtab,t.comment:gsub("%%","%%%%").."\n")-- %% substitution for gsub
-        end
-		
-    end
-
-    return outtab
-end
-M.func_header_generate_funcs = func_header_generate_funcs
-
-local function func_header_generate(FP)
-
-    local outtab = func_header_generate_structs(FP)
-    table.insert(outtab, 1, "\n#ifndef CIMGUI_DEFINE_ENUMS_AND_STRUCTS\n")
-    table.insert(outtab,"#endif //CIMGUI_DEFINE_ENUMS_AND_STRUCTS\n")
-    
-    local outtabf = func_header_generate_funcs(FP)
-	outtabf = table.concat(outtabf)
-	assert(type(outtabf)=="string")
-    --outtabf = M.header_subs_nonPOD(FP,outtabf)
-    local cfuncsstr = table.concat(outtab)..outtabf
-    cfuncsstr = cfuncsstr:gsub("\n+","\n") --several empty lines to one empty line
-
-    return cfuncsstr
-end
-
-M.func_header_generate = func_header_generate
 function M.GetScriptArgs(defines,...)
 	assert(_VERSION=='Lua 5.1',"Must use LuaJIT")
 	assert(bit,"Must use LuaJIT")
@@ -3733,9 +3663,9 @@ function M.GetScriptArgs(defines,...)
 	
 	return COMPILER, CPRE, INTERNAL_GENERATION,COMMENTS_GENERATION
 end
---[=[
--- tests
 
+---------------------- tests
+--[=[
 local code = [[
 
 int pedro;
@@ -3750,7 +3680,7 @@ uno,
 dos
 };
 
-]]																		  
+]]
 local parser = M.Parser()
 --for line in code:gmatch("[^\n]+") do
 for line in code:gmatch'(.-)\r?\n' do
@@ -3758,22 +3688,24 @@ for line in code:gmatch'(.-)\r?\n' do
 	parser:insert(line,"11")
 end
 parser:do_parse()
-M.prtable(parser)
+--M.prtable(parser)
 M.prtable(parser:gen_structs_and_enums_table())
 --]=]
+
 --print(clean_spaces[[ImVec2 ArcFastVtx[12 * 1];]])
+
 --[=[
 local code = [[ImU32 Storage[(BITCOUNT + 31) >> 5];]]
 --local code = [[ImU32 Storage[37 + 2];]]
 local parser = M.Parser()
 parser:insert(code,"11")
---parser:do_parse()
---M.prtable(parser)
-local tab={}
-print(type(code),code)
-print(clean_spaces(code))
-parser:parse_struct_line(code,tab)
-M.prtable(tab)
+parser:do_parse()
+M.prtable(parser)
+-- local tab={}
+-- print(type(code),code)
+-- print(clean_spaces(code))
+-- parser:parse_struct_line(code,tab,"")
+-- M.prtable(tab)
 --]=]
 
 

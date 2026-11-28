@@ -76,7 +76,8 @@ end
 # `nil` means "repeat previous frame" (encoded as IN=0xFFFF).
 private def input_block(frames : Array(Tuple(UInt16, Bytes?)),
                         compressed : Bool = false,
-                        encrypted : Bool = false) : Bytes
+                        encrypted : Bool = false,
+                        t0 : UInt32 = 12345_u32) : Bytes
   stream_io = IO::Memory.new
   frames.each do |(ic, ins)|
     write16(stream_io, ic)
@@ -96,8 +97,8 @@ private def input_block(frames : Array(Tuple(UInt16, Bytes?)),
 
   body = IO::Memory.new
   write32(body, frames.size.to_u32)
-  body.write_byte(0_u8)    # reserved
-  write32(body, 12345_u32) # initial t-states
+  body.write_byte(0_u8) # reserved
+  write32(body, t0)     # initial t-states
   write32(body, flags)
   body.write(encoded)
   payload = body.to_slice
@@ -265,7 +266,19 @@ describe Spectrum::Rzx::RzxFile do
       creator_block,
       input_block([{1_u16, Bytes[0_u8]}])
     )
-    expect_raises(ArgumentError, /no snapshot block/) do
+    expect_raises(ArgumentError, /embedded snapshot/) do
+      Spectrum::Rzx::RzxFile.load_from_bytes(bytes)
+    end
+  end
+
+  it "does not boot from a snapshot that comes after the input block" do
+    bytes = assemble(
+      header,
+      creator_block,
+      input_block([{1_u16, Bytes[0_u8]}]),
+      snapshot_block("Z80", Bytes.new(4, 0_u8), compressed: false)
+    )
+    expect_raises(ArgumentError, /embedded snapshot/) do
       Spectrum::Rzx::RzxFile.load_from_bytes(bytes)
     end
   end
@@ -277,7 +290,7 @@ describe Spectrum::Rzx::RzxFile do
       snapshot_block("Z80", Bytes.new(4, 0_u8), compressed: false),
       input_block([{1_u16, Bytes[0_u8]}, {1_u16, Bytes[1_u8]}]),
       snapshot_block("Z80", Bytes.new(4, 0xFF_u8), compressed: false),
-      input_block([{1_u16, Bytes[2_u8]}])
+      input_block([{1_u16, Bytes[2_u8]}], t0: 1234_u32)
     )
 
     rec = Spectrum::Rzx::RzxFile.load_from_bytes(bytes)
@@ -285,6 +298,9 @@ describe Spectrum::Rzx::RzxFile do
     rec.intermissions.size.should eq(1)
     # Intermission's frame index is the size of `frames` at the moment the
     # second snapshot block was parsed - i.e. after frames 0 and 1.
-    rec.intermissions[0][0].should eq(2)
+    rec.intermissions[0].frame.should eq(2)
+    rec.intermissions[0].snapshot.bytes.should eq(Bytes.new(4, 0xFF_u8))
+    # Each intermission keeps the t0 of the input block it opens.
+    rec.intermissions[0].start_tstates.should eq(1234_u32)
   end
 end

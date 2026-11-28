@@ -3,7 +3,8 @@
 # Throw-away scratch scripts live under `tmp/`; lint shouldn't enforce
 # production-grade style there.
 Excluded:
-  - tmp/**
+  - tmp/**/*
+  - lib/**/*
 
 Layout/LineLength:
   Enabled: true
@@ -21,3 +22,9 @@ Lint/NotNil:
 Naming/ConstantNames:
   Excluded:
     - src/gui/bindings/imgui.cr
+
+# Helpers that build test files, shared by several specs. They hold no examples,
+# so they are not named `*_spec.cr`.
+Lint/SpecFilename:
+  Excluded:
+    - spec/**/support/*.cr

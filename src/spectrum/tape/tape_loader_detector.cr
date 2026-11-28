@@ -11,12 +11,12 @@ module Spectrum::Tape::LoaderDetector
   # Returns a loader name if the given text (e.g. Group Start name, Archive
   # Info field, Text Description) contains a known string fingerprint.
   def self.detect_from_text(text : String) : String?
-    return nil if text.empty?
+    return if text.empty?
     match_loader_string(text.downcase)
   end
 
   private def self.detect_by_string(data : Bytes) : String?
-    return nil if data.empty?
+    return if data.empty?
     match_loader_string(String.new(data).downcase)
   end
 
@@ -109,7 +109,7 @@ module Spectrum::Tape::LoaderDetector
 
   # ameba:disable Metrics/CyclomaticComplexity
   private def self.detect_by_z80(data : Bytes) : String?
-    return nil if data.size < 4
+    return if data.size < 4
 
     i = 0
     while i < data.size - 3

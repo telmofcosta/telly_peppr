@@ -34,7 +34,7 @@ events is a parse error.
 ### Lexical rules
 
 | Element     | Rule                                                                                                         |
-|-------------|--------------------------------------------------------------------------------------------------------------|
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
 | Comments    | `#` to end of line. Allowed on their own line or after any token.                                            |
 | Whitespace  | Spaces and tabs separate tokens. No line continuations.                                                      |
 | Blank lines | Ignored.                                                                                                     |
@@ -48,7 +48,7 @@ events is a parse error.
 Events are prefixed with one of:
 
 | Form     | Meaning                                                                                      |
-|----------|----------------------------------------------------------------------------------------------|
+| -------- | -------------------------------------------------------------------------------------------- |
 | `@T<n>`  | Absolute T-state. Fires when `cpu.tstates >= n`.                                             |
 | `@F<n>`  | Absolute frame. Converted to T-states at parse time using the active machine's frame length. |
 | `@+T<n>` | Relative: `n` T-states after the previous anchor.                                            |
@@ -68,13 +68,13 @@ parsed first. Frame length is 69888 T-states for `48k`, 70908 for `128k`, `+2`, 
 
 All required unless marked optional. Must appear before the first event.
 
-| Directive  | Args                                                   | Description                                                                                                            |
-|------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `machine`  | `48k` \| `128k` \| `+2` \| `+2A` \| `+3` \| `pentagon` | **Required.** Sets the machine model.                                                                                  |
-| `snapshot` | `path`                                                 | Optional. Loads a snapshot. Accepted extensions: `.z80`, `.sna`, `.szx`.                                               |
-| `tape`     | `path`                                                 | Optional. Attaches a tape. Accepted extensions: `.tap`, `.tzx`.                                                        |
-| `floppy`   | `path`                                                 | Optional. Inserts a +3 floppy. Accepted extensions: `.dsk`. Requires `machine +3`.                                     |
-| `betadisk` | `path`                                                 | Optional. Inserts a Pentagon Beta Disk. Accepted extensions: `.trd`, `.scl`. Requires `machine pentagon`.              |
+| Directive  | Args                                                   | Description                                                                                               |
+| ---------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `machine`  | `48k` \| `128k` \| `+2` \| `+2A` \| `+3` \| `pentagon` | **Required.** Sets the machine model.                                                                     |
+| `snapshot` | `path`                                                 | Optional. Loads a snapshot. Accepted extensions: `.z80`, `.sna`, `.szx`, `.ezx`, `.dux`.                  |
+| `tape`     | `path`                                                 | Optional. Attaches a tape. Accepted extensions: `.tap`, `.tzx`.                                           |
+| `floppy`   | `path`                                                 | Optional. Inserts a +3 floppy. Accepted extensions: `.dsk`. Requires `machine +3`.                        |
+| `betadisk` | `path`                                                 | Optional. Inserts a Pentagon Beta Disk. Accepted extensions: `.trd`, `.scl`. Requires `machine pentagon`. |
 
 The four file-loading directives may be combined as long as the machine
 supports each one (e.g. `snapshot foo.z80` plus `tape bar.tzx` on 48K).
@@ -92,7 +92,7 @@ snapshot "Chuckie Egg.z80"
 ### Input
 
 | Verb       | Args                     | Notes                                                               |
-|------------|--------------------------|---------------------------------------------------------------------|
+| ---------- | ------------------------ | ------------------------------------------------------------------- |
 | `key-down` | `KEY`                    | Presses a key (or compound) and leaves it down.                     |
 | `key-up`   | `KEY`                    | Releases a key (or compound).                                       |
 | `press`    | `KEY` `[hold=<n>(f\|t)]` | Presses then releases after the hold time. `hold` defaults to `5f`. |
@@ -130,7 +130,7 @@ For reliable input:
 ### Tape
 
 | Verb        | Args | Notes            |
-|-------------|------|------------------|
+| ----------- | ---- | ---------------- |
 | `tape-play` | -    | Starts the tape. |
 | `tape-stop` | -    | Stops the tape.  |
 
@@ -140,17 +140,17 @@ explicitly. See the worked examples below for 48K and 128K patterns.
 ### Tracing
 
 | Verb         | Args                             | Notes                                                                                         |
-|--------------|----------------------------------|-----------------------------------------------------------------------------------------------|
+| ------------ | -------------------------------- | --------------------------------------------------------------------------------------------- |
 | `trace-tape` | `[ear-out=path]` `[pc-out=path]` | Header-only. Enables tape EAR / PC sampling. Without `out=` paths, only a summary is printed. |
 
 ### Dumps
 
-| Verb            | Args                            | Notes                                                                                |
-|-----------------|---------------------------------|--------------------------------------------------------------------------------------|
-| `save-snapshot` | `path`                          | Writes a JSON snapshot (CPU regs, BASIC sysvars, tape state, paging state).          |
-| `dump-mem`      | `addr:len` `path`               | Writes raw memory bytes.                                                             |
+| Verb            | Args                                                   | Notes                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `save-snapshot` | `path`                                                 | Writes a JSON snapshot (CPU regs, BASIC sysvars, tape state, paging state).                                                                                                                                                                                                                   |
+| `dump-mem`      | `addr:len` `path`                                      | Writes raw memory bytes.                                                                                                                                                                                                                                                                      |
 | `dump-screen`   | `path` `[scale=<n>]` `[border\|half-border]` `[blend]` | Exports framebuffer as PNG. `scale` defaults to 1. `border` includes the full per-machine border; `half-border` crops to 288x216 (16 px L/R, 12 px T/B - exactly 4:3); omit both for paper-only 256x192. Flags are mutually exclusive. `blend` averages with the previous frame (gigascreen). |
-| `disasm`        | `addr` `[count=<n>]` `path`     | Writes `count` disassembled instructions starting at `addr`. `count` defaults to 32. |
+| `disasm`        | `addr` `[count=<n>]` `path`                            | Writes `count` disassembled instructions starting at `addr`. `count` defaults to 32.                                                                                                                                                                                                          |
 
 `addr:len` for `dump-mem` is two numbers separated by a colon (e.g.,
 `0x4000:0x1B00` or `16384:6912`).
@@ -165,10 +165,10 @@ bin/telly-peppr --headless --script my-smoke.escript | jq .pc
 
 ### Termination
 
-| Verb         | Args            | Anchored? | Notes                                                                                                         |
-|--------------|-----------------|-----------|---------------------------------------------------------------------------------------------------------------|
-| `stop`       | -               | yes       | Unconditional terminator. Headless: exits the run. GUI: pauses the CPU (Resume via F6 or the Debugger panel). |
-| `stop-at-pc` | `addr[, addr…]` | no        | Conditional early-out. Stops the run when PC first matches any listed address. Headless: exits. GUI: pauses.  |
+| Verb         | Args                                     | Anchored? | Notes                                                                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stop`       | -                                        | yes       | Unconditional terminator. Headless: exits the run. GUI: pauses the CPU (Resume via F6 or the Debugger panel).                                                                                                                                            |
+| `stop-at-pc` | `addr[, addr…]` `[save-snapshot=<path>]` | no        | Conditional early-out. Stops the run when PC first matches any listed address. Headless: exits. GUI: pauses. With `save-snapshot=`, writes a snapshot at the stopping instruction; the extension of the path picks the format: `.z80`, `.sna` or `.szx`. |
 
 ## Termination semantics
 
@@ -184,6 +184,31 @@ whichever fires first.
 After termination, deferred output (any remaining script-level dumps that
 haven't fired yet) is **not** flushed. Schedule explicit dumps before your
 `stop` if you want them.
+
+`stop-at-pc` stops at the exact instruction (mid-frame) in headless mode.
+Because a hit discards every pending event, a `save-z80` event can never
+capture it. Use the `save-snapshot=` argument instead; the extension of the
+path picks the format (`.z80`, `.sna` or `.szx`, in any case, and any other
+extension is an error):
+
+```text
+stop-at-pc 0x7C46 save-snapshot=breakpoint.z80
+@F3000 stop
+```
+
+`stop-at-pc 0x7C46 save-snapshot=breakpoint.szx` writes an SZX instead. The
+argument may be given once. It is not the `save-snapshot` event of the Dumps
+table, which writes a JSON state dump, and it replaces the `save-z80=` argument
+`stop-at-pc` took before.
+
+The `.sna` is written as everywhere else: the 49,179-byte file on a 48K
+machine and the 128K variant on the 128K family, with port 0x1FFD left out on
+the +2A and +3 (see [`sna.md`](file_formats/sna.md)). The `.szx` is the one the
+Save state menu writes (see [`szx.md`](file_formats/szx.md)).
+
+No file is written if the PC is never reached. In GUI mode the PC is checked
+once per frame, so the snapshot is taken at the first frame boundary where PC
+matches.
 
 ### GUI mode
 

@@ -31,8 +31,8 @@ through 86 cylinders inclusive:
   86 cylinders → 712,704 bytes (688 KB)
 ```
 
-Images must be an exact multiple of one cylinder-pair (8,192 bytes). Images
-larger than 86 cylinders are rejected.
+A partial cylinder at the end of the file is rounded up to a whole cylinder.
+Images larger than 86 cylinders are rejected.
 
 ## Sector Ordering
 
@@ -102,7 +102,7 @@ is checked by TR-DOS to validate the sector.
 | -------------------- | ------------ | ---- | -------------------------------------------------------------------------------------- |
 | 225                  | 0x8E1        | 1    | First free sector within current track (**0-based**, 0-15)                             |
 | 226                  | 0x8E2        | 1    | First free logical track (1-based, 1-159 on 80T DS)                                    |
-| 227                  | 0x8E3        | 1    | Disk type: 0x16 = 80T DS, 0x17 = 80T SS, 0x18 = 40T DS, 0x19 = 40T SS                  |
+| 227                  | 0x8E3        | 1    | Disk type: 0x16 = 80T DS, 0x17 = 40T DS, 0x18 = 80T SS, 0x19 = 40T SS                  |
 | 228                  | 0x8E4        | 1    | File count (1-128)                                                                     |
 | 229-230              | 0x8E5-0x8E6  | 2    | Free sector count (little-endian)                                                      |
 | 231                  | 0x8E7        | 1    | **TR-DOS signature byte: must be 0x10.** TR-DOS checks this to recognise a valid disk. |
@@ -169,15 +169,29 @@ Force Interrupt. Write Sector, Write Track, and Format Track are not
 implemented; the write-protect bit in the status register is held high so
 TR-DOS treats every mounted image as read-only.
 
-Loader behaviour by file size:
+The loader reads the geometry from the disk type byte of the descriptor:
 
-| Condition                                       | Action                                    |
-| ----------------------------------------------- | ----------------------------------------- |
-| File size < 640 KB (standard)                   | Zero-padded to 640 KB (80-cylinder image) |
-| File size = 640 KB                              | Loaded as-is                              |
-| 640 KB < size ≤ 688 KB, exact cylinder multiple | Loaded as extended-track image            |
-| File size > 688 KB (86 cylinders)               | Rejected with an error                    |
-| Size not a multiple of 8,192 bytes              | Rejected (partial cylinder)               |
+| Type byte | Cylinders | Sides | Image size |
+| --------- | --------- | ----- | ---------- |
+| 0x16      | 80        | 2     | 640 KB     |
+| 0x17      | 40        | 2     | 320 KB     |
+| 0x18      | 80        | 1     | 320 KB     |
+| 0x19      | 40        | 1     | 160 KB     |
+
+The tracks of a double-sided image alternate between the two sides; those of a
+single-sided image follow one another. Loader behaviour by file:
+
+| Condition                                              | Action                                         |
+| ------------------------------------------------------ | ---------------------------------------------- |
+| Not a TR-DOS disk (see below)                          | Rejected with an error                         |
+| File shorter than the geometry of its type             | Zero-padded to that geometry                   |
+| File as long as the geometry of its type               | Loaded as-is                                   |
+| File longer than that geometry, at most 86 cylinders   | Loaded as extended-track image                 |
+| File longer than 86 cylinders (688 KB double-sided)    | Rejected with an error                         |
+
+A file is not a TR-DOS disk when it is too short to hold the descriptor, when
+byte 231 of the descriptor (offset 0x8E7) is not the TR-DOS signature 0x10, or
+when the disk type byte is outside 0x16-0x19.
 
 Source files: `src/spectrum/disk/beta/trdfile.cr` (loader),
 `src/spectrum/disk/beta/betadisk.cr` (disk model),

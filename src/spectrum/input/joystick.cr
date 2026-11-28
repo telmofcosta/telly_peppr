@@ -155,7 +155,6 @@ module Spectrum::Input
       @host = HostInput.new
     end
 
-    # ameba:disable Metrics/CyclomaticComplexity
     private def accumulate_matrix(into : Hash({Int32, Int32}, Int32),
                                   table : NamedTuple, host : HostInput) : Nil
       if host.left?

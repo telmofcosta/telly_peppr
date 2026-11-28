@@ -50,6 +50,11 @@ struct Spectrum::Tape::Event
     ArchiveInfo
     HardwareType
     CustomInfo
+    Jump
+    Call
+    Return
+    Select
+    Unsupported
   end
 
   getter kind : Kind
@@ -84,10 +89,11 @@ struct Spectrum::Tape::Event
     in .turbo_data?                                     then Category::Turbo
     in .pure_tone?, .pulse_sequence?, .pause?, .signal_level?
       Category::Timing
-    in .group_start?, .group_end?, .loop_start?, .loop_end?, .stop_if48_k?
+    in .group_start?, .group_end?, .loop_start?, .loop_end?, .stop_if48_k?,
+       .jump?, .call?, .return?, .select?
       Category::Flow
     in .text_description?, .message_block?, .archive_info?,
-       .hardware_type?, .custom_info?
+       .hardware_type?, .custom_info?, .unsupported?
       Category::Meta
     end
   end
@@ -179,14 +185,17 @@ class Spectrum::Tape::Cassette
   # encoding. Toggle-before-hold matches real cassette physics: the first
   # pulse after silence produces an immediate edge, not silence-extended.
   #
-  # A duration of 0 is a no-op: zero-duration pulses sometimes appear as
-  # padding in TZX `0x13` Pulse Sequence blocks (e.g. SpeedLock 2.5's
-  # decryption-tone pairs always carry 12 slots, of which only the
-  # leading 6 are non-zero). Skipping them preserves alternation parity
-  # for any genuine non-zero pulses that follow and avoids colliding
-  # with the explicit stop-marker sentinel used by `add_stop_marker`.
+  # A duration of 0 is an edge that takes no time: the level toggles and no
+  # pulse is stored, as libspectrum and ZEsarUX both play it. Zero-duration
+  # pulses sometimes appear as padding in TZX `0x13` Pulse Sequence blocks
+  # (e.g. SpeedLock 2.5's decryption-tone pairs always carry 12 slots, of
+  # which only the leading 6 are non-zero). Storing none keeps them from
+  # colliding with the stop-marker sentinel used by `add_stop_marker`.
   def add_pulse(duration : Int64) : Nil
-    return if duration <= 0
+    if duration <= 0
+      @level = !@level
+      return
+    end
     @level = !@level
     @pulses << duration
     @pulse_levels << @level
@@ -304,9 +313,9 @@ class Spectrum::Tape::Cassette
         break
       end
     end
-    return nil if seg_idx < 0
+    return if seg_idx < 0
     block = block_for_segment(seg_idx)
-    return nil if block.nil?
+    return if block.nil?
     {seg_idx, block}
   end
 

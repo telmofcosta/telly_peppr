@@ -5,7 +5,7 @@ private def make_recording(frames : Array(Spectrum::Rzx::RzxFile::Frame)) : Spec
   snapshot = Spectrum::Rzx::RzxFile::Snapshot.new("Z80", Bytes.new(4, 0_u8))
   Spectrum::Rzx::RzxFile::Recording.new(
     0_u8, 0x0D_u8, "TestEmu", {1_u16, 0_u16},
-    snapshot, frames, 0_u32, [] of Tuple(Int32, Spectrum::Rzx::RzxFile::Snapshot))
+    snapshot, frames, 0_u32, [] of Spectrum::Rzx::RzxFile::Intermission)
 end
 
 describe Spectrum::Rzx::RzxPlayer do

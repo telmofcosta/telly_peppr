@@ -106,7 +106,7 @@ class Spectrum::ULA::ULAPentagon < Spectrum::ULA::ULA128K
     when 0x3F then @fdc.read_track
     when 0x5F then @fdc.read_sector_reg
     when 0x7F then @fdc.read_data
-    else           @fdc.read_system # 0xFF and any other odd A7=1 alias
+    else           @fdc.read_system(@cpu.try(&.tstates) || 0_i64) # 0xFF and any other odd A7=1 alias
     end
   end
 

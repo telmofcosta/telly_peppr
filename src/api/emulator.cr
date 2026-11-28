@@ -13,6 +13,7 @@
 # defaults to `Config::Paths.roms_dir`; `family` is derived from the
 # model (see `Api::TellyPeppr.family_for`).
 
+require "compress/deflate"
 require "../spectrum"
 require "../config/settings"
 require "../config/paths"
@@ -36,6 +37,39 @@ class Api::TellyPeppr
   # Set on every successful load_file; nil if nothing has been loaded.
   getter last_loaded_path : String? = nil
 
+  # Spec256 colour for the loaded 48K snapshot, when a .GFX sat beside it.
+  getter spec256 : Spectrum::Spec256::State? = nil
+
+  # Sets the Spec256 colour and starts tracking it through the CPU (48K only).
+  def spec256=(state : Spectrum::Spec256::State?)
+    had_colour = !@spec256.nil?
+    @spec256 = state
+    memory = spec256_memory
+    ula = @ula.as?(Spectrum::ULA::ULA48K)
+    state.attach(@cpu, memory, ula) if state && memory && ula
+    # The colour memory is a rewind page, so the ring's pages change with it.
+    reseed_rewind_ring if @rewind_ring && (had_colour || state)
+  end
+
+  # Whether the loaded Spec256 colour is shown (the View menu toggle).
+  property? spec256_enabled : Bool = true
+
+  # ULAX video memory for the loaded game, when a .dux was loaded for it.
+  getter ulax : Spectrum::Ulax::State? = nil
+
+  # Sets the ULAX state and starts tracking the CPU with it.
+  def ulax=(state : Spectrum::Ulax::State?)
+    had_ulax = !@ulax.nil?
+    @ulax = state
+    memory = spec256_memory
+    ula = @ula.as?(Spectrum::ULA::ULA48K)
+    state.attach(@cpu, memory, ula) if state && memory && ula
+    reseed_rewind_ring if @rewind_ring && (had_ulax || state)
+  end
+
+  # Whether the loaded ULAX picture is shown (the View menu toggle).
+  property? ulax_enabled : Bool = true
+
   # Set while an RZX recording is being played back. While non-nil, the CPU's
   # IO bus is replaced by an `Spectrum::Rzx::RzxIOShim` and `run_frame` drives the
   # CPU by recorded fetch counts instead of canonical frame T-states.
@@ -53,7 +87,9 @@ class Api::TellyPeppr
   # playback (`@rzx_player`) - you record live emulation, not a replay.
   getter rzx_recorder : Spectrum::Rzx::RzxRecorder? = nil
   @rzx_rec_saved_io : Z80::IOBus? = nil
-  @rzx_rec_m1_before : UInt64 = 0_u64
+  @rzx_last_int_m1 : UInt64 = 0_u64
+  @rzx_intermission_frame : Int32 = -1
+  @rewind_pending_ins : Bytes = Bytes.empty
 
   # Compact non-RAM machine state the rewind ring stores per frame. `szx` is
   # an SZX image with the RAM pages omitted (CPU / border / paging / AY
@@ -71,7 +107,11 @@ class Api::TellyPeppr
     ei_pending : Bool,
     int_active : Bool,
     int_expire_t : Int64,
-    ula : Spectrum::ULA::ULA48K::RewindState
+    rzx_last_int_m1 : UInt64,
+    rzx_pending_ins : Bytes,
+    ula : Spectrum::ULA::ULA48K::RewindState,
+    spec256 : Array(Spectrum::Spec256::PlaneState)? = nil,
+    ulax : Spectrum::Ulax::PointMachine::Saved? = nil
 
   # Per-frame rewind buffer (delta-compressed). Captures machine state every
   # frame while recording so live rewind steps back one frame instantly by
@@ -264,7 +304,12 @@ class Api::TellyPeppr
       @trace_frame_start_t = @trace_frame.to_i64 * @frame_tstates
       @trace_frame_end_t = @trace_frame_start_t + @frame_tstates
     end
-    @cpu.instruction_hook = -> { maybe_fire_tape_trap; maybe_trace_instruction }
+    @cpu.instruction_hook = -> do
+      maybe_fire_tape_trap
+      maybe_trace_instruction
+      @spec256.try &.run_instruction
+      @ulax.try &.run_instruction
+    end
   end
 
   private def maybe_trace_instruction : Nil
@@ -382,7 +427,6 @@ class Api::TellyPeppr
       return run_rzx_frame(player)
     end
     before = @cpu.tstates
-    m1_before = @cpu.m1_fetches
     # Anchor the ULA's frame-start at the canonical boundary, not at `cpu.tstates`. The latter
     # varies by ±1T frame-to-frame depending on whether the last instruction of the previous frame
     # straddled the boundary; that 1T jitter shifts the painter's row_start by 1T and can land
@@ -400,6 +444,7 @@ class Api::TellyPeppr
     # and accepts on the next instruction boundary (within ~4T for HALT). With offset > 0 we then
     # keep running until the actual boundary so frame T-state accounting stays whole.
     @cpu.assert_int(@ula.int_pulse_t)
+    commit_recording_interrupt
     while @cpu.tstates < next_frame_at
       @cpu.step
       @ula.render_up_to_tstates(@cpu.tstates)
@@ -409,7 +454,7 @@ class Api::TellyPeppr
     @ula.end_frame
     @ula.render_screen
 
-    commit_recording_frame(m1_before)
+    capture_recording_frame
 
     @cpu.tstates - before
   end
@@ -477,6 +522,7 @@ class Api::TellyPeppr
   # bookkeeping calls (`begin_frame`, `end_frame`) still run so flash
   # counters and frame boundaries advance normally.
   private def run_rzx_frame(player : Spectrum::Rzx::RzxPlayer, render : Bool = true) : Int64
+    apply_rzx_intermission(player)
     maybe_capture_rzx_snapshot(player)
     before = @cpu.tstates
 
@@ -505,6 +551,7 @@ class Api::TellyPeppr
   end
 
   private def run_rzx_frame_until_pc(player : Spectrum::Rzx::RzxPlayer) : UInt16?
+    apply_rzx_intermission(player)
     maybe_capture_rzx_snapshot(player)
     @ula.begin_frame(@ula_frame_boundary)
     target = @cpu.m1_fetches &+ player.next_ic.to_u64
@@ -566,25 +613,72 @@ class Api::TellyPeppr
     mem48k = @memory.as?(Spectrum::Memory::Memory48K)
     snapshot = Spectrum::Snapshot::SzxFile.save_to_bytes(@cpu, @ula, @model,
       memory48k: mem48k, memory128k: @mem128k, ay: @ay)
-    recorder = Spectrum::Rzx::RzxRecorder.new(snapshot)
+    begin_recording(Spectrum::Rzx::RzxRecorder.new(snapshot,
+      start_tstates: (@cpu.tstates % @frame_tstates).to_u32))
+  end
+
+  # Stop playing the attached RZX recording and run live from here (the
+  # GUI's "Take Control" button). With *branch*, a new recording starts
+  # that continues the played one: it keeps the played recording's
+  # snapshot, its frames up to the current one and the intermissions among
+  # them, and the live frames follow. Playback stops at an interrupt, where
+  # a recorded frame ends, so the next live frame is the next recorded one.
+  # The branch replaces a recording already running. No-op without a player.
+  def take_rzx_control(branch : Bool = false) : Nil
+    player = @rzx_player
+    return unless player
+    played = player.recording
+    n = player.frame_index
+    detach_rzx_player
+    return unless branch
+    stop_recording
+    begin_recording(Spectrum::Rzx::RzxRecorder.new(played.snapshot.bytes, played.snapshot.ext,
+      start_tstates: played.start_tstates,
+      frames: played.frames[0, n],
+      intermissions: played.intermissions.select(&.frame.<(n))))
+  end
+
+  # Make *recorder* the live recorder: the next frame it commits starts at
+  # the current instruction.
+  private def begin_recording(recorder : Spectrum::Rzx::RzxRecorder) : Nil
+    @rzx_last_int_m1 = @cpu.m1_fetches
     @rzx_rec_saved_io = @cpu.io
     @cpu.io = Spectrum::Rzx::RzxRecordTap.new(@cpu.io, recorder)
     @rzx_recorder = recorder
-    # Seed the per-frame rewind ring with the current (frame-0) state.
+    reseed_rewind_ring
+  end
+
+  # Seed the per-frame rewind ring with the current (frame-0) state.
+  private def reseed_rewind_ring : Nil
     ring = Spectrum::Rewind::RewindRing(MachineState).new(ram_pages)
     ring.seed(capture_machine_state)
     @rewind_ring = ring
   end
 
-  # Live RAM as page slices, for the rewind ring to diff/patch in place.
+  # Live RAM as page slices, for the rewind ring to diff/patch in place. With
+  # Spec256 colour, the colour memory follows as one more page.
   private def ram_pages : Array(Bytes)
-    if mem = @mem128k
-      mem.ram_pages
-    elsif mem48 = @memory.as?(Spectrum::Memory::Memory48K)
-      mem48.ram_pages
-    else
-      [] of Bytes
+    pages = if mem = @mem128k
+              mem.ram_pages
+            elsif mem48 = @memory.as?(Spectrum::Memory::Memory48K)
+              mem48.ram_pages
+            else
+              [] of Bytes
+            end
+    pages + colour_pages
+  end
+
+  # The Spec256 colour memory and the ULAX video memory as page slices
+  # aliasing the live memory; empty without colour.
+  private def colour_pages : Array(Bytes)
+    pages = [] of Bytes
+    if state = @spec256
+      pages += state.colour.pages
     end
+    if state = @ulax
+      pages += state.vram.pages
+    end
+    pages
   end
 
   # Snapshot the compact non-RAM machine state (see MachineState). Cheap:
@@ -603,7 +697,11 @@ class Api::TellyPeppr
       ei_pending: @cpu.ei_pending?,
       int_active: @cpu.int_active?,
       int_expire_t: @cpu.int_expire_t,
-      ula: @ula.capture_rewind_state)
+      rzx_last_int_m1: @rzx_last_int_m1,
+      rzx_pending_ins: @rzx_recorder.try(&.pending_ins) || Bytes.empty,
+      ula: @ula.capture_rewind_state,
+      spec256: @spec256.try(&.shadow).try(&.registers),
+      ulax: @ulax.try(&.machine.saved))
   end
 
   # Restore a MachineState (RAM must already have been reverted by the ring).
@@ -621,7 +719,15 @@ class Api::TellyPeppr
     @cpu.ei_pending = s.ei_pending
     @cpu.int_active = s.int_active
     @cpu.int_expire_t = s.int_expire_t
+    @rzx_last_int_m1 = s.rzx_last_int_m1
+    @rewind_pending_ins = s.rzx_pending_ins
     @ula.restore_rewind_state(s.ula)
+    if (planes = s.spec256) && (shadow = @spec256.try(&.shadow))
+      shadow.registers = planes
+    end
+    if (saved = s.ulax) && (state = @ulax)
+      state.machine.saved = saved
+    end
     # Repaint the whole frame from the restored RAM (begin_frame resets the
     # beam cursor; render_screen flushes a full static frame).
     @ula.begin_frame(@ula_frame_boundary)
@@ -638,6 +744,7 @@ class Api::TellyPeppr
     ring = @rewind_ring
     return unless rec && ring && ring.can_step_back?
     @rewind_pos = rec.frame_count
+    @rewind_pending_ins = rec.pending_ins
     @rewinding = true
   end
 
@@ -668,22 +775,28 @@ class Api::TellyPeppr
   def exit_rewind : Nil
     return unless @rewinding
     @rewinding = false
-    @rzx_recorder.try(&.truncate(@rewind_pos))
+    @rzx_recorder.try(&.truncate(@rewind_pos, @rewind_pending_ins))
     @rewind_ring.try(&.reset_baseline(ram_pages))
   end
 
-  # Close the current recording frame, if recording. `m1_before` is the
-  # CPU's `m1_fetches` count captured at this frame's start; the frame's
-  # IC is the delta. Called by every frame driver (the API `run_frame`
-  # and the GUI's `run_emulation_frame`) so recording works regardless of
-  # which loop advances the machine. The IN bytes were accumulated by the
-  # tap during the frame.
-  def commit_recording_frame(m1_before : UInt64) : Nil
+  # Close the current recording frame at the instant /INT is raised, if
+  # recording. A recorded frame is the run of instructions between two
+  # interrupts, so its IC is the CPU's `m1_fetches` count since the previous
+  # one. Called by every frame driver (the API `run_frame` and the GUI's
+  # `run_emulation_frame`) so recording works regardless of which loop
+  # advances the machine. The IN bytes were accumulated by the tap since the
+  # previous interrupt.
+  def commit_recording_interrupt : Nil
     rec = @rzx_recorder
     return unless rec
-    rec.commit_frame((@cpu.m1_fetches - m1_before).to_u16)
-    # Capture this frame's state into the rewind ring (delta-compressed), so
-    # rewind can step back to it directly.
+    rec.commit_frame((@cpu.m1_fetches - @rzx_last_int_m1).to_u16)
+    @rzx_last_int_m1 = @cpu.m1_fetches
+  end
+
+  # Capture the machine state at the end of a live frame into the rewind ring
+  # (delta-compressed), so rewind can step back to it directly.
+  def capture_recording_frame : Nil
+    return unless @rzx_recorder
     @rewind_ring.try(&.capture(capture_machine_state, ram_pages))
   end
 
@@ -691,7 +804,7 @@ class Api::TellyPeppr
   # recording. Restores the original (untapped) IO bus.
   def stop_recording : Bytes?
     recorder = @rzx_recorder
-    return nil unless recorder
+    return unless recorder
     saved = @rzx_rec_saved_io
     @cpu.io = saved if saved
     @rzx_rec_saved_io = nil
@@ -763,7 +876,40 @@ class Api::TellyPeppr
       ula_frame_boundary: @ula_frame_boundary,
       cpu_tstates: @cpu.tstates,
       m1_fetches: @cpu.m1_fetches,
-      cpu_extras: extras)
+      cpu_extras: extras,
+      colour: capture_rzx_colour)
+  end
+
+  # The Spec256 / ULAX state for an RZX seek point; nil without colour. The
+  # memory is deflated: it is up to a few megabytes and mostly repeats.
+  private def capture_rzx_colour : Spectrum::Rzx::RzxRewindBuffer::Colour?
+    pages = colour_pages
+    return if pages.empty?
+    io = IO::Memory.new
+    Compress::Deflate::Writer.open(io, Compress::Deflate::BEST_SPEED) do |deflate|
+      pages.each { |page| deflate.write(page) }
+    end
+    Spectrum::Rzx::RzxRewindBuffer::Colour.new(
+      spec256: @spec256,
+      ulax: @ulax,
+      memory: io.to_slice,
+      planes: @spec256.try(&.shadow).try(&.registers),
+      machine: @ulax.try(&.machine.saved))
+  end
+
+  # Brings the colour back to a seek point. A seek point taken with other
+  # colour files loaded (or none) does not fit: the colour then stays as it is.
+  private def restore_rzx_colour(colour : Spectrum::Rzx::RzxRewindBuffer::Colour) : Nil
+    return unless colour.spec256.same?(@spec256) && colour.ulax.same?(@ulax)
+    Compress::Deflate::Reader.open(IO::Memory.new(colour.memory)) do |inflate|
+      colour_pages.each { |page| inflate.read_fully(page) }
+    end
+    if (planes = colour.planes) && (shadow = @spec256.try(&.shadow))
+      shadow.registers = planes
+    end
+    if (saved = colour.machine) && (state = @ulax)
+      state.machine.saved = saved
+    end
   end
 
   # Seek the attached RZX player to `target_frame`. Synchronous: runs
@@ -788,7 +934,6 @@ class Api::TellyPeppr
   # makes "drag the slider again" work as a cancel/retarget.
   #
   # Raises if no player is attached or target_frame is out of range.
-  # ameba:disable Metrics/CyclomaticComplexity
   def start_rzx_seek(target_frame : Int32) : Nil
     player = @rzx_player
     raise ArgumentError.new("no RZX player attached") if player.nil?
@@ -909,6 +1054,8 @@ class Api::TellyPeppr
     @cpu.ei_pending = extras.ei_pending
     @cpu.int_active = extras.int_active
     @cpu.int_expire_t = extras.int_expire_t
+    snap.colour.try { |colour| restore_rzx_colour(colour) }
+    @rzx_intermission_frame = -1
     player.rewind_to_frame(snap.frame_index)
   end
 
@@ -1011,6 +1158,10 @@ class Api::TellyPeppr
       mem48k = @memory.as?(Spectrum::Memory::Memory48K)
       Spectrum::Snapshot::SzxFile.load(path, @cpu, @ula,
         memory48k: mem48k, memory128k: @mem128k, ay: @ay)
+    elsif ext.ends_with?(".ezx")
+      ezx_state = load_ezx(path)
+    elsif ext.ends_with?(".dux")
+      dux_state = load_dux(path)
     elsif ext.ends_with?(".rzx")
       load_rzx(path)
     elsif ext.ends_with?(".dsk")
@@ -1034,7 +1185,93 @@ class Api::TellyPeppr
     else
       raise ArgumentError.new("Unknown file format: #{path}")
     end
+    self.spec256 = ext.ends_with?(".ezx") ? ezx_state : snapshot_spec256(path)
+    ulax_state = dux_state || snapshot_ulax(path)
+    self.ulax = ulax_state
+    self.spec256 = nil if ulax_state
     @last_loaded_path = path
+  end
+
+  # Loads an EmuZWin package into the running machine and returns its Spec256
+  # colour (nil on a machine Spec256 does not support).
+  private def load_ezx(path : String) : Spectrum::Spec256::State?
+    memory = spec256_memory
+    ula = @ula.as?(Spectrum::ULA::ULA48K)
+    raise ArgumentError.new("EZX files need the 48K, 128K or +2 (current: #{@model})") unless memory && ula
+
+    image = Spectrum::Spec256::Ezx.load(path)
+    Spectrum::Snapshot::EzxFile.apply(image, @cpu, ula, memory)
+    Spectrum::Spec256::State.from_ezx(image, memory, File.basename(path, File.extname(path)).downcase)
+  end
+
+  # Builds the ULAX state from a .dux file for the machine as it is now.
+  private def load_dux(path : String) : Spectrum::Ulax::State
+    memory = spec256_memory
+    raise ArgumentError.new(".dux files need the 48K, 128K or +2 (current: #{@model})") unless memory
+    Spectrum::Ulax::State.load(path, memory)
+  end
+
+  # The files a colour file can sit beside: a snapshot, or a recording (which
+  # starts from a snapshot and, like one, says nothing about colour).
+  COLOUR_HOSTS = {".sna", ".z80", ".szx", ".rzx"}
+
+  # ULAX state from the .dux beside a just-loaded snapshot or recording,
+  # matched by name ignoring case; nil for anything else.
+  private def snapshot_ulax(path : String) : Spectrum::Ulax::State?
+    return unless COLOUR_HOSTS.includes?(File.extname(path).downcase)
+    memory = spec256_memory
+    return unless memory
+    dir = File.dirname(path)
+    wanted = "#{File.basename(path, File.extname(path)).downcase}.dux"
+    name = Dir.children(dir).find { |child| child.downcase == wanted }
+    name ? Spectrum::Ulax::State.load(File.join(dir, name), memory) : nil
+  end
+
+  # The 352x256x3 ULAX picture (paper and border) when ULAX is on, else nil.
+  def ulax_picture : Bytes?
+    state = @ulax
+    return unless state && @ulax_enabled
+    memory = spec256_memory
+    ula = @ula.as?(Spectrum::ULA::ULA48K)
+    return unless memory && ula
+    page = memory.is_a?(Spectrum::Memory::Memory128K) ? memory.screen_page.to_i : 5
+    border = Spectrum::ULA::ULA48K::PALETTE[ula.border_color & 7]
+    state.render(page == 7 ? 7 : 5, ula.flash_state?, border)
+  end
+
+  # The memory Spec256 colour can follow: the 48K machine's, or the 128K / +2's.
+  # Not the +2A/+3 (special paging) or the Pentagon (disk ports).
+  private def spec256_memory : Spectrum::Memory::RamMapped?
+    memory = @memory
+    case memory
+    when Spectrum::Memory::Memory48K
+      memory.as(Spectrum::Memory::RamMapped)
+    when Spectrum::Memory::Memory128K
+      memory.class == Spectrum::Memory::Memory128K ? memory.as(Spectrum::Memory::RamMapped) : nil
+    end
+  end
+
+  # Spec256 colour from the .GFX beside a just-loaded snapshot or recording;
+  # nil for anything else (tapes, disks, other machines, no .GFX).
+  private def snapshot_spec256(path : String) : Spectrum::Spec256::State?
+    return unless COLOUR_HOSTS.includes?(File.extname(path).downcase)
+    memory = spec256_memory
+    return unless memory
+    Spectrum::Spec256::State.load_beside(path, memory)
+  end
+
+  # The 256x192x3 colour picture of the screen in RAM when Spec256 colour is
+  # on, else nil.
+  def spec256_paper : Bytes?
+    state = @spec256
+    return unless state && @spec256_enabled
+    memory = spec256_memory
+    return unless memory
+    # The page the ULA shows: 0 on the 48K, 5 or 7 on a 128K.
+    page = memory.is_a?(Spectrum::Memory::Memory128K) ? memory.screen_page.to_i : 0
+    screen = memory.ram_pages[page][0, Spectrum::ULA::ScreenRenderer::TOTAL_SIZE]
+    state.update_background(memory)
+    state.render(screen, page * Spectrum::Spec256::ColourMemory::BANK_SIZE)
   end
 
   # Parse the RZX file, apply its embedded snapshot to CPU/ULA/memory, and
@@ -1044,21 +1281,50 @@ class Api::TellyPeppr
   # recording until exhaustion.
   private def load_rzx(path : String) : Nil
     recording = Spectrum::Rzx::RzxFile.load(path)
-    snapshot = recording.snapshot
+    apply_rzx_snapshot(recording.snapshot)
+    # The input block states the T-state counter its first frame starts at.
+    # The counter runs from the start of the frame, so that frame starts at 0.
+    @cpu.tstates = recording.start_tstates.to_i64
+    @ula_frame_boundary = 0_i64
+    @rzx_intermission_frame = -1
+    attach_rzx_player(Spectrum::Rzx::RzxPlayer.new(recording))
+  end
+
+  # Applies a snapshot embedded in an RZX file to the running machine.
+  private def apply_rzx_snapshot(snapshot : Spectrum::Rzx::RzxFile::Snapshot) : Nil
+    mem48k = @memory.as?(Spectrum::Memory::Memory48K)
     case snapshot.ext
     when "Z80"
       Spectrum::Snapshot::Z80File.load_from_bytes(snapshot.bytes, @cpu, @ula,
         memory128k: @mem128k, ay: @ay)
     when "SZX"
-      mem48k = @memory.as?(Spectrum::Memory::Memory48K)
       Spectrum::Snapshot::SzxFile.load_from_bytes(snapshot.bytes, @cpu, @ula,
         memory48k: mem48k, memory128k: @mem128k, ay: @ay)
+    when "SNA"
+      if mem48k
+        Spectrum::Snapshot::SnaFile.load_from_bytes(snapshot.bytes, @cpu, mem48k)
+      elsif mem128k = @mem128k
+        Spectrum::Snapshot::SnaFile.load_128k_from_bytes(snapshot.bytes, @cpu, mem128k, @ay)
+      else
+        raise ArgumentError.new("RZX embeds an SNA snapshot, which this model cannot load.")
+      end
     else
       raise ArgumentError.new(
         "RZX embeds a snapshot with extension #{snapshot.ext.inspect}; " \
-        "only Z80 and SZX are supported.")
+        "only Z80, SZX and SNA are supported.")
     end
-    attach_rzx_player(Spectrum::Rzx::RzxPlayer.new(recording))
+  end
+
+  # Loads the snapshot that opens the frame the player is about to play, once
+  # per frame. The snapshot holds the machine as the recorder had it at that
+  # interrupt, so the frame counter restarts with it.
+  private def apply_rzx_intermission(player : Spectrum::Rzx::RzxPlayer) : Nil
+    return if @rzx_intermission_frame == player.frame_index
+    snapshot = player.intermission_at(player.frame_index)
+    return unless snapshot
+    apply_rzx_snapshot(snapshot)
+    @ula_frame_boundary = 0_i64
+    @rzx_intermission_frame = player.frame_index
   end
 
   # Save emulator state to SZX file.
@@ -1113,7 +1379,12 @@ class Api::TellyPeppr
   def export_png(path : String, scale : Int32 = 1,
                  border_mode : Config::BorderMode = Config::BorderMode::None,
                  blend : Bool = false) : Nil
-    Api::Framebuffer.export(@ula, path, scale: scale, border_mode: border_mode, blend: blend)
+    if picture = ulax_picture
+      return Api::Framebuffer.export_rgb(picture, Spectrum::Ulax::Vram::RASTER_W,
+        Spectrum::Ulax::Vram::RASTER_H, path, scale)
+    end
+    Api::Framebuffer.export(@ula, path, scale: scale, border_mode: border_mode, blend: blend,
+      paper: spec256_paper)
   end
 
   # --- State inspection ---
@@ -1149,7 +1420,7 @@ class Api::TellyPeppr
   # Returns the disk currently inserted in the +3's drive A:, or nil if no disk is inserted (or the
   # model has no FDC). Returns the +3's DSK image or the Pentagon's Beta (TR-DOS) image, depending
   # on the model.
-  def disk : Spectrum::Disk::Plus3::Disk | Spectrum::Disk::Beta::BetaDisk | Nil
+  def disk : Spectrum::Disk::Plus3::Disk | Spectrum::Disk::Beta::BetaDisk?
     fdc.try(&.disk) || beta_fdc.try(&.disk)
   end
 
@@ -1324,8 +1595,11 @@ class Api::TellyPeppr
   # --- Reset ---
 
   def reset : Nil
+    self.spec256 = nil
+    self.ulax = nil
     @cpu.reset
     @ula_frame_boundary = 0_i64
+    @rzx_last_int_m1 = 0_u64
   end
 
   # --- Diagnostics ---
@@ -1347,7 +1621,7 @@ class Api::TellyPeppr
     recent_pulses: Array(Int64),
     tape_trace_stalled: Bool)?
     t = @ula.tape
-    return nil unless t
+    return unless t
 
     pi = t.pulse_index
     pulses = t.pulses
@@ -1420,7 +1694,7 @@ class Api::TellyPeppr
     screen_page: UInt8,
     paging_locked: Bool,
     port_7ffd: UInt8)?
-    return nil unless m128 = @mem128k
+    return unless m128 = @mem128k
     p = m128.port_7ffd
     {
       rom_bank:      (p & 0x10) != 0 ? 1_u8 : 0_u8,

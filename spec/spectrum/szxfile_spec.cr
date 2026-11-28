@@ -39,6 +39,7 @@ describe Spectrum::Snapshot::SzxFile do
       cpu1.im = 2_u8
       cpu1.wz = 0x7777_u16
       cpu1.halted = true
+      cpu1.ei_pending = true
 
       # Save and load
       tmp = File.tempfile("szx_test", ".szx") { |_| }
@@ -63,6 +64,133 @@ describe Spectrum::Snapshot::SzxFile do
         cpu2.im.should eq(cpu1.im)
         cpu2.wz.should eq(cpu1.wz)
         cpu2.halted?.should eq(cpu1.halted?)
+        cpu2.ei_pending?.should be_true
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "writes a 37-byte Z80R chunk with the EI and HALTED flags at 34 and WZ at 35" do
+      cpu, ula, mem = make_48k
+      cpu.wz = 0xA1B2_u16
+      cpu.halted = true
+      cpu.ei_pending = true
+
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "48k", mem)
+        bytes = File.read(tmp.path).to_slice
+        String.new(bytes[8, 4]).should eq("Z80R")
+        IO::ByteFormat::LittleEndian.decode(UInt32, bytes[12, 4]).should eq(37_u32)
+        z80r = bytes[16, 37]
+        z80r[34].should eq(0x03_u8)
+        IO::ByteFormat::LittleEndian.decode(UInt16, z80r[35, 2]).should eq(0xA1B2_u16)
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "names the AY chunk with two NUL bytes and saves the +2 with machine id 3" do
+      cpu, ula, mem, ay = make_128k
+
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "+2", memory128k: mem, ay: ay)
+        bytes = File.read(tmp.path).to_slice
+        bytes[6].should eq(3_u8)
+        pos = 8
+        ids = [] of Bytes
+        while pos < bytes.size
+          ids << bytes[pos, 4]
+          pos += 8 + IO::ByteFormat::LittleEndian.decode(UInt32, bytes[pos + 4, 4])
+        end
+        ids.should contain(Bytes[0x41, 0x59, 0x00, 0x00])
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "ignores RAM pages above 7" do
+      cpu, ula, mem, ay = make_128k
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "128k", memory128k: mem, ay: ay)
+        bytes = File.read(tmp.path).to_slice
+        page = IO::Memory.new
+        page.write_bytes(1_u16, IO::ByteFormat::LittleEndian)
+        page.write_byte(9_u8)
+        Compress::Zlib::Writer.open(page, &.write(Bytes.new(0x4000, 1_u8)))
+        extra = IO::Memory.new
+        extra.write("RAMP".to_slice)
+        extra.write_bytes(page.size.to_u32, IO::ByteFormat::LittleEndian)
+        extra.write(page.to_slice)
+        File.write(tmp.path, bytes + extra.to_slice)
+
+        cpu2, ula2, mem2, ay2 = make_128k
+        Spectrum::Snapshot::SzxFile.load(tmp.path, cpu2, ula2, memory128k: mem2, ay: ay2)
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "rejects chunks of the wrong length and truncated files" do
+      cpu, ula, mem = make_48k
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "48k", mem)
+        good = File.read(tmp.path).to_slice
+
+        # A Z80R chunk one byte too short, followed by the rest of the file.
+        short_z80r = IO::Memory.new
+        short_z80r.write(good[0, 8])
+        short_z80r.write("Z80R".to_slice)
+        short_z80r.write_bytes(36_u32, IO::ByteFormat::LittleEndian)
+        short_z80r.write(Bytes.new(36))
+        short_z80r.write(good[16 + 37, good.size - 16 - 37])
+        c2, u2, m2 = make_48k
+        expect_raises(Exception, /Z80R/) do
+          Spectrum::Snapshot::SzxFile.load_from_bytes(short_z80r.to_slice, c2, u2, memory48k: m2)
+        end
+
+        c3, u3, m3 = make_48k
+        expect_raises(Exception, /runs past/) do
+          Spectrum::Snapshot::SzxFile.load_from_bytes(good[0, good.size - 1], c3, u3, memory48k: m3)
+        end
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "reads WZ and the flags only from the versions that define them" do
+      cpu, ula, mem = make_48k
+      cpu.wz = 0x1234_u16
+      cpu.halted = true
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "48k", mem)
+        old = File.read(tmp.path).to_slice.dup
+        old[5] = 0_u8 # version 1.0: bytes 33-36 are reserved
+
+        c2, u2, m2 = make_48k
+        c2.wz = 0x4321_u16
+        Spectrum::Snapshot::SzxFile.load_from_bytes(old, c2, u2, memory48k: m2)
+        c2.wz.should eq(0x4321_u16)
+        c2.halted?.should be_false
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "writes an 8-byte SPCR chunk" do
+      cpu, ula, mem = make_48k
+
+      tmp = File.tempfile("szx_test", ".szx") { |_| }
+      begin
+        Spectrum::Snapshot::SzxFile.save(tmp.path, cpu, ula, "48k", mem)
+        bytes = File.read(tmp.path).to_slice
+        spcr = 8 + 8 + 37
+        String.new(bytes[spcr, 4]).should eq("SPCR")
+        IO::ByteFormat::LittleEndian.decode(UInt32, bytes[spcr + 4, 4]).should eq(8_u32)
       ensure
         tmp.delete
       end

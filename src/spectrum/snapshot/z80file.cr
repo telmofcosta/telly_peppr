@@ -15,6 +15,12 @@
 # port 0x7FFD is restored from the extended header, and AY registers are
 # restored if an AY chip reference is provided.
 module Spectrum::Snapshot::Z80File
+  # T-states per frame, as the ULA of each machine counts them. A v3 header
+  # stores the frame position in quarter frames.
+  FRAME_TSTATES_48K      = 69888
+  FRAME_TSTATES_128K     = 70908
+  FRAME_TSTATES_PENTAGON = 71680
+
   # Loads a .z80 snapshot into the given CPU and ULA.
   #
   # For 128K snapshots, *memory128k* must be the Memory128K instance so pages
@@ -49,7 +55,7 @@ module Spectrum::Snapshot::Z80File
     r_reg = data[11]
 
     # Byte 12 holds R bit 7, border color, and the compression flag.
-    byte12 = flags_byte(data)
+    byte12 = data[12]
     r_reg = (r_reg & 0x7F) | ((byte12 & 0x01) << 7)
     border = (byte12 >> 1) & 0x07
     compressed = (byte12 & 0x20) != 0
@@ -72,7 +78,7 @@ module Spectrum::Snapshot::Z80File
     else
       # Version 2 or 3: extended header + paged memory blocks.
       raise ArgumentError.new("File too small for extended header") if data.size < 32
-      ext_len = read16(data, 30)
+      ext_len = checked_ext_len(data)
       pc = read16(data, 32)
       hw_mode = data[34]
 
@@ -163,14 +169,47 @@ module Spectrum::Snapshot::Z80File
     cpu.h_shadow = (hl_shadow >> 8).to_u8
     cpu.l_shadow = (hl_shadow & 0xFF).to_u8
 
+    reset_run_state(cpu, frame_position(data, ula.frame_tstates))
+
     # Restore border color.
     ula.write(0xFE_u16, border)
+  end
+
+  # The extended header length, which must be 23, 54 or 55 and fit in the file.
+  private def self.checked_ext_len(data : Bytes) : UInt16
+    ext_len = read16(data, 30)
+    unless {23_u16, 54_u16, 55_u16}.includes?(ext_len)
+      raise ArgumentError.new("Unsupported .z80 extended header length #{ext_len}")
+    end
+    raise ArgumentError.new("File too small for extended header") if data.size < 32 + ext_len
+    ext_len
+  end
+
+  # The format records neither HALT nor an EI that has just run, so both are
+  # cleared; *tstates* is the position inside the frame.
+  private def self.reset_run_state(cpu : Z80::CPU, tstates : Int64) : Nil
+    cpu.halted = false
+    cpu.ei_pending = false
+    cpu.tstates = tstates
+  end
+
+  # The T-state counter inside the current frame, from bytes 55-57 of a v3
+  # header: the low and high bytes count the T-states left in the current
+  # quarter frame (minus one) and byte 57 numbers the quarter, counting from
+  # the third. Older headers carry no counter.
+  private def self.frame_position(data : Bytes, frame_tstates : Int32) : Int64
+    return 0_i64 if read16(data, 6) != 0 || read16(data, 30) < 54 || data.size < 58
+
+    quarter = (frame_tstates // 4).to_i64
+    remaining = data[55].to_i64 | (data[56].to_i64 << 8)
+    quarter_number = ((data[57].to_i64 + 1) % 4) + 1
+    position = quarter_number * quarter - (remaining + 1)
+    position >= quarter * 4 ? 0_i64 : position
   end
 
   # Dispatches to the appropriate saver based on the machine model string.
   # Accepts the full machine state - unused arguments are tolerated so callers
   # can pass everything they have.
-  # ameba:disable Metrics/CyclomaticComplexity
   def self.save(path : String, cpu : Z80::CPU, border : UInt8, model : String,
                 memory48k : Spectrum::Memory::Memory48K? = nil,
                 memory128k : Spectrum::Memory::Memory128K? = nil,
@@ -182,12 +221,12 @@ module Spectrum::Snapshot::Z80File
     when "128k", "+2"
       mem = memory128k || raise ArgumentError.new("Z80 save 128k/+2 requires Memory128K")
       ay_chip = ay || raise ArgumentError.new("Z80 save 128k/+2 requires AY")
-      save_128k(path, cpu, mem, ay_chip, border)
+      save_128k(path, cpu, mem, ay_chip, border, hw_mode: HW_BY_MODEL[model])
     when "+2A", "+3"
       mem = memory128k.as?(Spectrum::Memory::MemoryPlus3) ||
             raise ArgumentError.new("Z80 save +2A/+3 requires MemoryPlus3")
       ay_chip = ay || raise ArgumentError.new("Z80 save +2A/+3 requires AY")
-      save_plus3(path, cpu, mem, ay_chip, border)
+      save_plus3(path, cpu, mem, ay_chip, border, hw_mode: HW_BY_MODEL[model])
     when "pentagon"
       mem = memory128k || raise ArgumentError.new("Z80 save pentagon requires Memory128K")
       ay_chip = ay || raise ArgumentError.new("Z80 save pentagon requires AY")
@@ -197,14 +236,24 @@ module Spectrum::Snapshot::Z80File
     end
   end
 
+  # Hardware ids written to byte 34 of a v3 header.
+  HW_48K      =  0_u8
+  HW_128K     =  4_u8
+  HW_PLUS3    =  7_u8
+  HW_PENTAGON =  9_u8
+  HW_PLUS2    = 12_u8
+  HW_PLUS2A   = 13_u8
+
+  HW_BY_MODEL = {"128k" => HW_128K, "+2" => HW_PLUS2, "+2A" => HW_PLUS2A, "+3" => HW_PLUS3}
+
   # 48K Z80 v3: hw_mode 0, no paging, no AY, 3 RAM pages.
   def self.save_48k(path : String, cpu : Z80::CPU,
                     memory : Spectrum::Memory::Memory48K,
                     border : UInt8) : Nil
     buf = IO::Memory.new
     write_common_header(buf, cpu, border)
-    write_v3_ext_header(buf, cpu, hw_mode: 0_u8, port_7ffd: 0_u8,
-      ay: nil, port_1ffd: nil)
+    write_v3_ext_header(buf, cpu, hw_mode: HW_48K, port_7ffd: 0_u8,
+      ay: nil, port_1ffd: nil, frame_tstates: FRAME_TSTATES_48K)
 
     [{4_u8, 0x8000_u16}, {5_u8, 0xC000_u16}, {8_u8, 0x4000_u16}].each do |(page, base)|
       write16(buf, 0xFFFF_u16)
@@ -217,24 +266,23 @@ module Spectrum::Snapshot::Z80File
     File.write(path, buf.to_slice)
   end
 
-  # 128K (and +2 - hardware-identical) Z80 v3: hw_mode 4, 8 RAM pages, AY.
+  # 128K Z80 v3: hw_mode 4 (12 for the +2), 8 RAM pages, AY.
   def self.save_128k(path : String, cpu : Z80::CPU,
                      memory : Spectrum::Memory::Memory128K,
                      ay : Spectrum::Audio::AY,
-                     border : UInt8) : Nil
-    save_128k_class(path, cpu, memory, ay, border, hw_mode: 4_u8, port_1ffd: nil)
+                     border : UInt8, hw_mode : UInt8 = HW_128K) : Nil
+    save_128k_class(path, cpu, memory, ay, border, hw_mode: hw_mode, port_1ffd: nil,
+      frame_tstates: FRAME_TSTATES_128K)
   end
 
-  # +2A / +3 Z80 v3X: hw_mode 7 (also valid for +2A), ext_len 55, port 1FFD
-  # carried at byte 86. The +2A and +3 use the same physical hardware - we
-  # always emit hw_mode 7; both Spectrum +3 BIOS and +2A firmware are
-  # distinguished at the ROM level, not the hardware-mode byte.
+  # +2A / +3 Z80 v3X: hw_mode 13 for the +2A and 7 for the +3, ext_len 55,
+  # port 1FFD carried at byte 86.
   def self.save_plus3(path : String, cpu : Z80::CPU,
                       memory : Spectrum::Memory::MemoryPlus3,
                       ay : Spectrum::Audio::AY,
-                      border : UInt8) : Nil
+                      border : UInt8, hw_mode : UInt8 = HW_PLUS3) : Nil
     save_128k_class(path, cpu, memory, ay, border,
-      hw_mode: 7_u8, port_1ffd: memory.port_1ffd)
+      hw_mode: hw_mode, port_1ffd: memory.port_1ffd, frame_tstates: FRAME_TSTATES_128K)
   end
 
   # Pentagon 128 Z80 v3: hw_mode 9, no contention, otherwise 128K-shaped.
@@ -242,7 +290,8 @@ module Spectrum::Snapshot::Z80File
                          memory : Spectrum::Memory::Memory128K,
                          ay : Spectrum::Audio::AY,
                          border : UInt8) : Nil
-    save_128k_class(path, cpu, memory, ay, border, hw_mode: 9_u8, port_1ffd: nil)
+    save_128k_class(path, cpu, memory, ay, border, hw_mode: HW_PENTAGON, port_1ffd: nil,
+      frame_tstates: FRAME_TSTATES_PENTAGON)
   end
 
   # Shared 128K-class writer used by save_128k, save_plus3, and save_pentagon.
@@ -253,11 +302,12 @@ module Spectrum::Snapshot::Z80File
                                    ay : Spectrum::Audio::AY,
                                    border : UInt8,
                                    hw_mode : UInt8,
-                                   port_1ffd : UInt8?) : Nil
+                                   port_1ffd : UInt8?,
+                                   frame_tstates : Int32) : Nil
     buf = IO::Memory.new
     write_common_header(buf, cpu, border)
     write_v3_ext_header(buf, cpu, hw_mode: hw_mode, port_7ffd: memory.port_7ffd,
-      ay: ay, port_1ffd: port_1ffd)
+      ay: ay, port_1ffd: port_1ffd, frame_tstates: frame_tstates)
 
     # 8 RAM pages × 16 KB, uncompressed. .z80 page numbering: 3=RAM0..10=RAM7.
     8.times do |ram_page|
@@ -300,27 +350,35 @@ module Spectrum::Snapshot::Z80File
   #   32-33: PC
   #   34   : hw_mode
   #   35   : port 0x7FFD
-  #   36   : byte 36 (Timex/IF1 flags, unused here)
-  #   37   : misc flags (bit 2 = AY present)
+  #   36   : byte 36 (IF1 / emulation flags, 0 here)
+  #   37   : modify-hardware and AY flags (0: the AY of a 128K-class machine
+  #          needs no flag, and the 16K / +2 / +2A variants have their own ids)
   #   38   : AY-selected register
   #   39-54: 16 AY register values
-  #   55-85: 31 zero bytes (T-states, MGT/Multiface, etc. we don't model)
+  #   55-56: T-states left in the current quarter frame, minus one
+  #   57   : quarter frame number, counting from the third
+  #   58-85: Spectator, MGT and Multiface bytes (0 here)
   #   86   : V3X only - port 0x1FFD (+2A/+3 second paging port)
   private def self.write_v3_ext_header(buf : IO, cpu : Z80::CPU,
                                        hw_mode : UInt8, port_7ffd : UInt8,
-                                       ay : Spectrum::Audio::AY?, port_1ffd : UInt8?) : Nil
+                                       ay : Spectrum::Audio::AY?, port_1ffd : UInt8?,
+                                       frame_tstates : Int32) : Nil
     ext_len = port_1ffd ? 55_u16 : 54_u16
     write16(buf, ext_len)
     write16(buf, cpu.pc)
     buf.write_byte(hw_mode)
     buf.write_byte(port_7ffd)
     buf.write_byte(0_u8) # byte 36
-    buf.write_byte(ay ? 0x04_u8 : 0_u8)
+    buf.write_byte(0_u8) # byte 37
     buf.write_byte(ay ? ay.selected_register : 0_u8)
     16.times do |reg_r|
       buf.write_byte(ay ? ay.register_value(reg_r) : 0_u8)
     end
-    (54 - 23).times { buf.write_byte(0_u8) } # 31 zero-padded v3 extras
+    quarter = (frame_tstates // 4).to_i64
+    position = cpu.tstates % frame_tstates
+    write16(buf, (quarter - (position % quarter) - 1).to_u16)
+    buf.write_byte((((position // quarter) + 3) % 4).to_u8)
+    (86 - 58).times { buf.write_byte(0_u8) } # bytes 58-85
     buf.write_byte(port_1ffd) if port_1ffd
   end
 
@@ -335,17 +393,9 @@ module Spectrum::Snapshot::Z80File
     io.write_byte((value >> 8).to_u8)
   end
 
-  # Byte 12 with the legacy 255 -> 1 normalization. Holds R bit 7, the border
-  # color, and the compression flag; single-sourced so callers agree on the
-  # quirk.
-  private def self.flags_byte(data : Bytes) : UInt8
-    b = data[12]
-    b == 255_u8 ? 1_u8 : b
-  end
-
   # True when the memory dump uses ED-ED compression (byte 12 bit 5).
   def self.compressed?(data : Bytes) : Bool
-    data.size > 12 && (flags_byte(data) & 0x20) != 0
+    data.size > 12 && (data[12] & 0x20) != 0
   end
 
   # Maps a (ext_len, hw_mode) pair to a machine class symbol. Returns :unsupported for snapshots
@@ -355,16 +405,25 @@ module Spectrum::Snapshot::Z80File
       case hw_mode
       when 0, 1, 2 then :machine_48k
       when 3, 4    then :machine_128k
-      else              :unsupported
+      else              classify_extension_hw_mode(hw_mode)
       end
     else # v3+
       case hw_mode
       when 0, 1, 2, 3  then :machine_48k
       when 4, 5, 6, 12 then :machine_128k
-      when 7, 13       then :machine_plus3
-      when 9           then :machine_pentagon
-      else                  :unsupported
+      else                  classify_extension_hw_mode(hw_mode)
       end
+    end
+  end
+
+  # Hardware ids from 7 up, which both v2 and v3 headers may carry. Id 8 is
+  # the +3 as written by XZX.
+  private def self.classify_extension_hw_mode(hw_mode : UInt8) : Symbol
+    case hw_mode
+    when 7, 8, 13 then :machine_plus3
+    when 9        then :machine_pentagon
+    when 12       then :machine_128k
+    else               :unsupported
     end
   end
 
@@ -378,6 +437,7 @@ module Spectrum::Snapshot::Z80File
       ay_chip.select_register(reg_r.to_u8)
       ay_chip.write_register(0_i64, data[39 + reg_r])
     end
+    ay_chip.select_register(data[38])
   end
 
   # Loads v1 memory: a single 48KB block (compressed or raw) starting at
@@ -474,7 +534,8 @@ module Spectrum::Snapshot::Z80File
   # (a partial v1 dump leaves the rest of RAM untouched, as the format intends).
   #
   # Encoding: `ED ED count value` emits `value` x count; a lone `ED` followed
-  # by a non-ED byte is two literals; any other byte is a literal. (The v1
+  # by a non-ED byte is two literals; a final lone `ED` is a literal; any other
+  # byte is a literal. (The v1
   # `00 ED ED 00` end marker needs no special case: a 0-count run emits nothing
   # and, being the last bytes, has no `value` to read, so decoding stops there.)
   #
@@ -491,7 +552,10 @@ module Spectrum::Snapshot::Z80File
         o += 1
         p += 1
       elsif p + 1 >= limit
-        break
+        # A final ED has nothing after it to pair with: it is a literal.
+        buf[o] = byte
+        o += 1
+        p += 1
       elsif data[p + 1] != 0xED
         buf[o] = byte
         buf[o + 1] = data[p + 1]

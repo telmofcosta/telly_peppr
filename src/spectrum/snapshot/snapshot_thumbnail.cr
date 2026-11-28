@@ -25,12 +25,11 @@ module Spectrum::Snapshot::Thumbnail
   # Returns a 256x192x3 RGB24 buffer decoded from the snapshot's screen, or
   # nil for an unsupported/malformed file or any I/O error.
   def self.extract_screen(path : String) : Bytes?
-    return nil unless File.exists?(path)
+    return unless File.exists?(path)
     data = File.read(path).to_slice
     case File.extname(path).downcase
     when ".szx" then extract_szx(data)
     when ".z80" then extract_z80(data)
-    else             nil
     end
   rescue
     nil
@@ -39,15 +38,15 @@ module Spectrum::Snapshot::Thumbnail
   # --- SZX ---
 
   def self.extract_szx(data : Bytes) : Bytes?
-    return nil if data.size < 8
-    return nil unless data[0, 4] == SzxFile::MAGIC
+    return if data.size < 8
+    return unless data[0, 4] == SzxFile::MAGIC
 
     screen_page, raw_pages = scan_chunks(data)
     chunk = raw_pages[screen_page]? || raw_pages[NORMAL_SCREEN_PAGE]?
-    return nil unless chunk
+    return unless chunk
 
     decoded = SzxFile.decode_ramp(chunk)
-    return nil unless decoded && decoded[1].size >= SCREEN_SIZE
+    return unless decoded && decoded[1].size >= SCREEN_SIZE
 
     Spectrum::ULA::ScreenRenderer.render(decoded[1][0, SCREEN_SIZE])
   end
@@ -79,7 +78,7 @@ module Spectrum::Snapshot::Thumbnail
   Z80_SHADOW_SCREEN_PAGE = 10_u8
 
   def self.extract_z80(data : Bytes) : Bytes?
-    return nil if data.size < 30
+    return if data.size < 30
     compressed = Z80File.compressed?(data)
 
     screen =
@@ -87,7 +86,7 @@ module Spectrum::Snapshot::Thumbnail
         # v1: 48K, screen at the start of the 48KB block after the 30-byte header.
         z80_screen(data, 30, data.size, compressed)
       else
-        return nil if data.size < 36
+        return if data.size < 36
         ext_len = read16(data, 30)
         block_start = 32 + ext_len.to_i32
         # Only 128K-class machines have a shadow screen (page 7 / .z80 page 10).
@@ -124,8 +123,6 @@ module Spectrum::Snapshot::Thumbnail
       Z80File.decompress(data, pos, limit, SCREEN_SIZE)
     elsif pos + SCREEN_SIZE <= data.size
       data[pos, SCREEN_SIZE]
-    else
-      nil
     end
   end
 

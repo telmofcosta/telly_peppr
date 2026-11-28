@@ -2,15 +2,17 @@
 # into `Spectrum::Disk::Plus3::Disk` values. See `docs/file_formats/dsk.md` for the on-disk
 # format reference. The parser supports both flavors - Standard DSK
 # with a fixed track length and Extended DSK with a per-track size
-# table - distinguished by the 34-byte header signature.
+# table - distinguished by the start of the header signature.
 #
 # Usage:
 #   disk = Spectrum::Disk::Plus3::DskFile.load("game.dsk")
 #   fdc.disk = disk
 class Spectrum::Disk::Plus3::DskFile
-  STANDARD_SIGNATURE = "MV - CPCEMU Disk-File\r\nDisk-Info\r\n"
-  EXTENDED_SIGNATURE = "EXTENDED CPC DSK File\r\nDisk-Info\r\n"
-  TRACK_SIGNATURE    = "Track-Info\r\n"
+  # Only the start of each signature is checked: images exist whose signature
+  # text varies after it, and whose track signature ends in spaces, not CR LF.
+  STANDARD_SIGNATURE = "MV - CPC"
+  EXTENDED_SIGNATURE = "EXTENDED"
+  TRACK_SIGNATURE    = "Track-Info"
 
   DISK_INFO_BLOCK_SIZE  =  256
   TRACK_INFO_BLOCK_SIZE =  256
@@ -27,6 +29,7 @@ class Spectrum::Disk::Plus3::DskFile
 
   def initialize(@bytes : Bytes)
     @extended = false
+    @cut_at_track = nil.as(Int32?)
   end
 
   def parse : Spectrum::Disk::Plus3::Disk
@@ -42,7 +45,12 @@ class Spectrum::Disk::Plus3::DskFile
 
     track_sizes = read_track_sizes(cylinders, heads)
     tracks = parse_tracks(cylinders, heads, track_sizes)
+    raise FormatError.new("no track data in file") if tracks.empty?
 
+    # A file that ends early holds fewer cylinders than its header claims.
+    if cut = @cut_at_track
+      cylinders = ((cut + heads - 1) // heads).to_u8
+    end
     Spectrum::Disk::Plus3::Disk.new(cylinders, heads, tracks, write_protected: true)
   end
 
@@ -94,9 +102,10 @@ class Spectrum::Disk::Plus3::DskFile
         expected_cyl, expected_head = next_track(expected_cyl, expected_head, heads)
         next
       end
+      # The file ends inside this track: it and the tracks after it are missing.
       if offset + size > @bytes.size
-        raise FormatError.new(
-          "track #{i} extends past EOF (offset #{offset}, size #{size}, file #{@bytes.size})")
+        @cut_at_track = i
+        break
       end
 
       track = parse_track(offset, size)
@@ -130,9 +139,16 @@ class Spectrum::Disk::Plus3::DskFile
     # SIBs sit in the back half of the 256-byte track header.
     sib_base = offset + 0x18
 
-    # Sector data begins immediately after the 256-byte TIB. EDSK reads each sector's
-    # `actual_length` from its SIB; Standard DSK always uses `128 << size_code`.
-    data_offset = offset + TRACK_INFO_BLOCK_SIZE
+    # Sector data begins right after the track header, which grows by whole 256-byte blocks
+    # when it lists more than 29 sectors. EDSK reads each sector's `actual_length` from its SIB;
+    # Standard DSK always uses `128 << size_code`.
+    header_size = track_header_size(sector_count.to_i32)
+    if header_size > total_size
+      raise FormatError.new(
+        "track #{cyl}/#{head} header extends past track (#{sector_count} sectors need #{header_size} bytes, " \
+        "track is #{total_size})")
+    end
+    data_offset = offset + header_size
 
     sectors = Array(Spectrum::Disk::Plus3::Disk::Sector).new(sector_count.to_i32)
     sector_count.to_i32.times do |i|
@@ -146,7 +162,7 @@ class Spectrum::Disk::Plus3::DskFile
       length = if @extended
                  read_le16(sib + 6)
                else
-                 128 << sec_size_code.to_i32
+                 128 << {sec_size_code.to_i32, 8}.min
                end
       if data_offset + length > offset + total_size
         raise FormatError.new(
@@ -161,6 +177,12 @@ class Spectrum::Disk::Plus3::DskFile
     end
 
     Spectrum::Disk::Plus3::Disk::Track.new(cyl, head, sector_size_code, gap3, filler, sectors)
+  end
+
+  # 24 bytes of track information plus 8 per sector, rounded up to a multiple of 256: 256 bytes
+  # for up to 29 sectors.
+  private def track_header_size(sector_count : Int32) : Int32
+    {TRACK_INFO_BLOCK_SIZE, (24 + sector_count * SECTOR_INFO_SIZE + 255) // 256 * 256}.max
   end
 
   private def read_le16(offset : Int32) : Int32

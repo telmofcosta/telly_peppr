@@ -129,14 +129,23 @@ class Config::Settings
   # in Settings once they understand it.
   property? auto_switch_machine : Bool = false
 
+  # Show Spec256 colour when a snapshot loads with a .GFX beside it.
+  property? spec256_colour : Bool = true
+
+  # Show the ULAX picture when a .dux was loaded.
+  property? ulax_colour : Bool = true
+
   # Auto-start triggers for background recording (which enables rewind and
   # saving). Recording is otherwise driven manually via the Recording window's
   # Start/Stop/Restart. Defaults preserve the old always-record-from-launch
   # behavior. `record_on_tape_end` (re)starts a fresh recording when a tape
   # reaches its end - handy for capturing gameplay without the load.
+  # `record_on_take_control` branches a played RZX recording when the user
+  # takes control: the new recording keeps the played frames and continues live.
   property? record_on_start : Bool = true
   property? record_on_reset : Bool = true
   property? record_on_tape_end : Bool = false
+  property? record_on_take_control : Bool = false
 
   # GLFW keycode for hold-to-rewind. Default 96 = GLFW_KEY_GRAVE_ACCENT (`),
   # which sits next to Esc and isn't part of the Spectrum keyboard matrix.

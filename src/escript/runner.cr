@@ -100,8 +100,7 @@ module Escript
         if !stop_at_pcs.empty?
           hit = @emu.run_frames_until_pc(frames_to_run, stop_at_pcs)
           if hit
-            @triggered_pc = hit
-            @status = Status::StoppedAtPc
+            stop_at_pc(hit)
             break
           end
         else
@@ -154,10 +153,29 @@ module Escript
       end
       # GUI-mode stop-at-pc check (frame-boundary granularity).
       if @status == Status::Running && !@script.stop_at_pcs.empty? && @script.stop_at_pcs.includes?(@emu.cpu.pc)
-        @triggered_pc = @emu.cpu.pc
-        @status = Status::StoppedAtPc
+        stop_at_pc(@emu.cpu.pc)
       end
       @status
+    end
+
+    # Records the `stop-at-pc` hit and writes the optional `save-snapshot=` snapshot at this exact
+    # instruction. Remaining timetable events never fire after a hit, so the save cannot be a
+    # regular event.
+    private def stop_at_pc(pc : UInt16) : Nil
+      @triggered_pc = pc
+      @status = Status::StoppedAtPc
+      if path = @script.stop_at_pc_save_snapshot
+        write_stop_snapshot(path)
+      end
+    end
+
+    # The parser only lets .z80, .sna and .szx through, so the extension picks the format.
+    private def write_stop_snapshot(path : String) : Nil
+      case File.extname(path).downcase
+      when ".z80" then write_save_z80(path)
+      when ".sna" then @emu.save_sna(path)
+      when ".szx" then @emu.save_state(path)
+      end
     end
 
     private def drain_pending_releases : Nil

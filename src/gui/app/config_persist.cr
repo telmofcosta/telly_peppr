@@ -21,9 +21,12 @@ class Gui::App
                           else            :szx
                           end
     @panels.auto_switch_machine = @config.auto_switch_machine?
+    @panels.spec256_colour = @config.spec256_colour?
+    @panels.ulax_colour = @config.ulax_colour?
     @panels.record_on_start = @config.record_on_start?
     @panels.record_on_reset = @config.record_on_reset?
     @panels.record_on_tape_end = @config.record_on_tape_end?
+    @panels.record_on_take_control = @config.record_on_take_control?
     @panels.rewind_key = @config.rewind_key
   end
 
@@ -56,9 +59,12 @@ class Gui::App
     @config.recent_files = @panels.recent_files
     @config.save_format = @panels.save_format.to_s
     @config.auto_switch_machine = @panels.auto_switch_machine?
+    @config.spec256_colour = @panels.spec256_colour?
+    @config.ulax_colour = @panels.ulax_colour?
     @config.record_on_start = @panels.record_on_start?
     @config.record_on_reset = @panels.record_on_reset?
     @config.record_on_tape_end = @panels.record_on_tape_end?
+    @config.record_on_take_control = @panels.record_on_take_control?
     @config.rewind_key = @panels.rewind_key
     @config.last_media = @active_source || ""
     @config.save

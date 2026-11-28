@@ -21,6 +21,15 @@ lib LibImGui
                                                          flags : Int32, window_class : Void*) : UInt32
   fun begin_viewport_side_bar = igBeginViewportSideBar(name : UInt8*, viewport : Void*, dir : Int32,
                                                        size : Float32, window_flags : Int32) : Bool
+  # Docking layout builder (imgui_internal.h), used to give a first run a default arrangement.
+  fun dock_builder_get_node = igDockBuilderGetNode(node_id : UInt32) : Void*
+  fun dock_builder_add_node = igDockBuilderAddNode(node_id : UInt32, flags : Int32) : UInt32
+  fun dock_builder_set_node_size = igDockBuilderSetNodeSize(node_id : UInt32, size : ImVec2)
+  fun dock_builder_split_node = igDockBuilderSplitNode(node_id : UInt32, split_dir : Int32, size_ratio : Float32,
+                                                       out_id_at_dir : UInt32*,
+                                                       out_id_at_opposite_dir : UInt32*) : UInt32
+  fun dock_builder_dock_window = igDockBuilderDockWindow(window_name : UInt8*, node_id : UInt32)
+  fun dock_builder_finish = igDockBuilderFinish(node_id : UInt32)
   fun set_next_window_dock_id = igSetNextWindowDockID(dock_id : UInt32, cond : Int32)
   fun get_id = igGetID_Str(str_id : UInt8*) : UInt32
 
@@ -49,7 +58,7 @@ lib LibImGui
   fun begin_menu = igBeginMenu(label : UInt8*, enabled : Bool) : Bool
   fun end_menu = igEndMenu
 
-  ImGuiPopupFlags_MouseButtonRight = 1
+  ImGuiPopupFlags_MouseButtonRight = 8 # 2 << 2
 
   # --- Child windows ---
   fun begin_child = igBeginChild_Str(str_id : UInt8*, size : ImVec2, child_flags : Int32, window_flags : Int32) : Bool
@@ -113,6 +122,10 @@ lib LibImGui
   # ImGui clamps to valid scroll range so edge rows stay at the edge.
   fun get_scroll_y = igGetScrollY : Float32
   fun set_scroll_here_y = igSetScrollHereY(center_y_ratio : Float32)
+  # Scrolls the window so the item just drawn is visible, with the flags below. Declared in imgui_internal.h
+  # (ImGuiScrollFlags), but exported by the library.
+  fun scroll_to_item = igScrollToItem(flags : Int32)
+  ImGuiScrollFlags_KeepVisibleEdgeY = 1 << 1
 
   # --- Tables ---
   fun begin_table = igBeginTable(str_id : UInt8*, columns : Int32, flags : Int32,
@@ -126,10 +139,12 @@ lib LibImGui
   fun table_setup_scroll_freeze = igTableSetupScrollFreeze(cols : Int32, rows : Int32)
   fun table_headers_row = igTableHeadersRow
 
-  ImGuiTableFlags_Resizable    = 1
-  ImGuiTableFlags_RowBg        = 1 << 6
-  ImGuiTableFlags_BordersInner = 1 << 9 | 1 << 7
-  ImGuiTableFlags_ScrollY      = 1 << 25
+  ImGuiTableFlags_Resizable       = 1
+  ImGuiTableFlags_RowBg           = 1 << 6
+  ImGuiTableFlags_BordersInner    = 1 << 9 | 1 << 7
+  ImGuiTableFlags_NoBordersInBody = 1 << 11
+  ImGuiTableFlags_ScrollX         = 1 << 24
+  ImGuiTableFlags_ScrollY         = 1 << 25
 
   ImGuiTableColumnFlags_WidthStretch = 1 << 3
   ImGuiTableColumnFlags_WidthFixed   = 1 << 4
@@ -149,10 +164,13 @@ lib LibImGui
   # popup dismissal and the arrow/enter keys for keyboard navigation in the file browser.
   # ImGui's built-in nav is gated by NavEnableKeyboard (which we don't set), so we poll these
   # explicitly.
-  ImGuiKey_UpArrow   = 515
-  ImGuiKey_DownArrow = 516
-  ImGuiKey_Enter     = 525
-  ImGuiKey_Escape    = 526
+  ImGuiKey_LeftArrow  = 513
+  ImGuiKey_RightArrow = 514
+  ImGuiKey_UpArrow    = 515
+  ImGuiKey_DownArrow  = 516
+  ImGuiKey_Space      = 524
+  ImGuiKey_Enter      = 525
+  ImGuiKey_Escape     = 526
   fun invisible_button = igInvisibleButton(str_id : UInt8*, size : ImVec2, flags : Int32) : Bool
 
   # --- Item state ---
@@ -162,6 +180,7 @@ lib LibImGui
 
   # --- Mouse ---
   fun get_mouse_drag_delta = igGetMouseDragDelta(button : Int32, lock_threshold : Float32) : ImVec2
+  fun get_mouse_pos = igGetMousePos : ImVec2
   fun reset_mouse_drag_delta = igResetMouseDragDelta(button : Int32)
   fun set_mouse_cursor = igSetMouseCursor(cursor_type : Int32)
   fun is_mouse_double_clicked = igIsMouseDoubleClicked_Nil(button : Int32) : Bool
@@ -200,8 +219,16 @@ lib LibImGui
   # Screen-space bounding box of the last item submitted (e.g. a selectable row).
   fun get_item_rect_min = igGetItemRectMin : ImVec2
   fun get_item_rect_max = igGetItemRectMax : ImVec2
+  fun get_window_height = igGetWindowHeight : Float32
   fun get_window_draw_list = igGetWindowDrawList : Void*
-  fun draw_list_add_line = ImDrawList_AddLine(self : Void*, p1 : ImVec2, p2 : ImVec2, col : UInt32, thickness : Float32)
+  fun get_background_draw_list = igGetBackgroundDrawList(viewport : Void*) : Void*
+  # Append a user draw callback to a draw list. ImGui invokes it during
+  # RenderDrawData with (draw_list, cmd). We use it to reset the OpenGL sampler
+  # binding (see rendering.cr) so per-texture NEAREST/LINEAR filtering is honored.
+  fun draw_list_add_callback = ImDrawList_AddCallback(self : Void*, callback : (Void*, Void* -> Void),
+                                                      userdata : Void*, userdata_size : LibC::SizeT)
+  fun draw_list_add_line = ImDrawList_AddLine(self : Void*, p1 : ImVec2, p2 : ImVec2, col : UInt32, thickness : Float32,
+                                              flags : Int32)
   fun draw_list_add_rect_filled = ImDrawList_AddRectFilled(self : Void*, p_min : ImVec2, p_max : ImVec2,
                                                            col : UInt32, rounding : Float32, flags : Int32)
   fun get_color_u32 = igGetColorU32_Col(idx : Int32, alpha_mul : Float32) : UInt32
@@ -223,7 +250,7 @@ lib LibImGui
   ImGuiStyleVar_WindowPadding   =  2
   ImGuiStyleVar_FramePadding    = 11
   ImGuiStyleVar_FrameBorderSize = 13
-  ImGuiStyleVar_ButtonTextAlign = 35
+  ImGuiStyleVar_ButtonTextAlign = 36
 
   # --- ImGuiIO field offsets (arm64 macOS, cimgui docking branch) ---
   # We read fields via pointer arithmetic from igGetIO rather than mapping
@@ -303,6 +330,10 @@ lib LibImGui
     work_size : ImVec2
   end
 
+  # --- Directions (ImGuiDir_) ---
+  ImGuiDir_Left  = 0
+  ImGuiDir_Right = 1
+
   # --- Window flags ---
   ImGuiWindowFlags_None                =      0
   ImGuiWindowFlags_NoMove              =      4
@@ -322,8 +353,9 @@ lib LibImGui
   ImGuiConfigFlags_DockingEnable = 128 # 1 << 7
 
   # --- DockNodeFlags ---
-  ImGuiDockNodeFlags_PassthruCentralNode =  8 # 1 << 3
-  ImGuiDockNodeFlags_AutoHideTabBar      = 64 # 1 << 6
+  ImGuiDockNodeFlags_DockSpace           = 1024 # 1 << 10, internal
+  ImGuiDockNodeFlags_PassthruCentralNode =    8 # 1 << 3
+  ImGuiDockNodeFlags_AutoHideTabBar      =   64 # 1 << 6
   # Internal flag (imgui_internal.h). Hides the dock node's tab bar
   # outright - no fallback triangle. Listed in LocalFlagsTransferMask_,
   # so passing it through DockSpaceOverViewport is supported. We need
@@ -344,10 +376,10 @@ lib LibImGui
   ImGuiCol_Text          =  0
   ImGuiCol_PopupBg       =  4
   ImGuiCol_Border        =  5
-  ImGuiCol_Button        = 21
-  ImGuiCol_ButtonHovered = 22
-  ImGuiCol_ButtonActive  = 23
-  ImGuiCol_Separator     = 27
+  ImGuiCol_Button        = 22
+  ImGuiCol_ButtonHovered = 23
+  ImGuiCol_ButtonActive  = 24
+  ImGuiCol_Separator     = 28
 
   # Subset of ImGuiChildFlags. AutoResizeY lets a child window contribute its actual content height
   # to its parent's auto-fit, instead of claiming "fill remaining" which collapses to zero when the

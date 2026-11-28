@@ -80,9 +80,11 @@ Contains the full Z80 register state at the moment the snapshot was taken.
 | 27     | 1    | IFF2                                                  |
 | 28     | 1    | Interrupt mode (0, 1, or 2)                           |
 | 29-32  | 4    | T-state counter (UInt32, little-endian)               |
-| 33-34  | 2    | WZ / MEMPTR register                                  |
-| 35-36  | 2    | Reserved (version-dependent fields)                   |
-| 37     | 1    | CPU flags (bit 1: 1 = CPU is HALTED)                  |
+| 33     | 1    | T-states left for a held interrupt request (0 = none) |
+| 34     | 1    | Flags (bit 0: last opcode was EI, bit 1: HALTED)      |
+| 35-36  | 2    | WZ / MEMPTR register                                  |
+
+The chunk is 37 bytes long.
 
 The T-state counter records the position within the current frame when the
 snapshot was taken, enabling mid-frame resume.
@@ -96,9 +98,11 @@ Holds the ULA and memory paging state.
 | 0      | 1    | Border colour (0-7)                                      |
 | 1      | 1    | Last value written to port 0x7FFD (128K paging; 48K = 0) |
 | 2      | 1    | Last value written to port 0x1FFD (+2A/+3 extra paging)  |
-| 3      | 1    | Flags (bit 0: last write to 0x7FFD disabled paging)      |
+| 3      | 1    | Last value written to port 0xFE (bits 3-7 used)          |
+| 4-7    | 4    | Reserved (zero)                                          |
 
-For 48K machines, bytes 1-3 are typically zero.
+The chunk is 8 bytes long. For 48K machines, bytes 1-2 are zero. Saving
+writes 0 in byte 3.
 
 ## RAMP Chunk - RAM Page
 
@@ -130,29 +134,37 @@ Pages 0-7 map directly to the eight 16 KB RAM banks. All eight pages must be
 present in a complete 128K SZX. The currently paged configuration is stored
 in the SPCR chunk (port 0x7FFD byte).
 
-## AY00 Chunk - AY-3-8912 Sound Chip (128K machines)
+## AY Chunk - AY-3-8912 Sound Chip (128K machines)
 
-| Offset | Size | Field                             |
-| ------ | ---- | --------------------------------- |
-| 0      | 1    | Flags (reserved, set to 0)        |
-| 1      | 1    | Currently selected register index |
-| 2-17   | 16   | Register values R0-R15            |
+The chunk ID is the four bytes `41 59 00 00` ("AY" followed by two NULs).
 
-Only present in 128K (and +2/+2A/+3) SZX files. Absent in 48K files.
+| Offset | Size | Field                                              |
+| ------ | ---- | -------------------------------------------------- |
+| 0      | 1    | Flags (bit 0: Fuller Box, bit 1: Melodik on a 48K) |
+| 1      | 1    | Currently selected register index                  |
+| 2-17   | 16   | Register values R0-R15                             |
+
+The chunk is 18 bytes long. It is present in 128K, +2, +2A, +3 and Pentagon
+SZX files and absent in 48K files. Saving writes 0 in the flags byte.
 
 ## References
 
 - Spectaculator SZX specification v1.4 - the canonical source for chunk
   definitions. Obtainable from the Spectaculator homepage.
-- Machine ID range cross-checked against libspectrum 1.6.0 (`szx.c:40-60`).
+- Chunk lengths, field offsets and machine IDs cross-checked against
+  libspectrum's `szx.c` (SZX 1.5).
 
 ## Emulator Notes
 
 This emulator supports both **loading and saving** `.szx` files for the 48K,
 128K, +2 (grey), +2A (black), +3, and Pentagon 128 machines - machine IDs
-1, 2, 4, 5, and 7 in the table above (plus 3 = +2 round-tripped as
-MACHINE_128K for historical compatibility). Other IDs (16K, +3e, Pentagon
+1, 2, 3, 4, 5, and 7 in the table above. Other IDs (16K, +3e, Pentagon
 512/1024, Timex, Scorpion, SE, NTSC, 128KE) are not loaded.
+
+A chunk header or chunk body that runs past the end of the file is an error,
+and so is a Z80R chunk that is not 37 bytes, an SPCR chunk that is not 8
+bytes or an AY chunk that is not 18 bytes. RAMP pages 8 and above, which only
+machines with more than 128 KB of RAM use, are ignored.
 
 Chunk support matrix:
 
@@ -161,11 +173,15 @@ Chunk support matrix:
 | Z80R                      | ✓       | ✓                      |
 | SPCR                      | ✓       | ✓                      |
 | RAMP (uncompressed)       | ✓       | ✓                      |
-| RAMP (zlib)               | ✓       | ✗ (saves uncompressed) |
-| AY00                      | ✓       | ✓                      |
+| RAMP (zlib)               | ✓       | ✓                      |
+| AY                        | ✓       | ✓                      |
 | Unknown chunks            | skipped | not written            |
 
-WZ / MEMPTR (Z80R bytes 33-34) and HALTED (byte 37 bit 1) are restored if
-present.
+The EI and HALTED flags (Z80R byte 34, bits 0 and 1) are read from version 1.1
+on, and WZ / MEMPTR (bytes 35-36) from version 1.4 on. Saving writes them from
+the CPU state, as version 1.4. The
+EI flag keeps the one-instruction delay before an interrupt is accepted after
+`EI`. Saving writes 0 for the held-interrupt counter. Flags bit 2, which some
+emulators set for "last instruction changed F", is neither read nor written.
 
 Loader / saver: `src/spectrum/snapshot/szxfile.cr`.

@@ -41,7 +41,7 @@ class Gui::AudioPipeline
   def queue(ula : Spectrum::ULA::ULA48K, frame_tstates : Int64,
             mode : Spectrum::Audio::SpeedMode, speed_pct : Float32,
             effective_rate : Int32) : Slice(Float32)?
-    return nil unless @audio.available?
+    return unless @audio.available?
 
     if mode != @applied_mode
       @applied_mode = mode

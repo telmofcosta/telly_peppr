@@ -84,3 +84,8 @@ check, self-contained HTML, provenance header) are documented in the
 top-level [`LLM.md`](../../LLM.md). A file_formats page that cites a
 mirrored source should link both the upstream URL and the local copy so the
 reader can verify offline.
+
+## Subfolders
+
+- [`ay_music/`](ay_music/README.md): AY/YM music formats (`.ay`, `.psg`, `.vtx`, `.ym`, `.vgm`, `.pt3`, `.pt2`,
+  `.stc`, `.sqt`, `.asc`, LHA).

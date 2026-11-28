@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>AY/YM music</string>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>psg</string>
+        <string>vtx</string>
+        <string>ym</string>
+        <string>vgm</string>
+        <string>vgz</string>
+        <string>ay</string>
+        <string>pt3</string>
+        <string>stc</string>
+        <string>pt2</string>
+        <string>sqt</string>
+        <string>asc</string>
+        <string>as0</string>
+      </array>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+    </dict>
+  </array>
+  <key>CFBundleExecutable</key>
+  <string>@BINARY@</string>
+  <key>CFBundleIconFile</key>
+  <string>telly_tunes_icon</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.tellypeppr.tunes</string>
+  <key>CFBundleName</key>
+  <string>@APP_NAME@</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.0.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>10.15</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Telly Tunes reads the music files in the folders you open.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Telly Tunes reads the music files in the folders you open.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Telly Tunes reads the music files in the folders you open.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Telly Tunes reads the music files in the folders you open.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Telly Tunes reads the music files in the folders you open.</string>
+</dict>
+</plist>

@@ -48,7 +48,12 @@ module Spectrum::Snapshot::SnaFile
   # --- Load (48K) ---
 
   def self.load(path : String, cpu : Z80::CPU, memory : Spectrum::Memory::Memory48K) : UInt8
-    data = File.read(path).to_slice
+    load_from_bytes(File.read(path).to_slice, cpu, memory)
+  end
+
+  # Same as `load`, but reads the snapshot from an in-memory byte buffer, such
+  # as the one embedded in an RZX file.
+  def self.load_from_bytes(data : Bytes, cpu : Z80::CPU, memory : Spectrum::Memory::Memory48K) : UInt8
     unless data.size == SNA_48K_SIZE
       raise ArgumentError.new("48K SNA file must be #{SNA_48K_SIZE} bytes, got #{data.size}")
     end
@@ -63,13 +68,19 @@ module Spectrum::Snapshot::SnaFile
       end
     end
 
-    # Pop PC from stack (SNA stores PC on the stack).
+    # Pop PC from stack (SNA stores PC on the stack). The stacked PC must lie
+    # in RAM, and the pop must not wrap past 0xFFFF.
+    if cpu.sp < 0x4000 || cpu.sp == 0xFFFF
+      raise ArgumentError.new("48K SNA has an invalid stack pointer 0x#{cpu.sp.to_s(16)}")
+    end
     lo = memory.read(cpu.sp).to_u16
     cpu.sp = cpu.sp &+ 1
     hi = memory.read(cpu.sp).to_u16
     cpu.sp = cpu.sp &+ 1
     cpu.pc = (hi << 8) | lo
     cpu.halted = false
+    cpu.ei_pending = false
+    cpu.tstates = 0_i64
 
     border
   end
@@ -82,7 +93,12 @@ module Spectrum::Snapshot::SnaFile
   # (honours the TR-DOS flag).
   def self.load_128k(path : String, cpu : Z80::CPU, memory : Spectrum::Memory::Memory128K,
                      ay : Spectrum::Audio::AY? = nil) : UInt8
-    data = File.read(path).to_slice
+    load_128k_from_bytes(File.read(path).to_slice, cpu, memory, ay)
+  end
+
+  # Same as `load_128k`, but reads the snapshot from an in-memory byte buffer.
+  def self.load_128k_from_bytes(data : Bytes, cpu : Z80::CPU, memory : Spectrum::Memory::Memory128K,
+                                ay : Spectrum::Audio::AY? = nil) : UInt8
     unless data.size == SNA_128K_SIZE_5 || data.size == SNA_128K_SIZE_6
       raise ArgumentError.new(
         "128K SNA file must be #{SNA_128K_SIZE_5} or #{SNA_128K_SIZE_6} bytes, got #{data.size}")
@@ -96,6 +112,8 @@ module Spectrum::Snapshot::SnaFile
     trdos_flag = data[49182]
     cpu.pc = pc
     cpu.halted = false
+    cpu.ei_pending = false
+    cpu.tstates = 0_i64
 
     current_page = (port_7ffd & 0x07_u8).to_u8
 
@@ -158,12 +176,14 @@ module Spectrum::Snapshot::SnaFile
     end
 
     # Write PC into the dumped RAM at stacked_sp (lo) / stacked_sp+1 (hi).
+    # The format needs two bytes of RAM below SP to hold it.
+    if cpu.sp < 0x4002
+      raise ArgumentError.new("SP 0x#{cpu.sp.to_s(16)} is too low to stack the PC in a 48K SNA")
+    end
     stacked_sp = cpu.sp &- 2_u16
     pc_offset = 27 + (stacked_sp.to_i32 - 0x4000)
-    if pc_offset >= 27 && pc_offset + 1 < SNA_48K_SIZE
-      buf[pc_offset] = (cpu.pc & 0xFF).to_u8
-      buf[pc_offset + 1] = (cpu.pc >> 8).to_u8
-    end
+    buf[pc_offset] = (cpu.pc & 0xFF).to_u8
+    buf[pc_offset + 1] = (cpu.pc >> 8).to_u8
 
     File.write(path, buf)
   end
@@ -232,9 +252,9 @@ module Spectrum::Snapshot::SnaFile
 
     cpu.f = data[21]; cpu.a = data[22]
     cpu.sp = (data[24].to_u16 << 8) | data[23].to_u16
-    cpu.im = data[25]
+    cpu.im = data[25] & 0x03_u8
 
-    data[26]
+    data[26] & 0x07_u8
   end
 
   # Emits the 27-byte header. When stack_sp is true, the saved SP is

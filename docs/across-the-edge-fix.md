@@ -8,12 +8,12 @@ on 2026-05-22).
 The demo is a useful stress test because it crams several distinct
 border/paper alignment tricks into the same .trd:
 
-| Frame | Scene             | What must render right                                          |
-|-------|-------------------|------------------------------------------------------------------|
-| F2200 | "presents" text   | Rainbow text fully visible, paper/border seam at composite x=176 |
-| F2400 | Checkerboard      | Clean cell edges at x=16, 48, 80, ..., 304, 336                  |
-| F3500 | Red wave          | Smooth right-edge transition; no 2-px gray stripe at x=304-305    |
-| F4900 | HIP HOP KING      | Horizontal rainbow stripes aligned across paper/border seam      |
+| Frame | Scene           | What must render right                                           |
+| ----- | --------------- | ---------------------------------------------------------------- |
+| F2200 | "presents" text | Rainbow text fully visible, paper/border seam at composite x=176 |
+| F2400 | Checkerboard    | Clean cell edges at x=16, 48, 80, ..., 304, 336                  |
+| F3500 | Red wave        | Smooth right-edge transition; no 2-px gray stripe at x=304-305   |
+| F4900 | HIP HOP KING    | Horizontal rainbow stripes aligned across paper/border seam      |
 
 The reproducer escript lives at
 [`assets/escript/examples/across_edge_repro.escript`](../assets/escript/examples/across_edge_repro.escript).
@@ -66,7 +66,7 @@ row.
 
 ## Bug 2 - F4900 HIP HOP KING: paper 1 row above border
 
-### Symptom
+### Bug 2 symptom
 
 Horizontal rainbow stripes that span paper + border showed a 1-pixel
 vertical step at the paper/border seam: the paper portion sat one
@@ -74,7 +74,7 @@ scanline above the border continuation of the same stripe. The same
 OUT that colored the border was being painted on the wrong scanline
 of paper attributes.
 
-### Root cause
+### Bug 2 root cause
 
 The legacy scanline painter
 (`src/spectrum/ula/ula48k.cr#render_scanline_columns`) sampled all 32
@@ -163,7 +163,7 @@ rendered with a **3-vertical-band split** on each stripe row - left
 border / paper / right border picking up three different colours
 instead of the uniform stripe shown by the reference recording.
 
-### Root cause
+### Sequel root cause
 
 In `src/spectrum/ula/ula48k.cr#begin_frame`, the beam painter's
 `@anchor_t` was derived as:
@@ -210,14 +210,14 @@ blocks and headless runs default tape-traps off).
 
 ## Files of record
 
-| File                                 | Role                                                                          |
-|--------------------------------------|-------------------------------------------------------------------------------|
-| `src/api/emulator.cr`                | `begin_frame` anchors painter at `@ula_frame_boundary`                        |
-| `src/spectrum/ula/ulapentagon.cr`    | `left_border_lead_t = -41` to fold the IAQ offset                             |
-| `src/spectrum/ula/ula48k.cr`         | Beam painter default; `@anchor_t` derived from `display_start_tstate` exactly |
-| `src/gui/app.cr`                     | GUI mirrors the same boundary anchor                                          |
-| `assets/escript/examples/across_edge_repro.escript`   | Reproduces all four Pentagon frames headless                |
-| `assets/escript/examples/ultraviolet-load.escript`    | Reproduces the 128K Ultraviolet F6000 outbordering frame    |
+| File                                                | Role                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `src/api/emulator.cr`                               | `begin_frame` anchors painter at `@ula_frame_boundary`                        |
+| `src/spectrum/ula/ulapentagon.cr`                   | `left_border_lead_t = -41` to fold the IAQ offset                             |
+| `src/spectrum/ula/ula48k.cr`                        | Beam painter default; `@anchor_t` derived from `display_start_tstate` exactly |
+| `src/gui/app.cr`                                    | GUI mirrors the same boundary anchor                                          |
+| `assets/escript/examples/across_edge_repro.escript` | Reproduces all four Pentagon frames headless                                  |
+| `assets/escript/examples/ultraviolet-load.escript`  | Reproduces the 128K Ultraviolet F6000 outbordering frame                      |
 
 If a future bug in a different demo looks like it might regress
 Across the Edge or Ultraviolet, the cheapest check is to re-run those

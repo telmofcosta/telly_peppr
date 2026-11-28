@@ -72,7 +72,7 @@ describe Spectrum::Disk::Beta::SclFile do
     path = File.tempname("toomany", ".scl")
     File.write(path, ("SINCLAIR".to_slice + Bytes[200_u8]))
     begin
-      expect_raises(ArgumentError, /exceeds TR-DOS catalog limit/) do
+      expect_raises(ArgumentError, /outside 1..128/) do
         Spectrum::Disk::Beta::SclFile.load(path)
       end
     ensure
@@ -80,7 +80,19 @@ describe Spectrum::Disk::Beta::SclFile do
     end
   end
 
-  it "rejects archives whose data section is truncated" do
+  it "rejects archives with no files" do
+    path = File.tempname("nofiles", ".scl")
+    File.write(path, ("SINCLAIR".to_slice + Bytes[0_u8]))
+    begin
+      expect_raises(ArgumentError, /outside 1..128/) do
+        Spectrum::Disk::Beta::SclFile.load(path)
+      end
+    ensure
+      File.delete(path)
+    end
+  end
+
+  it "loads an archive whose data section is truncated, leaving the rest zero" do
     # Header says 1 file of 4 sectors (1024 bytes) but only ship 100 bytes.
     io = IO::Memory.new
     io.write("SINCLAIR".to_slice)
@@ -90,12 +102,25 @@ describe Spectrum::Disk::Beta::SclFile do
     io.write_bytes(0_u16, IO::ByteFormat::LittleEndian)
     io.write_bytes(1024_u16, IO::ByteFormat::LittleEndian)
     io.write_byte(4_u8)
-    io.write(Bytes.new(100, 0_u8))
+    io.write(Bytes.new(100, 0x77_u8))
 
     path = File.tempname("trunc", ".scl")
     File.write(path, io.to_slice)
     begin
-      expect_raises(ArgumentError, /truncated/) do
+      disk = Spectrum::Disk::Beta::SclFile.load(path)
+      disk.image[0x1000 + 99].should eq(0x77_u8)
+      disk.image[0x1000 + 100].should eq(0_u8)
+      disk.image[0x8E4].should eq(1_u8) # the catalog still lists the file
+    ensure
+      File.delete(path)
+    end
+  end
+
+  it "rejects an archive whose file headers are truncated" do
+    path = File.tempname("shorthdr", ".scl")
+    File.write(path, "SINCLAIR".to_slice + Bytes[2_u8] + Bytes.new(20, 0_u8))
+    begin
+      expect_raises(ArgumentError, /headers are truncated/) do
         Spectrum::Disk::Beta::SclFile.load(path)
       end
     ensure

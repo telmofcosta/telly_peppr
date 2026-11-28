@@ -12,7 +12,7 @@ class Spectrum::Audio::SpeedStrategy::DropFrames < Spectrum::Audio::SpeedStrateg
     # The device drains the ring at wall-clock real-time. When the emulator runs faster than
     # 100 % the mixer would otherwise produce samples faster than they can be consumed,
     # filling the ring and paying the mix cost every emulated frame for nothing.
-    return nil if ctx.audio_ring_fill >= @skip_fill_samples
+    return if ctx.audio_ring_fill >= @skip_fill_samples
     n = ctx.ula.generate_audio(@mix_buffer, ctx.effective_rate, ctx.frame_tstates)
     n > 0 ? @mix_buffer[0, n] : nil
   end

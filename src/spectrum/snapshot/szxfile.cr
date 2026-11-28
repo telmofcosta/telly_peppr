@@ -8,7 +8,7 @@
 #   Z80R - Z80 CPU registers
 #   SPCR - Spectrum ULA/paging state
 #   RAMP - RAM page (optionally zlib-compressed)
-#   AY00 - AY-3-8912 sound chip registers (128K only)
+#   AY\0\0 - AY-3-8912 sound chip registers (128K only)
 
 require "compress/zlib"
 
@@ -21,6 +21,16 @@ module Spectrum::Snapshot::SzxFile
   MACHINE_PLUS2A   = 4_u8 # +2A (black, +3 architecture without FDC)
   MACHINE_PLUS3    = 5_u8 # +3 (FDC stubbed; same memory/ULA as +2A)
   MACHINE_PENTAGON = 7_u8 # Pentagon 128 (Memory128K-shaped, no contention)
+
+  AY_CHUNK = "AY\0\0"
+
+  Z80R_SIZE = 37
+  SPCR_SIZE =  8
+  AY_SIZE   = 18
+
+  # Z80R flags that exist from version 1.1, MEMPTR from version 1.4.
+  VERSION_1_1 = 0x0101_u16
+  VERSION_1_4 = 0x0104_u16
 
   # --- Load ---
 
@@ -43,14 +53,29 @@ module Spectrum::Snapshot::SzxFile
     raise "Not an SZX file" unless data[0, 4] == MAGIC
 
     machine_id = data[6]
+    version = (data[4].to_u16 << 8) | data[5]
+    check_chunk_framing(data)
 
     each_chunk(data) do |chunk_id, chunk_data|
       case chunk_id
-      when "Z80R" then load_z80r(chunk_data, cpu)
-      when "SPCR" then load_spcr(chunk_data, ula, memory128k)
-      when "RAMP" then load_ramp(chunk_data, memory48k, memory128k, machine_id)
-      when "AY00" then load_ay00(chunk_data, ay) if ay
+      when "Z80R"   then load_z80r(chunk_data, cpu, version)
+      when "SPCR"   then load_spcr(chunk_data, ula, memory128k)
+      when "RAMP"   then load_ramp(chunk_data, memory48k, memory128k, machine_id)
+      when AY_CHUNK then load_ay(chunk_data, ay) if ay
       end
+    end
+  end
+
+  # Raises when a chunk header or a chunk body runs past the end of the data.
+  private def self.check_chunk_framing(data : Bytes) : Nil
+    pos = 8
+    while pos < data.size
+      raise "SZX chunk header truncated at offset #{pos}" if pos + 8 > data.size
+      len = read32(data, pos + 4)
+      if pos.to_u64 + 8 + len > data.size
+        raise "SZX chunk #{String.new(data[pos, 4]).inspect} runs past the end of the file"
+      end
+      pos += 8 + len
     end
   end
 
@@ -74,7 +99,7 @@ module Spectrum::Snapshot::SzxFile
   # page data) into {page_num, 16KB page}, zlib-inflating when the compressed
   # flag is set. Returns nil on a too-short payload or wrong inflated size.
   def self.decode_ramp(data : Bytes) : {UInt8, Bytes}?
-    return nil if data.size < 3
+    return if data.size < 3
     compressed = (read16(data, 0) & 0x01) != 0
     page_num = data[2]
     page_data = data[3, data.size - 3]
@@ -87,7 +112,8 @@ module Spectrum::Snapshot::SzxFile
     ram.size == 0x4000 ? {page_num, ram} : nil
   end
 
-  private def self.load_z80r(data : Bytes, cpu : Z80::CPU) : Nil
+  private def self.load_z80r(data : Bytes, cpu : Z80::CPU, version : UInt16) : Nil
+    raise "SZX Z80R chunk is #{data.size} bytes, expected #{Z80R_SIZE}" unless data.size == Z80R_SIZE
     cpu.f = data[0]; cpu.a = data[1]
     cpu.bc = read16(data, 2)
     cpu.de = read16(data, 4)
@@ -109,12 +135,16 @@ module Spectrum::Snapshot::SzxFile
     cpu.iff2 = data[27] != 0
     cpu.im = data[28]
     cpu.tstates = read32(data, 29).to_i64
-    cpu.halted = (data[37] & 0x02) != 0 if data.size > 37
-    cpu.wz = read16(data, 33) if data.size > 34
+    if version >= VERSION_1_1
+      cpu.ei_pending = (data[34] & 0x01) != 0
+      cpu.halted = (data[34] & 0x02) != 0
+    end
+    cpu.wz = read16(data, 35) if version >= VERSION_1_4
   end
 
   private def self.load_spcr(data : Bytes, ula : Spectrum::ULA::ULA48K,
                              mem128k : Spectrum::Memory::Memory128K?) : Nil
+    raise "SZX SPCR chunk is #{data.size} bytes, expected #{SPCR_SIZE}" unless data.size == SPCR_SIZE
     ula.border_color = data[0]
     return unless mem128k
 
@@ -136,6 +166,8 @@ module Spectrum::Snapshot::SzxFile
     page_num, ram = decoded
 
     if mem128k
+      # Pages 8 and above belong to machines with more than 128K of RAM.
+      return if page_num > 7
       0x4000.times { |i| mem128k.write_page(page_num, i.to_u16, ram[i]) }
     elsif mem48k
       # 48K: page 5 → 0x4000, page 2 → 0x8000, page 0 → 0xC000
@@ -149,8 +181,8 @@ module Spectrum::Snapshot::SzxFile
     end
   end
 
-  private def self.load_ay00(data : Bytes, ay : Spectrum::Audio::AY) : Nil
-    return if data.size < 18
+  private def self.load_ay(data : Bytes, ay : Spectrum::Audio::AY) : Nil
+    raise "SZX AY chunk is #{data.size} bytes, expected #{AY_SIZE}" unless data.size == AY_SIZE
     # Load all 16 registers by selecting each and writing
     16.times do |i|
       ay.select_register(i.to_u8)
@@ -211,10 +243,12 @@ module Spectrum::Snapshot::SzxFile
       # overflow in any realistic run, but a raw .to_u32 silently wraps after ~21 minutes at 3.5
       # MHz.)
       write32(chunk, (cpu.tstates % ula.frame_tstates).to_u32)
-      write16(chunk, cpu.wz)                            # offset 33
-      chunk.write_byte(0_u8)                            # offset 35: reserved
-      chunk.write_byte(0_u8)                            # offset 36: reserved
-      chunk.write_byte(cpu.halted? ? 0x02_u8 : 0x00_u8) # offset 37
+      flags = 0_u8
+      flags |= 0x01_u8 if cpu.ei_pending?
+      flags |= 0x02_u8 if cpu.halted?
+      chunk.write_byte(0_u8)  # offset 33: cycles until a held interrupt request ends
+      chunk.write_byte(flags) # offset 34
+      write16(chunk, cpu.wz)  # offset 35
     end
 
     # SPCR chunk: border, port 0x7FFD, port 0x1FFD (+3 only), port 0xFE.
@@ -222,7 +256,8 @@ module Spectrum::Snapshot::SzxFile
       chunk.write_byte(ula.border_color)
       chunk.write_byte(memory128k ? memory128k.port_7ffd : 0_u8)
       chunk.write_byte(spcr_port_1ffd_byte(memory128k))
-      chunk.write_byte(0_u8) # port 0xFE (not tracked separately)
+      chunk.write_byte(0_u8)          # port 0xFE (not tracked separately)
+      chunk.write(Bytes.new(4, 0_u8)) # reserved
     end
 
     # RAMP chunks
@@ -243,17 +278,12 @@ module Spectrum::Snapshot::SzxFile
       end
     end
 
-    # AY00 chunk (128K only)
+    # AY chunk (128K only)
     if ay
-      write_chunk(io, "AY00") do |chunk|
-        chunk.write_byte(0_u8) # flags
-        saved_reg = ay.@selected_register
-        chunk.write_byte(saved_reg) # current register
-        16.times do |i|
-          ay.select_register(i.to_u8)
-          chunk.write_byte(ay.read_register)
-        end
-        ay.select_register(saved_reg) # restore
+      write_chunk(io, AY_CHUNK) do |chunk|
+        chunk.write_byte(0_u8) # flags: no Fuller Box, no Melodik
+        chunk.write_byte(ay.selected_register)
+        16.times { |i| chunk.write_byte(ay.register_value(i)) }
       end
     end
 
@@ -274,17 +304,15 @@ module Spectrum::Snapshot::SzxFile
 
   # --- Helpers ---
 
-  # Maps a model string to the SZX machine ID byte. +2 (gray) is hardware-identical to 128K and
-  # historically saved as MACHINE_128K; preserving that for compatibility with anything that already
-  # produced our SZX files. +2A uses a distinct ID because its paging state needs the extra 0x1FFD
-  # byte that 128K loaders ignore.
+  # Maps a model string to the SZX machine ID byte.
   private def self.machine_id_for(model : String) : UInt8
     case model
-    when "128k", "+2" then MACHINE_128K
-    when "+2A"        then MACHINE_PLUS2A
-    when "+3"         then MACHINE_PLUS3
-    when "pentagon"   then MACHINE_PENTAGON
-    else                   MACHINE_48K
+    when "128k"     then MACHINE_128K
+    when "+2"       then MACHINE_PLUS2
+    when "+2A"      then MACHINE_PLUS2A
+    when "+3"       then MACHINE_PLUS3
+    when "pentagon" then MACHINE_PENTAGON
+    else                 MACHINE_48K
     end
   end
 

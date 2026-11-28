@@ -34,7 +34,7 @@ Pentagon evolved through fifteen years of cloning. The variants relevant
 to emulation:
 
 | Variant                     | Notes                                                                            |
-|-----------------------------|----------------------------------------------------------------------------------|
+| --------------------------- | -------------------------------------------------------------------------------- |
 | **Pentagon 48**             | Rare clone of the 48K. Effectively dead in software. Skip.                       |
 | **Pentagon 128 "classic"**  | 71680 T/frame, no contention, BDI built in. Target of ≥95% of Pentagon software. |
 | Pentagon 128 "2.666 / late" | Few T-state shifts in border timing vs. classic. Toggle, not a separate machine. |
@@ -52,7 +52,7 @@ extensions you can layer on later.
 ## System Overview
 
 | Parameter      | Value                                                |
-|----------------|------------------------------------------------------|
+| -------------- | ---------------------------------------------------- |
 | CPU            | Z80A @ 3,584,000 Hz                                  |
 | RAM            | 128 KB (8 × 16 KB pages, like 128K)                  |
 | ROM            | 32 KB (2 × 16 KB system) + 16 KB TR-DOS overlay      |
@@ -172,7 +172,7 @@ The three Pentagon ROM files live under `assets/resources/roms/pentagon/`
 `assets/resources/roms/spectrum/`):
 
 | ROM file             | Selected when             | Contents                                                                                                         |
-|----------------------|---------------------------|------------------------------------------------------------------------------------------------------------------|
+| -------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `128p-0.rom` (16 KB) | 0x7FFD bit 4 = 0          | Pentagon 128 editor / menu - adds the TR-DOS option to the standard 128K menu                                    |
 | `128p-1.rom` (16 KB) | 0x7FFD bit 4 = 1          | Sinclair 128K's ROM 1 (48K-compatible BASIC). Byte-identical to `128-1.rom`, not to the original 48K's `48.rom`. |
 | `trdos.rom` (16 KB)  | M1-fetch trap (see below) | TR-DOS 5.03 (alternative dump, last byte $FF).                                                                   |
@@ -180,7 +180,7 @@ The three Pentagon ROM files live under `assets/resources/roms/pentagon/`
 ROM provenance, verified against the Sinclair Wiki ROM-images table:
 
 | File         | SHA-1                                      | Identification                        |
-|--------------|--------------------------------------------|---------------------------------------|
+| ------------ | ------------------------------------------ | ------------------------------------- |
 | `128p-0.rom` | `d07fcdeca892ee80494d286ea9ea5bf3928a1aca` | Pentagon 128 ROM 0                    |
 | `128p-1.rom` | `80080644289ed93d71a1103992a154cc9802b2fa` | English 128 ROM 1 (48K BASIC variant) |
 | `trdos.rom`  | `21695e3f2a8f796386ce66eea8a246b0ac44810c` | TR-DOS 5.03 (alternative dump)        |
@@ -201,7 +201,7 @@ breaks every disk-loaded title.
 ### Trigger conditions
 
 | Direction | Condition                                                                                     | Action                                                        |
-|-----------|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| --------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Page-in   | M1 fetch where `0x3D00 ≤ PC ≤ 0x3DFF` **AND** ROM 1 (48K BASIC) is the currently-selected ROM | Slot 0 ← TR-DOS ROM; set `trdos_active = true`                |
 | Page-out  | M1 fetch where `PC ≥ 0x4000` (i.e. execution leaves the ROM area)                             | Slot 0 ← ROM selected by 0x7FFD bit 4; `trdos_active = false` |
 | Page-out  | Write to 0x7FFD selects ROM 0 (bit 4 = 0)                                                     | Slot 0 ← ROM 0; `trdos_active = false`                        |
@@ -210,7 +210,7 @@ TR-DOS publishes **two** entry points, both inside the trap range, and
 both rely on the same M1-fetch mechanism (TR-DOS manual §2, §3.2):
 
 | Address | Decimal | Idiom in BASIC                  | Behavior                                                                     |
-|---------|---------|---------------------------------|------------------------------------------------------------------------------|
+| ------- | ------- | ------------------------------- | ---------------------------------------------------------------------------- |
 | 0x3D00  | 15616   | `RANDOMIZE USR 15616`           | Enter TR-DOS interactively - control stays in TR-DOS, user gets `A>` prompt. |
 | 0x3D03  | 15619   | `RANDOMIZE USR 15619:REM:<cmd>` | Execute one TR-DOS command and return to BASIC.                              |
 
@@ -290,7 +290,7 @@ decoder unconditionally enabled would steal the joystick's address
 space.
 
 | Port | Address bits     | Direction | WD1793 register                                          |
-|------|------------------|-----------|----------------------------------------------------------|
+| ---- | ---------------- | --------- | -------------------------------------------------------- |
 | 0x1F | A7=0, A6=0, A5=0 | R/W       | Status (R) / Command (W)                                 |
 | 0x3F | A7=0, A6=0, A5=1 | R/W       | Track register                                           |
 | 0x5F | A7=0, A6=1, A5=0 | R/W       | Sector register                                          |
@@ -312,7 +312,7 @@ is sufficient.
 ```
 
 | Bits | Field | Meaning                                                                                                                |
-|------|-------|------------------------------------------------------------------------------------------------------------------------|
+| ---- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
 | 0-1  | DRIVE | Drive number (0 = A:, 1 = B:, 2 = C:, 3 = D:). Only A: implemented in this emulator.                                   |
 | 2    | MR    | Master Reset (active **low**): 0 = reset FDC, 1 = run.                                                                 |
 | 3    | HLT   | Head Load Timing input - fed back into FDC's HLT pin.                                                                  |
@@ -324,7 +324,7 @@ is sufficient.
 mirrors):
 
 | Bit | Meaning                                         |
-|-----|-------------------------------------------------|
+| --- | ----------------------------------------------- |
 | 6   | DRQ - mirrors the WD1793 DRQ pin (data request) |
 | 7   | INTRQ - mirrors the WD1793 INTRQ pin            |
 | 0-5 | Float (read as 0 in this emulator)              |
@@ -374,7 +374,7 @@ status-bit semantics.
 ```
 
 | Top nibble | Type | Command         | Flags carried in low nibble                    |
-|------------|------|-----------------|------------------------------------------------|
+| ---------- | ---- | --------------- | ---------------------------------------------- |
 | 0x0        | I    | Restore         | h, V, r1, r0 (head load / verify / step rate)  |
 | 0x1        | I    | Seek            | h, V, r1, r0                                   |
 | 0x2 / 0x3  | I    | Step            | u (update track reg), h, V, r1, r0             |
@@ -388,9 +388,11 @@ status-bit semantics.
 | 0xF        | III  | Write Track     | -, s, e, -, -                                  |
 
 For TR-DOS read access the flag bits are mostly irrelevant - software
-always uses defaults. Our implementation ignores the head-load, step-
-rate, and verify flags; commands complete instantly with the disk
-geometry assumed nominal.
+always uses defaults. Our implementation ignores the head-load and step-
+rate flags and completes commands instantly. It honours the update flag
+of Step, Step-in and Step-out, the verify flag of Type I commands, the
+multiple-sector flag of Read Sector and the condition bits of Force
+Interrupt.
 
 ### Status Register
 
@@ -465,17 +467,42 @@ copy software would need to distinguish the edges.
 ### Commands Implemented
 
 | Type | Command                  | Notes                                                      |
-|------|--------------------------|------------------------------------------------------------|
+| ---- | ------------------------ | ---------------------------------------------------------- |
 | I    | Restore                  | `Track ← 0`. Sets TRACK 0 bit, IRQ.                        |
-| I    | Seek                     | `Track ← DataRegister`. Updates TRACK 0 bit, IRQ.          |
+| I    | Seek                     | `Track ← DataRegister`, head moves there. TRACK 0, IRQ.    |
 | I    | Step                     | Reuses last in/out direction, ±1.                          |
-| I    | Step-in                  | `Track += 1` (saturating). Latches direction.              |
-| I    | Step-out                 | `Track -= 1` (saturating). Latches direction.              |
+| I    | Step-in                  | Head +1 (saturating); the track register follows if u = 1. |
+| I    | Step-out                 | Head -1 (saturating); the track register follows if u = 1. |
 | II   | Read Sector              | Streams 256 bytes through port 0x7F. See DRQ/INTRQ below.  |
-| III  | Read Address             | Returns 6 bytes: C, H, R, N=1, CRC1=0, CRC2=0.             |
+| III  | Read Address             | Returns 6 bytes: C, H, R, N=1, CRC1, CRC2.                 |
 | IV   | Force Interrupt          | Aborts in-flight command; clears BUSY. TR-DOS issues 0xD0. |
 | II   | Write Sector             | Rejected with WRITE PROTECT (read-only build).             |
 | III  | Read Track / Write Track | No-op / WRITE PROTECT.                                     |
+
+The head has a physical position of its own. The track register follows it
+except after a Step, Step-in or Step-out with u = 0. Read Sector finds a
+sector only when the track register equals the cylinder under the head, as
+the ID fields carry that number. TRACK 0 in the Type I status shows the head
+position. With the verify flag set, a Type I command reports SEEK ERROR when
+the cylinder under the head is not on the disk (or there is no disk).
+
+Read Address returns the next sector's ID: the cylinder under the head, the
+side, the sector number, length code 1 and the CRC-16/CCITT of the ID field
+(preset 0xFFFF, over the three A1 sync bytes, the FE address mark and the
+four ID bytes). The sectors come round in number order from 1 to 16; the
+interleave of a real disk is not modelled. The track byte of the ID is copied
+to the sector register. With no disk, or when the cylinder is not on the
+disk, it ends with RECORD NOT FOUND.
+
+Read Sector with the multiple-sector flag (m = 1) goes on with the next
+sector number after each sector and ends with RECORD NOT FOUND when the
+number runs past 16. The sector register then holds 17.
+
+The controller ignores a command written while a transfer is in flight, other
+than Force Interrupt. Force Interrupt raises INTRQ at once for condition bit
+I3, and at the next index pulse for I2 (checked when the status or system
+register is read). I0 and I1 wait for a drive ready transition, which this
+model never has.
 
 ### DRQ / INTRQ semantics
 
@@ -525,10 +552,13 @@ loaders do not check for inter-byte timing, so this is invisible.
   gated p13) are *not* implemented yet - they only become observable
   once commands run in real time instead of completing instantly.
 - **Head-load timing**: HLD/HLT inputs are ignored; head is "always loaded".
-- **Multi-sector reads (m flag)**: silently treated as single-sector.
 - **Deleted-data address marks**: not generated.
-- **CRC**: not computed. Read Address returns 0/0 for CRC bytes; reads
-  never report CRC errors.
+- **CRC errors**: reads never report them; only Read Address computes a CRC.
+- **Sector order on a track**: Read Address returns the sectors in number
+  order, not in the interleave of a real disk.
+- **Drive ready**: the Beta Disk's ready line is the head-load output; the
+  model reports NOT READY only when the drive is empty or another drive is
+  selected.
 - **MR edge semantics**: see "Master Reset behavior" above - we
   collapse both edges into a single reset.
 
@@ -642,32 +672,32 @@ Track 0 sector 9 is the disk descriptor. Its fields start at **byte 225**
 of the 256-byte sector (absolute image offset `0x8E1`). Byte 0 of the
 sector must be zero - TR-DOS checks this as a validity sentinel.
 
-| Byte within sector 9 | Image offset | Size | Field                                                              |
-|----------------------|--------------|------|--------------------------------------------------------------------|
-| 225                  | 0x8E1        | 1    | First free sector within current track (**0-based**, 0-15)        |
-| 226                  | 0x8E2        | 1    | First free logical track (1-based, 1-159 on 80T DS)               |
-| 227                  | 0x8E3        | 1    | Disk type: 0x16 = 80T DS, 0x17 = 80T SS, 0x18 = 40T DS, 0x19 = 40T SS |
-| 228                  | 0x8E4        | 1    | File count (1-128)                                                 |
-| 229-230              | 0x8E5-0x8E6  | 2    | Free sector count (little-endian)                                  |
-| 231                  | 0x8E7        | 1    | **TR-DOS signature byte: 0x10** (required for mount)              |
-| 232-233              | 0x8E8-0x8E9  | 2    | Reserved (zero)                                                    |
-| 234-242              | 0x8EA-0x8F2  | 9    | Password / padding (typically 0x20 spaces)                         |
-| 244                  | 0x8F4        | 1    | Number of deleted files                                            |
-| 245-252              | 0x8F5-0x8FC  | 8    | Volume label (Spectrum charset, space-padded)                      |
-| 253-255              | 0x8FD-0x8FF  | 3    | Reserved (zero)                                                    |
+| Byte within sector 9 | Image offset | Size | Field                                                                 |
+| -------------------- | ------------ | ---- | --------------------------------------------------------------------- |
+| 225                  | 0x8E1        | 1    | First free sector within current track (**0-based**, 0-15)            |
+| 226                  | 0x8E2        | 1    | First free logical track (1-based, 1-159 on 80T DS)                   |
+| 227                  | 0x8E3        | 1    | Disk type: 0x16 = 80T DS, 0x17 = 40T DS, 0x18 = 80T SS, 0x19 = 40T SS |
+| 228                  | 0x8E4        | 1    | File count (1-128)                                                    |
+| 229-230              | 0x8E5-0x8E6  | 2    | Free sector count (little-endian)                                     |
+| 231                  | 0x8E7        | 1    | **TR-DOS signature byte: 0x10** (required for mount)                  |
+| 232-233              | 0x8E8-0x8E9  | 2    | Reserved (zero)                                                       |
+| 234-242              | 0x8EA-0x8F2  | 9    | Password / padding (typically 0x20 spaces)                            |
+| 244                  | 0x8F4        | 1    | Number of deleted files                                               |
+| 245-252              | 0x8F5-0x8FC  | 8    | Volume label (Spectrum charset, space-padded)                         |
+| 253-255              | 0x8FD-0x8FF  | 3    | Reserved (zero)                                                       |
 
 Each catalog entry on a real .trd has the same 16-byte shape used by
 our `.scl`-to-`.trd` conversion:
 
-| Offset | Size | Field                                                            |
-|--------|------|------------------------------------------------------------------|
-| 0      | 8    | Filename                                                         |
-| 8      | 1    | File type                                                        |
-| 9      | 2    | Start address (LE)                                               |
-| 11     | 2    | Length (LE)                                                      |
-| 13     | 1    | Sector count                                                     |
+| Offset | Size | Field                                                                                                         |
+| ------ | ---- | ------------------------------------------------------------------------------------------------------------- |
+| 0      | 8    | Filename                                                                                                      |
+| 8      | 1    | File type                                                                                                     |
+| 9      | 2    | Start address (LE)                                                                                            |
+| 11     | 2    | Length (LE)                                                                                                   |
+| 13     | 1    | Sector count                                                                                                  |
 | 14     | 1    | Starting sector within track (**0-based**, 0-15). TR-DOS adds 1 before writing to the WD1793 sector register. |
-| 15     | 1    | Starting logical track (1-based, 1-159 on 80T DS)               |
+| 15     | 1    | Starting logical track (1-based, 1-159 on 80T DS)                                                             |
 
 A deleted file has its filename's first byte replaced with 0x01; an
 empty catalog slot has filename byte 0 = 0x00.
@@ -726,7 +756,7 @@ Beta Disk v4 supplement that emulator authors should keep in mind:
   #4..#15 free for TR-DOS open files). Each open channel uses 336
   bytes of RAM.
 - **Disk-type byte (offset 0x8E3 in the descriptor)** distinguishes
-  geometries: 0x16 = 80T DS, 0x17 = 80T SS, 0x18 = 40T DS, 0x19 = 40T
+  geometries: 0x16 = 80T DS, 0x17 = 40T DS, 0x18 = 80T SS, 0x19 = 40T
   SS. After `FORMAT`, the descriptor reports 2544 free sectors for
   80T DS, 1264 for 80T SS. These two figures arise from the formula
   *(tracks − 1) × sides × 16*, since track 0 is fully reserved.
@@ -740,17 +770,17 @@ its data phase) the buffer/offset pair.
 
 ## Implementation in This Emulator
 
-| Concern                    | File                                                                        |
-|----------------------------|-----------------------------------------------------------------------------|
-| Machine variant entry      | `src/api/emulator.cr` (case `"pentagon"`)                                   |
-| Memory + TR-DOS trap       | `src/spectrum/memorypentagon.cr`                                            |
-| Frame timing, port routing | `src/spectrum/ulapentagon.cr`                                               |
-| WD1793 emulation           | `src/spectrum/betafdc.cr`                                                   |
-| Sector-level disk          | `src/spectrum/betadisk.cr`                                                  |
-| `.trd` loader              | `src/spectrum/trdfile.cr`                                                   |
-| `.scl` loader              | `src/spectrum/sclfile.cr`                                                   |
-| CPU M1-fetch hook          | `src/z80/cpu.cr` (T2 of M1 cycle)                                           |
-| Memory bus hook decl.      | `src/z80/memory.cr` (`on_m1_fetch`)                                         |
+| Concern                    | File                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| Machine variant entry      | `src/api/emulator.cr` (case `"pentagon"`)                                                   |
+| Memory + TR-DOS trap       | `src/spectrum/memorypentagon.cr`                                                            |
+| Frame timing, port routing | `src/spectrum/ulapentagon.cr`                                                               |
+| WD1793 emulation           | `src/spectrum/betafdc.cr`                                                                   |
+| Sector-level disk          | `src/spectrum/betadisk.cr`                                                                  |
+| `.trd` loader              | `src/spectrum/trdfile.cr`                                                                   |
+| `.scl` loader              | `src/spectrum/sclfile.cr`                                                                   |
+| CPU M1-fetch hook          | `src/z80/cpu.cr` (T2 of M1 cycle)                                                           |
+| Memory bus hook decl.      | `src/z80/memory.cr` (`on_m1_fetch`)                                                         |
 | ROMs                       | `assets/resources/roms/pentagon/128p-{0,1}.rom`, `assets/resources/roms/pentagon/trdos.rom` |
 
 The CPU's `on_m1_fetch` callback defaults to a no-op, so non-Pentagon

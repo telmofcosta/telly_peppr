@@ -2,16 +2,20 @@
 #
 # Where playback *feeds* the CPU recorded `IN` bytes and drives it by a
 # per-frame fetch count, the recorder *observes* a live session: it tees
-# every `IN` the CPU reads (via `RzxRecordTap`) and, at each frame
-# boundary, packages the accumulated bytes with that frame's M1-fetch
-# count into an `RzxFile::Frame`. The emulator captures an SZX image at
-# `start` (the frame-0 boot state) and calls `commit_frame` once per live
-# frame; `to_rzx_bytes` then serialises a complete, replayable recording.
+# every `IN` the CPU reads (via `RzxRecordTap`) and, each time /INT is
+# raised, packages the accumulated bytes with the M1-fetch count since the
+# previous interrupt into an `RzxFile::Frame`. The emulator captures an SZX
+# image at `start` (the frame-0 boot state) and calls `commit_frame` once per
+# live frame; `to_rzx_bytes` then serialises a complete, replayable recording.
 #
 # For a faithful round-trip the session must start from a clean CPU state
 # (fresh boot / hard reset), because the RZX container can only carry the
 # SZX-representable machine state - not the transient flags (Q, EI-pending,
 # /INT latch) the in-memory rewind buffer keeps out of band.
+#
+# A recorder can also start with frames already in it: a branch of a played
+# recording keeps that recording's snapshot, frames and intermissions up to
+# the frame where the user took control, and the live frames follow them.
 
 require "./rzxfile"
 require "./rzx_writer"
@@ -23,8 +27,10 @@ module Spectrum::Rzx
     def initialize(@snapshot : Bytes, @snapshot_ext : String = "SZX",
                    @creator : String = "Telly Peppr",
                    @creator_version : Tuple(UInt16, UInt16) = {0_u16, 0_u16},
-                   @start_tstates : UInt32 = 0_u32)
-      @frames = [] of RzxFile::Frame
+                   @start_tstates : UInt32 = 0_u32,
+                   frames : Array(RzxFile::Frame) = [] of RzxFile::Frame,
+                   @intermissions : Array(RzxFile::Intermission) = [] of RzxFile::Intermission)
+      @frames = frames.dup
       @current_ins = [] of UInt8
     end
 
@@ -35,8 +41,8 @@ module Spectrum::Rzx
     end
 
     # Close the current frame: pair the bytes read since the last commit
-    # with `ic` (the M1 fetches consumed this frame) and start a fresh
-    # frame. The emulator's live `run_frame` supplies `ic`.
+    # with `ic` (the M1 fetches since the previous interrupt) and start a
+    # fresh frame. The emulator's live `run_frame` supplies `ic`.
     def commit_frame(ic : UInt16) : Nil
       @frames << RzxFile::Frame.new(ic, Bytes.new(@current_ins.size) { |i| @current_ins[i] })
       @current_ins.clear
@@ -46,20 +52,27 @@ module Spectrum::Rzx
       @frames.size
     end
 
+    # The bytes read since the last commit: the start of the frame in progress.
+    def pending_ins : Bytes
+      Bytes.new(@current_ins.size) { |i| @current_ins[i] }
+    end
+
     # Drop every frame at or after index `n`, keeping frames [0, n). Used
     # by rewind's truncate-and-branch: after the user rewinds to frame `n`
     # and resumes, the frames they rewound away from are discarded so the
-    # recording follows the new timeline. Also clears any partially
-    # accumulated IN bytes for the current (now-dropped) frame.
-    def truncate(n : Int32) : Nil
+    # recording follows the new timeline. The frame in progress restarts with
+    # *pending*, the bytes already read since the interrupt that opened it.
+    def truncate(n : Int32, pending : Bytes = Bytes.empty) : Nil
       n = n.clamp(0, @frames.size)
       @frames = @frames[0, n]
+      @intermissions = @intermissions.select(&.frame.<(n))
       @current_ins.clear
+      pending.each { |byte| @current_ins << byte }
     end
 
     def to_rzx_bytes : Bytes
       RzxFile.write_to_bytes(@snapshot, @snapshot_ext, @frames,
-        @start_tstates, @creator, @creator_version)
+        @start_tstates, @creator, @creator_version, @intermissions)
     end
   end
 

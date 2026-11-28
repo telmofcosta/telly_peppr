@@ -66,7 +66,7 @@ class Spectrum::Disk::Plus3::Disk
   # Look up a sector by physical track and sector ID. Returns nil when the track is absent or the
   # track has no sector with this ID. The FDC turns nil into a no-data error response.
   def find_sector(cyl : UInt8, head : UInt8, sector_id : UInt8) : Sector?
-    return nil unless track = @tracks[{cyl, head}]?
+    return unless track = @tracks[{cyl, head}]?
     track.sectors.find { |sector| sector.sector_id == sector_id }
   end
 

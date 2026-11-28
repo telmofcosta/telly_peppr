@@ -18,6 +18,8 @@
 # read/write calls to contended addresses automatically apply the
 # appropriate delay from the contention table.
 class Spectrum::Memory::Memory48K < Z80::MemoryBus
+  include Spectrum::Memory::RamMapped
+
   # Size of the ROM region in bytes (16KB).
   ROM_SIZE = 0x4000_u16
 
@@ -85,6 +87,25 @@ class Spectrum::Memory::Memory48K < Z80::MemoryBus
   # ROM is excluded - it never changes.
   def ram_pages : Array(Bytes)
     [@ram]
+  end
+
+  # Reads a byte without firing the debugger read hook.
+  def peek(address : UInt16) : UInt8
+    address < ROM_SIZE ? @rom[address] : @ram[address &- ROM_SIZE]
+  end
+
+  def basic_rom : Bytes
+    @rom
+  end
+
+  def basic_rom_active? : Bool
+    true
+  end
+
+  # Where `address` falls in the RAM pages laid end to end (`ram_pages`), or -1
+  # for ROM.
+  def ram_offset(address : UInt16) : Int32
+    address < ROM_SIZE ? -1 : (address &- ROM_SIZE).to_i
   end
 
   # Contention is NOT applied here - the CPU tick handlers own contention

@@ -60,7 +60,7 @@ module Spectrum::Rewind
     # the newest entry's delta, drop that entry, and return the previous
     # entry's state to restore. Returns nil at the tail (can't go earlier).
     def step_back(pages : Array(Bytes)) : T?
-      return nil if @entries.size <= 1
+      return if @entries.size <= 1
       cur = @entries.pop
       @depth -= 1
       @byte_size -= cur[2]

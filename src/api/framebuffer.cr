@@ -36,8 +36,8 @@ module Api::Framebuffer
   def self.export(ula : Spectrum::ULA::ULA48K, path : String,
                   scale : Int32 = 1,
                   border_mode : Config::BorderMode = Config::BorderMode::None,
-                  blend : Bool = false) : Nil
-    fb = ula.framebuffer
+                  blend : Bool = false, paper : Bytes? = nil) : Nil
+    fb = paper || ula.framebuffer
 
     case border_mode
     in Config::BorderMode::Full
@@ -53,7 +53,7 @@ module Api::Framebuffer
 
       if comp = ula.composite_framebuffer
         # Beam-painter mode: composite already painted, copy direct.
-        source = composite_for_export(ula, comp, blend)
+        source = composite_for_export(ula, comp, blend, paper)
         composite_h.times do |y|
           composite_w.times do |x|
             o = (y * composite_w + x) * 3
@@ -92,7 +92,7 @@ module Api::Framebuffer
       canvas = StumpyPNG::Canvas.new(w, h)
 
       if comp = ula.composite_framebuffer
-        source = composite_for_export(ula, comp, blend)
+        source = composite_for_export(ula, comp, blend, paper)
         src_x0 = bx - HALF_BORDER_X
         src_y0 = by - HALF_BORDER_Y
         HALF_H.times do |y|
@@ -140,7 +140,7 @@ module Api::Framebuffer
         composite_w = dims[:width]
         bx = dims[:border_x]
         by = dims[:border_top]
-        source = composite_for_export(ula, comp, blend)
+        source = composite_for_export(ula, comp, blend, paper)
         SCREEN_H.times do |screen_y|
           SCREEN_W.times do |screen_x|
             o = ((by + screen_y) * composite_w + (bx + screen_x)) * 3
@@ -200,16 +200,44 @@ module Api::Framebuffer
     end
   end
 
+  # Writes an RGB24 picture of `width` x `height`, each pixel `scale` times.
+  def self.export_rgb(rgb : Bytes, width : Int32, height : Int32, path : String, scale : Int32 = 1) : Nil
+    canvas = StumpyPNG::Canvas.new(width * scale, height * scale)
+    height.times do |y|
+      width.times do |x|
+        o = (y * width + x) * 3
+        rgba = StumpyPNG::RGBA.from_rgb8(rgb[o], rgb[o + 1], rgb[o + 2])
+        scale.times do |delta_y|
+          scale.times { |delta_x| canvas[x * scale + delta_x, y * scale + delta_y] = rgba }
+        end
+      end
+    end
+    StumpyPNG.write(canvas, path)
+  end
+
   # If `blend` is true and the ULA has a previous composite of matching size, return a
   # freshly allocated blend; otherwise return `cur` unchanged. The allocation is sized to
   # the active composite, so per-machine geometry just works.
-  private def self.composite_for_export(ula : Spectrum::ULA::ULA48K, cur : Bytes, blend : Bool) : Bytes
-    return cur unless blend
-    prev = ula.previous_composite_framebuffer
-    return cur if prev.nil? || prev.size != cur.size
-    dst = Bytes.new(cur.size)
-    blend_into(cur, prev, dst)
-    dst
+  private def self.composite_for_export(ula : Spectrum::ULA::ULA48K, cur : Bytes, blend : Bool,
+                                        paper : Bytes? = nil) : Bytes
+    result = cur
+    if blend && (prev = ula.previous_composite_framebuffer) && prev.size == cur.size
+      result = Bytes.new(cur.size)
+      blend_into(cur, prev, result)
+    end
+    paper ? overlay_paper(ula, result, paper) : result
+  end
+
+  # Copy of the composite `comp` with its 256x192 paper area replaced by
+  # `paper` (RGB24), keeping the border.
+  def self.overlay_paper(ula : Spectrum::ULA::ULA48K, comp : Bytes, paper : Bytes) : Bytes
+    dims = ula.composite_dims
+    out = comp.dup
+    SCREEN_H.times do |y|
+      dst = ((dims[:border_top] + y) * dims[:width] + dims[:border_x]) * 3
+      out[dst, SCREEN_W * 3].copy_from(paper[y * SCREEN_W * 3, SCREEN_W * 3])
+    end
+    out
   end
 
   # Rasterise the ULA's per-T-state border transitions into a canvas rectangle at byte-cell

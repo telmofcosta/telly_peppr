@@ -2,7 +2,11 @@ version: 2.0
 shards:
   ameba:
     git: https://github.com/crystal-ameba/ameba.git
-    version: 1.6.4
+    version: 1.7.0
+
+  lha:
+    path: shards/lha
+    version: 0.1.0
 
   stumpy_core:
     git: https://github.com/stumpycr/stumpy_core.git

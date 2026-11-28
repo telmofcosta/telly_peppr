@@ -6,6 +6,9 @@
 # frame (status bar, dockspace, all panels, GL swap).
 
 class Gui::App
+  # Unbinds ImGui 1.92's global sampler so per-texture GL_NEAREST/LINEAR is honored.
+  SAMPLER_RESET_CB = ->(_draw_list : Void*, _cmd : Void*) { LibGL.bind_sampler(0_u32, 0_u32) }
+
   # Run one emulated frame, rendering as the beam advances. Returns the
   # updated ULA frame boundary (T-state at which the next frame begins).
   private def run_emulation_frame(cpu : Z80::CPU, ula : Spectrum::ULA::ULA48K,
@@ -18,7 +21,6 @@ class Gui::App
     ula_frame_boundary = cpu.tstates if cpu.tstates < ula_frame_boundary
     # Anchor frame_start at the canonical boundary so the painter row_start is deterministic (no 1T
     # jitter from instruction-crossing-boundary). See `Api::TellyPeppr#run_frame` for the rationale.
-    m1_before = cpu.m1_fetches
     ula.begin_frame(ula_frame_boundary)
     next_frame_at = ula_frame_boundary + frame_tstates
     int_at = next_frame_at - ula.int_assert_offset_t
@@ -26,15 +28,15 @@ class Gui::App
       cpu.step
       ula.render_up_to_tstates(cpu.tstates)
     end
-    cpu.interrupt
+    cpu.assert_int(ula.int_pulse_t)
+    @emu.commit_recording_interrupt
     while cpu.tstates < next_frame_at
       cpu.step
       ula.render_up_to_tstates(cpu.tstates)
     end
-    # Background RZX capture. The tap accumulated this frame's IN bytes; pair
-    # them with the M1-fetch count. This path (not Api::TellyPeppr#run_frame)
-    # is what drives live GUI emulation, so recording must hook in here too.
-    @emu.commit_recording_frame(m1_before)
+    # Background RZX capture. This path (not Api::TellyPeppr#run_frame) is what
+    # drives live GUI emulation, so the rewind capture must hook in here too.
+    @emu.capture_recording_frame
     ula_frame_boundary + frame_tstates
   end
 
@@ -42,11 +44,28 @@ class Gui::App
   # FBO at native 320x240 resolution. ImGui::Image scales it later to
   # fit the Display window's content area, with integer-snap.
   private def render_spectrum_to_composite(ula : Spectrum::ULA::ULA48K, frame_start_ts : Int64) : Nil
-    if comp = ula.composite_framebuffer
-      @renderer.upload_composite(apply_gigascreen(ula, comp).to_unsafe)
+    @emu.spec256_enabled = @panels.spec256_colour?
+    @panels.spec256_available = !@emu.spec256.nil?
+    @emu.ulax_enabled = @panels.ulax_colour?
+    @panels.ulax_available = !@emu.ulax.nil?
+    picture = @emu.ulax_picture
+    if (picture != nil) != @ulax_display
+      @ulax_display = !picture.nil?
+      @renderer.cleanup
+      @renderer = build_renderer_for(ula)
+    end
+    if picture
+      @renderer.upload_composite(picture.to_unsafe)
       return
     end
-    @renderer.upload_inner(ula.framebuffer.to_unsafe)
+    paper = @emu.spec256_paper
+    if comp = ula.composite_framebuffer
+      comp = apply_gigascreen(ula, comp)
+      comp = Api::Framebuffer.overlay_paper(ula, comp, paper) if paper
+      @renderer.upload_composite(comp.to_unsafe)
+      return
+    end
+    @renderer.upload_inner((paper || ula.framebuffer).to_unsafe)
     @renderer.render_composite do
       paint_border_strips(ula, frame_start_ts)
     end
@@ -199,10 +218,20 @@ class Gui::App
     end
   end
 
+  # Re-render at the new window size while a live resize drag is in progress.
+  # The GLFW refresh callback fires inside the OS modal loop; forces a redraw
+  # (bypassing the wall-clock throttle) without advancing the CPU.
+  def render_during_resize : Nil
+    ula = @emu.ula
+    render_if_needed(ula, ula.frame_tstates.to_i64, @emu.ula_frame_boundary,
+      @panels.paused?, force: true)
+  end
+
   private def render_if_needed(ula : Spectrum::ULA::ULA48K, frame_tstates : Int64,
-                               ula_frame_boundary : Int64, paused : Bool) : Nil
+                               ula_frame_boundary : Int64, paused : Bool,
+                               force : Bool = false) : Nil
     now = Time.instant
-    return if (now - @last_render_at) < RENDER_WALL_INTERVAL
+    return if !force && (now - @last_render_at) < RENDER_WALL_INTERVAL
     @last_render_at = now
 
     ula.render_screen unless paused
@@ -229,6 +258,8 @@ class Gui::App
     LibImGui.push_style_color(LibImGui::ImGuiCol_PopupBg, popup_bg)
 
     viewport = LibImGui.get_main_viewport
+    LibImGui.draw_list_add_callback(LibImGui.get_background_draw_list(viewport),
+      SAMPLER_RESET_CB, Pointer(Void).null, LibC::SizeT.new(0))
     @panels.draw_main_menu_bar(@emu)
     @panels.draw_status_bar(@emu, viewport, STATUS_BAR_PX_H.to_f32) unless @panels.full_display?
     dockspace_id = LibImGui.get_id("MainDockSpace".to_unsafe)
@@ -237,7 +268,7 @@ class Gui::App
     LibImGui.dock_space_over_viewport(dockspace_id, viewport,
       dock_flags, Pointer(Void).null)
 
-    @panels.draw_display_window(@emu, @renderer.comp_tex, dockspace_id, @emu.ula.composite_dims)
+    @panels.draw_display_window(@emu, @renderer.comp_tex, dockspace_id, display_dims(@emu.ula))
     @panels.draw_settings_window(@emu, dockspace_id)
     @panels.draw_machine_window(@emu, dockspace_id)
     @panels.draw_storage_window(@emu, dockspace_id)

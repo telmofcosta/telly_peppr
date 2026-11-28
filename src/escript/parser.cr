@@ -102,13 +102,14 @@ module Escript
     getter trace_tape_ear_out : String?
     getter trace_tape_pc_out : String?
     getter stop_at_pcs : Array(UInt16)
+    getter stop_at_pc_save_snapshot : String?
     getter events : Array(Event)
     getter? has_unconditional_stop : Bool
 
     def initialize(@source, @machine,
                    @snapshot_path, @tape_path, @floppy_path, @betadisk_path,
                    @trace_tape, @trace_tape_ear_out, @trace_tape_pc_out,
-                   @stop_at_pcs, @events, @has_unconditional_stop)
+                   @stop_at_pcs, @stop_at_pc_save_snapshot, @events, @has_unconditional_stop)
     end
 
     def frame_tstates : Int64
@@ -134,7 +135,7 @@ module Escript
     # `.rzx` joins the snapshot bucket because loading one boots the
     # embedded snapshot before starting playback - from a script writer's
     # perspective it's the same affordance as `.z80` etc.
-    SNAPSHOT_EXTS = {".z80", ".sna", ".szx", ".rzx"}
+    SNAPSHOT_EXTS = {".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx"}
     TAPE_EXTS     = {".tap", ".tzx"}
     FLOPPY_EXTS   = {".dsk"}
     BETADISK_EXTS = {".trd", ".scl"}
@@ -159,6 +160,9 @@ module Escript
       parse(File.read(path), path, headless)
     end
 
+    # The snapshot formats `stop-at-pc save-snapshot=` can write, picked by the extension of the path.
+    STOP_SNAPSHOT_EXTENSIONS = {".z80", ".sna", ".szx"}
+
     # Mutable parser state. One instance per script.
     private class ParseState
       @machine : String?
@@ -170,6 +174,7 @@ module Escript
       @trace_tape_ear_out : String?
       @trace_tape_pc_out : String?
       @stop_at_pcs = [] of UInt16
+      @stop_at_pc_save_snapshot : String?
       @events = [] of Event
       @last_anchor_tstates = 0_i64
       @last_anchor_seen = false
@@ -189,7 +194,7 @@ module Escript
         Script.new(@source, machine,
           @snapshot_path, @tape_path, @floppy_path, @betadisk_path,
           @trace_tape, @trace_tape_ear_out, @trace_tape_pc_out,
-          @stop_at_pcs, @events, @has_unconditional_stop)
+          @stop_at_pcs, @stop_at_pc_save_snapshot, @events, @has_unconditional_stop)
       end
 
       private def parse_line(line : Lexer::Line) : Nil
@@ -535,8 +540,18 @@ module Escript
 
       private def parse_stop_at_pc(line : Lexer::Line) : Nil
         positional, named = split_args(line)
-        if !named.empty?
-          raise ParseError.new(@source, line.number, "'stop-at-pc' takes no named args")
+        named.each do |k, v|
+          unless k == "save-snapshot"
+            raise ParseError.new(@source, line.number, "'stop-at-pc' unknown named arg #{k.inspect}")
+          end
+          if @stop_at_pc_save_snapshot
+            raise ParseError.new(@source, line.number, "'stop-at-pc' save-snapshot= given more than once")
+          end
+          unless STOP_SNAPSHOT_EXTENSIONS.includes?(File.extname(v).downcase)
+            raise ParseError.new(@source, line.number,
+              "'stop-at-pc' save-snapshot= needs a path ending in .z80, .sna or .szx (got #{v.inspect})")
+          end
+          @stop_at_pc_save_snapshot = v
         end
         if positional.empty?
           raise ParseError.new(@source, line.number, "'stop-at-pc' requires at least one address")

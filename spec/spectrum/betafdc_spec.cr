@@ -36,13 +36,132 @@ describe Spectrum::Disk::Beta::BetaFdc do
     (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_TRACK0).should eq(0)
   end
 
-  it "Step-in increments and Step-out decrements the track" do
+  it "Step-in increments and Step-out decrements the track when the update flag is set" do
+    fdc = Spectrum::Disk::Beta::BetaFdc.new
+    fdc.write_command(0x50_u8) # Step-in, update
+    fdc.write_command(0x50_u8)
+    fdc.track.should eq(2)
+    fdc.write_command(0x70_u8) # Step-out, update
+    fdc.track.should eq(1)
+    fdc.head_cylinder.should eq(1)
+  end
+
+  it "moves only the head, not the track register, on a step without the update flag" do
     fdc = Spectrum::Disk::Beta::BetaFdc.new
     fdc.write_command(0x40_u8) # Step-in
-    fdc.write_command(0x40_u8)
-    fdc.track.should eq(2)
-    fdc.write_command(0x60_u8) # Step-out
-    fdc.track.should eq(1)
+    fdc.write_command(0x20_u8) # Step (same direction)
+    fdc.track.should eq(0)
+    fdc.head_cylinder.should eq(2)
+    # Track 0 status follows the head, not the register.
+    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_TRACK0).should eq(0)
+  end
+
+  it "ignores every command but Force Interrupt while a transfer is in flight" do
+    fdc = Spectrum::Disk::Beta::BetaFdc.new
+    fdc.disk = make_test_disk
+    fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+    fdc.write_command(0x80_u8) # Read Sector
+    fdc.write_command(0x00_u8) # Restore: ignored
+    fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data)
+    fdc.read_data.should eq(0) # still the first byte of the sector
+    fdc.write_command(0xD0_u8)
+    fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
+  end
+
+  it "fails to find a sector when the track register is not the cylinder under the head" do
+    fdc = Spectrum::Disk::Beta::BetaFdc.new
+    fdc.disk = make_test_disk
+    fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+    fdc.write_command(0x40_u8) # Step-in without update: head on 1, register 0
+    fdc.write_command(0x80_u8)
+    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+    fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
+  end
+
+  it "reports a seek error when the verify flag finds no ID on the cylinder" do
+    fdc = Spectrum::Disk::Beta::BetaFdc.new
+    fdc.disk = make_test_disk
+    fdc.write_data(100_u8)
+    fdc.write_command(0x14_u8) # Seek with verify to cylinder 100
+    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_SEEK_ERROR).should_not eq(0)
+    fdc.write_data(10_u8)
+    fdc.write_command(0x14_u8)
+    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_SEEK_ERROR).should eq(0)
+  end
+
+  describe "multiple-sector Read Sector" do
+    it "goes on with the next sectors and ends with record not found past sector 16" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_sector_reg(15_u8)
+      fdc.write_command(0x90_u8) # Read Sector, m = 1
+      fdc.read_data.should eq(0)
+      fdc.read_data.should eq(0)
+      fdc.read_data.should eq(15) # sector 15
+      253.times { fdc.read_data }
+      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data) # on to sector 16
+      fdc.read_data.should eq(0)
+      fdc.read_data.should eq(0)
+      fdc.read_data.should eq(16)
+      253.times { fdc.read_data }
+      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
+      (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+      fdc.sector.should eq(17)
+    end
+  end
+
+  describe "Read Address" do
+    it "returns the ID of each sector in turn with its CRC and copies the track to the sector register" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_data(7_u8)
+      fdc.write_command(0x10_u8) # Seek to 7
+      ids = [] of Array(UInt8)
+      2.times do
+        fdc.write_command(0xC0_u8)
+        ids << Array(UInt8).new(6) { fdc.read_data }
+      end
+      ids[0][0, 4].should eq([7_u8, 0_u8, 1_u8, 1_u8])
+      ids[1][0, 4].should eq([7_u8, 0_u8, 2_u8, 1_u8])
+      fdc.sector.should eq(7)
+      # CRC-16/CCITT over A1 A1 A1 FE 07 00 01 01.
+      crc = 0xFFFF_u16
+      {0xA1_u8, 0xA1_u8, 0xA1_u8, 0xFE_u8, 7_u8, 0_u8, 1_u8, 1_u8}.each do |byte|
+        crc ^= byte.to_u16 << 8
+        8.times { crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021_u16 : crc << 1 }
+      end
+      ids[0][4, 2].should eq([(crc >> 8).to_u8, (crc & 0xFF).to_u8])
+    end
+
+    it "reports record not found beyond the last cylinder of the disk" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_data(100_u8)
+      fdc.write_command(0x10_u8)
+      fdc.write_command(0xC0_u8)
+      (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+    end
+  end
+
+  describe "Force Interrupt conditions" do
+    it "raises INTRQ at once only for the immediate condition" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.write_command(0xD1_u8)
+      (fdc.read_system & 0x80).should eq(0)
+      fdc.write_command(0xD8_u8)
+      (fdc.read_system & 0x80).should_not eq(0)
+    end
+
+    it "raises INTRQ at the next index pulse for the index condition" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      rot = Spectrum::Disk::Beta::BetaFdc::INDEX_ROTATION_TSTATES
+      pulse = Spectrum::Disk::Beta::BetaFdc::INDEX_PULSE_TSTATES
+      fdc.write_command(0xD4_u8)
+      (fdc.read_system(pulse + 10).to_i & 0x80).should eq(0)
+      (fdc.read_system(rot + 1).to_i & 0x80).should_not eq(0)
+    end
   end
 
   it "Read Sector with no disk reports NOT READY" do
@@ -235,25 +354,76 @@ describe Spectrum::Disk::Beta::BetaDisk do
   end
 end
 
+# A TRD image of `size` bytes with a TR-DOS descriptor of the given disk type.
+private def trd_bytes(size : Int32, type : UInt8 = 0x16_u8) : Bytes
+  raw = Bytes.new(size, 0_u8)
+  raw[0x8E3] = type
+  raw[0x8E7] = 0x10_u8
+  raw
+end
+
 describe Spectrum::Disk::Beta::TrdFile do
   it "loads a short .trd and zero-pads to 640 KB" do
     path = File.tempname("disk", ".trd")
-    File.write(path, Bytes.new(1024, 0xAB_u8))
+    raw = trd_bytes(3000)
+    raw[0] = 0xAB_u8
+    raw[2999] = 0xCD_u8
+    File.write(path, raw)
     begin
       disk = Spectrum::Disk::Beta::TrdFile.load(path)
       disk.image.size.should eq(Spectrum::Disk::Beta::BetaDisk::IMAGE_SIZE)
       disk.cylinders.should eq(80)
       disk.image[0].should eq(0xAB)
-      disk.image[1023].should eq(0xAB)
-      disk.image[1024].should eq(0x00)
+      disk.image[2999].should eq(0xCD)
+      disk.image[3000].should eq(0x00)
     ensure
       File.delete(path)
     end
   end
 
+  it "reads the geometry from the disk type byte" do
+    {0x16_u8 => {2, 80}, 0x17_u8 => {2, 40}, 0x18_u8 => {1, 80}, 0x19_u8 => {1, 40}}.each do |type, geometry|
+      path = File.tempname("disk", ".trd")
+      File.write(path, trd_bytes(4096, type))
+      begin
+        disk = Spectrum::Disk::Beta::TrdFile.load(path)
+        {disk.sides, disk.cylinders}.should eq(geometry)
+        disk.image.size.should eq(geometry[0] * geometry[1] * 4096)
+      ensure
+        File.delete(path)
+      end
+    end
+  end
+
+  it "lays the tracks of a single-sided image one after the other" do
+    raw = trd_bytes(80 * 4096, 0x18_u8)
+    raw[4096 * 3 + 256 * 4] = 0x5A_u8 # cylinder 3, sector 5
+    path = File.tempname("disk", ".trd")
+    File.write(path, raw)
+    begin
+      disk = Spectrum::Disk::Beta::TrdFile.load(path)
+      disk.read_sector(3, 0, 5)[0].should eq(0x5A_u8)
+      expect_raises(ArgumentError, /out-of-range/) { disk.read_sector(3, 1, 5) }
+    ensure
+      File.delete(path)
+    end
+  end
+
+  it "rejects a file that is not a TR-DOS disk" do
+    {Bytes.new(640 * 1024, 0_u8), trd_bytes(640 * 1024, 0x15_u8), Bytes.new(1024, 0xAB_u8)}.each do |raw|
+      path = File.tempname("disk", ".trd")
+      File.write(path, raw)
+      begin
+        expect_raises(ArgumentError, /not a TR-DOS disk/) { Spectrum::Disk::Beta::TrdFile.load(path) }
+      ensure
+        File.delete(path)
+      end
+    end
+  end
+
   it "loads an 81-cylinder .trd without truncating the extra track" do
     track_pair = Spectrum::Disk::Beta::BetaDisk::SIDES * Spectrum::Disk::Beta::BetaDisk::TRACK_SIZE
-    raw = Bytes.new(81 * track_pair, 0_u8)
+    raw = trd_bytes(81 * track_pair)
     # Plant a marker in cylinder 80 (the extra cyl) sector 1 side 0.
     raw[Spectrum::Disk::Beta::BetaDisk.offset(80, 0, 1)] = 0xC5_u8
     raw[Spectrum::Disk::Beta::BetaDisk.offset(80, 0, 1) + 1] = 0xA7_u8
@@ -274,7 +444,7 @@ describe Spectrum::Disk::Beta::TrdFile do
 
   it "rejects .trd files larger than MAX_IMAGE_SIZE" do
     path = File.tempname("disk", ".trd")
-    File.write(path, Bytes.new(Spectrum::Disk::Beta::BetaDisk::MAX_IMAGE_SIZE + 1, 0_u8))
+    File.write(path, trd_bytes(Spectrum::Disk::Beta::BetaDisk::MAX_IMAGE_SIZE + 1))
     begin
       expect_raises(ArgumentError, /too large/) { Spectrum::Disk::Beta::TrdFile.load(path) }
     ensure

@@ -21,8 +21,10 @@ the format definition: every loader has to do this, regardless of platform.
 | 9 + N × 14 | variable | Concatenated file data (each file padded to a multiple of 256 bytes) |
 | end        | 4        | Optional CRC32 checksum (big-endian, usually unchecked)              |
 
-Files with a file count of 0 or > 128 are rejected. Files shorter than
-`9 + N × 14 + sum(sector_count × 256)` are rejected as truncated.
+Files with a file count of 0 or > 128 are rejected, and so are files that end
+inside the headers. A file that ends inside the file data is still loaded: the
+data that is missing stays zero and the catalog lists every file, as
+libspectrum and ZEsarUX both load it.
 
 ## Per-File Header (14 bytes)
 

@@ -23,13 +23,25 @@ module Spectrum::Rzx
       int_active : Bool,
       int_expire_t : Int64
 
+    # The Spec256 or ULAX state at a capture, which no snapshot format
+    # carries. `spec256` and `ulax` are the loaded colour the capture belongs
+    # to. `memory` is their colour memory and video memory, deflated; `planes`
+    # and `machine` are the registers that go with them.
+    record Colour,
+      spec256 : Spectrum::Spec256::State?,
+      ulax : Spectrum::Ulax::State?,
+      memory : Bytes,
+      planes : Array(Spectrum::Spec256::PlaneState)?,
+      machine : Spectrum::Ulax::PointMachine::Saved?
+
     record Snapshot,
       frame_index : Int32,
       szx_bytes : Bytes,
       ula_frame_boundary : Int64,
       cpu_tstates : Int64,
       m1_fetches : UInt64,
-      cpu_extras : CpuExtras
+      cpu_extras : CpuExtras,
+      colour : Colour? = nil
 
     getter snapshots : Array(Snapshot)
 
@@ -52,7 +64,7 @@ module Spectrum::Rzx
     # Returns the latest snapshot whose `frame_index` is <= `target`, or
     # nil when no such snapshot exists (target is before the first capture).
     def nearest_at_or_before(target : Int32) : Snapshot?
-      return nil if @snapshots.empty?
+      return if @snapshots.empty?
       # Binary search: rightmost snapshot with frame_index <= target.
       lo = 0
       hi = @snapshots.size - 1

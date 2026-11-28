@@ -277,7 +277,7 @@ describe Spectrum::Tape::TzxFile do
   describe "unknown blocks" do
     it "skips unknown blocks with ID >= 0x20 using General Extension Rule" do
       block = Array(UInt8).new
-      block << 0x40_u8  # unknown block ID >= 0x20
+      block << 0x50_u8  # unknown block ID >= 0x20
       write32(block, 3) # block length = 3 bytes
       block << 0xAA_u8  # 3 bytes of body
       block << 0xBB_u8
@@ -285,6 +285,174 @@ describe Spectrum::Tape::TzxFile do
 
       with_tzx(block) do |tape|
         tape.pulses.size.should eq(0) # skipped, no pulses
+      end
+    end
+  end
+
+  describe "block framing and flow" do
+    # Block builders: a Pure Tone of one pulse, and a general 4-byte-length block.
+    tone = ->(length : Int32) do
+      block = [0x12_u8]
+      write16(block, length)
+      write16(block, 1)
+      block
+    end
+
+    it "frames Jump, Call, Return, Select, Emulation Info and Snapshot by their own fields" do
+      block = Array(UInt8).new
+      block << 0x34_u8
+      8.times { block << 0_u8 }
+      block << 0x40_u8 # Snapshot: type byte, 3-byte length, data
+      block << 0_u8
+      write24(block, 2)
+      block << 0xAA_u8 << 0xBB_u8
+      block << 0x28_u8 # Select: 2-byte length, count, then entries
+      write16(block, 4)
+      block << 1_u8
+      write16(block, 0)
+      block << 0_u8
+      block.concat(tone.call(700))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([700_i64])
+      end
+    end
+
+    it "frames the blocks with a 4-byte length that are not played" do
+      block = Array(UInt8).new
+      {0x16_u8, 0x17_u8, 0x18_u8, 0x19_u8}.each do |id|
+        block << id
+        write32(block, 2)
+        block << 0xAA_u8 << 0xBB_u8
+      end
+      block.concat(tone.call(710))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([710_i64])
+        tape.events.count(&.kind.unsupported?).should eq(4)
+      end
+    end
+
+    it "follows a Jump over the blocks it skips" do
+      block = Array(UInt8).new
+      block << 0x23_u8
+      write16(block, 3)
+      block.concat(tone.call(100)) # skipped
+      block.concat(tone.call(200)) # skipped
+      block.concat(tone.call(300))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([300_i64])
+      end
+    end
+
+    it "follows a backward Jump and stops after the blocks it may play" do
+      block = Array(UInt8).new
+      block << 0x23_u8
+      write16(block, 0) # Jump 0 never ends: the tape stops here
+      block.concat(tone.call(100))
+
+      with_tzx(block) do |tape|
+        tape.pulses.size.should eq(0)
+      end
+    end
+
+    it "plays a Call Sequence and returns to the block after the call" do
+      block = Array(UInt8).new
+      block << 0x26_u8 # Call, one sequence, 3 blocks on
+      write16(block, 1)
+      write16(block, 3)
+      block.concat(tone.call(100)) # played after the sequence returns
+      block << 0x23_u8             # then jump past the sequence
+      write16(block, 3)
+      block.concat(tone.call(200)) # the called sequence
+      block << 0x27_u8             # Return
+      block.concat(tone.call(300))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([200_i64, 100_i64, 300_i64])
+      end
+    end
+
+    it "plays on with the next block after a Select" do
+      block = Array(UInt8).new
+      block << 0x28_u8
+      write16(block, 9)
+      block << 2_u8
+      write16(block, 0)
+      block << 1_u8 << 'A'.ord.to_u8
+      write16(block, 1)
+      block << 1_u8 << 'B'.ord.to_u8
+      block.concat(tone.call(400))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([400_i64])
+      end
+    end
+
+    it "plays an empty Standard Speed block with the header pilot and goes on" do
+      block = [0x10_u8]
+      write16(block, 0)
+      write16(block, 0)
+      block.concat(tone.call(500))
+
+      with_tzx(block) do |tape|
+        tape.pulses.size.should eq(8063 + 2 + 1)
+        tape.pulses.last.should eq(500_i64)
+      end
+    end
+
+    it "reads used bits of 0 as no bits in the last byte and values above 8 as 8" do
+      {0 => 0, 9 => 16, 8 => 16}.each do |used_bits, expected_pulses|
+        block = [0x14_u8]
+        write16(block, 800)
+        write16(block, 1600)
+        block << used_bits.to_u8
+        write16(block, 0)
+        write24(block, 1)
+        block << 0xFF_u8
+
+        with_tzx(block) do |tape|
+          tape.pulses.size.should eq(expected_pulses)
+        end
+      end
+    end
+
+    it "gives a Direct Recording run the level of its samples" do
+      block = [0x15_u8]
+      write16(block, 100)
+      write16(block, 0)
+      block << 8_u8
+      write24(block, 1)
+      block << 0b0011_1100_u8
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([200_i64, 400_i64, 200_i64])
+        tape.pulse_levels.should eq([false, true, false])
+      end
+    end
+
+    it "walks the Archive Info strings, not its length field" do
+      block = [0x32_u8]
+      write16(block, 0x7FFF) # wrong length
+      block << 1_u8
+      block << 0x00_u8 << 2_u8 << 'H'.ord.to_u8 << 'i'.ord.to_u8
+      block.concat(tone.call(600))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([600_i64])
+        tape.events.any?(&.kind.archive_info?).should be_true
+      end
+    end
+
+    it "stops at a block length that does not fit instead of moving backwards" do
+      block = tone.call(100)
+      block << 0x50_u8
+      write32(block, -1)
+      block.concat(tone.call(200))
+
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([100_i64])
       end
     end
   end

@@ -21,9 +21,10 @@ routines and also used by TZX block type 0x10.
   2+N-1   1     XOR checksum (XOR of bytes 2 through 2+N-2 inclusive)
 ```
 
-Blocks repeat sequentially until end of file. A block with `N = 0` is
-treated as end-of-tape. Truncated blocks (where `pos + N > file_size`) are
-also treated as end-of-tape.
+Blocks repeat sequentially until end of file. A block with `N = 0` is a block
+like any other: it plays the header pilot, the sync pulses and the pause, and
+the tape goes on. A truncated block (where `pos + N > file_size`) is treated as
+end-of-tape.
 
 ## Flag Byte Convention
 
@@ -33,6 +34,8 @@ The first byte of each block (the flag byte) determines the pilot tone length:
 | ---------- | ------------ | ------------ |
 | 0-127      | Header block | 8,063        |
 | 128-255    | Data block   | 3,223        |
+
+A block with no flag byte (`N = 0`) uses the header pilot.
 
 ### Standard Header Layout (flag = 0x00, N = 19 bytes)
 

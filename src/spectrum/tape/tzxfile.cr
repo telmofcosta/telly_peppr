@@ -16,6 +16,10 @@
 #   0x22 - Group End (no body, skipped)
 #   0x24 - Loop Start
 #   0x25 - Loop End
+#   0x23 - Jump to Block
+#   0x26 - Call Sequence
+#   0x27 - Return from Sequence
+#   0x28 - Select Block (plays on with the next block)
 #   0x2A - Stop the Tape if in 48K mode
 #   0x2B - Set Signal Level
 #   0x30 - Text Description (metadata, emitted as a UI row)
@@ -25,8 +29,9 @@
 #   0x35 - Custom Info Block (metadata, emitted as a UI row)
 #   0x5A - Glue Block (concatenation marker, skipped)
 #
-# Unknown blocks with IDs >= 0x20 use the General Extension Rule (first 4
-# bytes after the ID are the block length) and are skipped safely.
+# Blocks 0x16-0x19, 0x34 and 0x40 are framed and not played. Unknown blocks with
+# IDs >= 0x20 use the General Extension Rule (first 4 bytes after the ID are the
+# block length) and are skipped safely.
 #
 # See assets/docs/TZX File Format.html for the full specification.
 module Spectrum::Tape::TzxFile
@@ -44,6 +49,20 @@ module Spectrum::Tape::TzxFile
 
   # Spectrum clock speed for converting milliseconds to T-states.
   CLOCK_HZ = 3_500_000
+
+  # Most blocks one load plays: stops a Jump or a Loop that never ends.
+  MAX_BLOCKS_PLAYED = 1_000_000
+
+  # One Call Sequence block being played: the block that made the call, the
+  # relative offsets of the sequences it calls and the one running now.
+  private class CallFrame
+    getter call_index : Int32
+    getter offsets : Array(Int32)
+    property step : Int32 = 0
+
+    def initialize(@call_index, @offsets)
+    end
+  end
 
   # Loads a TZX file and returns a `Spectrum::Tape::Cassette` with all pulses.
   #
@@ -63,11 +82,12 @@ module Spectrum::Tape::TzxFile
     end
 
     tape = Spectrum::Tape::Cassette.new
-    pos = 10 # skip past header (8 signature + 2 version bytes)
+    starts = block_starts(data)
 
-    # Loop state for block 0x24/0x25.
-    loop_start_pos = 0
+    # Loop state for block 0x24/0x25 and the stack of Call blocks (0x26/0x27).
+    loop_start_index = 0
     loop_count = 0
+    calls = [] of CallFrame
 
     # Loader name detected from metadata (Group Start, Archive Info, Text
     # Description). Persists across blocks as a fallback when block-data
@@ -75,25 +95,30 @@ module Spectrum::Tape::TzxFile
     metadata_loader : String? = nil
 
     begin
-      while pos < data.size
+      index = 0
+      played = 0
+      while index < starts.size && played < MAX_BLOCKS_PLAYED
+        pos = starts[index]
         block_id = data[pos]
         pos += 1
+        next_index = index + 1
+        played += 1
 
         case block_id
         when 0x10
-          pos = parse_standard_speed(data, pos, tape, metadata_loader)
+          parse_standard_speed(data, pos, tape, metadata_loader)
         when 0x11
-          pos = parse_turbo_speed(data, pos, tape, metadata_loader)
+          parse_turbo_speed(data, pos, tape, metadata_loader)
         when 0x12
-          pos = parse_pure_tone(data, pos, tape)
+          parse_pure_tone(data, pos, tape)
         when 0x13
-          pos = parse_pulse_sequence(data, pos, tape)
+          parse_pulse_sequence(data, pos, tape)
         when 0x14
-          pos = parse_pure_data(data, pos, tape, metadata_loader)
+          parse_pure_data(data, pos, tape, metadata_loader)
         when 0x15
-          pos = parse_direct_recording(data, pos, tape)
+          parse_direct_recording(data, pos, tape)
         when 0x20
-          pos = parse_pause(data, pos, tape)
+          parse_pause(data, pos, tape)
         when 0x21
           # Group Start - extract group name and check for loader fingerprints. SpeedLock and other
           # commercial loaders often label their code with group names like "SpeedLock 4 Block 1".
@@ -107,7 +132,6 @@ module Spectrum::Tape::TzxFile
           end
           tape.add_event(Spectrum::Tape::Event.new(
             :group_start, "Group Start", group_name, tape.pulses.size))
-          pos += 1 + name_len
         when 0x22
           # Group End - no body.
           tape.add_event(Spectrum::Tape::Event.new(
@@ -117,10 +141,9 @@ module Spectrum::Tape::TzxFile
           ensure_bytes(data, pos, 2)
           iterations = read16(data, pos)
           loop_count = iterations - 1 # first iteration is the current pass
-          loop_start_pos = pos + 2
+          loop_start_index = index + 1
           tape.add_event(Spectrum::Tape::Event.new(
             :loop_start, "Loop Start", "#{iterations} iterations", tape.pulses.size))
-          pos += 2
         when 0x25
           # Loop End - jump back if iterations remain.
           if loop_count == 0
@@ -131,12 +154,58 @@ module Spectrum::Tape::TzxFile
           end
           if loop_count > 0
             loop_count -= 1
-            pos = loop_start_pos
+            next_index = loop_start_index
           end
+        when 0x23
+          # Jump to Block - signed relative offset in blocks. Offset 0 would loop forever.
+          ensure_bytes(data, pos, 2)
+          offset = read_signed16(data, pos)
+          tape.add_event(Spectrum::Tape::Event.new(
+            :jump, "Jump", "to block #{offset >= 0 ? "+" : ""}#{offset}", tape.pulses.size))
+          break if offset == 0
+          next_index = index + offset
+        when 0x26
+          # Call Sequence - runs the blocks at each relative offset in turn; Return ends one of them.
+          ensure_bytes(data, pos, 2)
+          count = read16(data, pos)
+          ensure_bytes(data, pos + 2, count * 2)
+          offsets = Array(Int32).new(count) { |i| read_signed16(data, pos + 2 + i * 2) }
+          tape.add_event(Spectrum::Tape::Event.new(
+            :call, "Call Sequence", "#{count} calls", tape.pulses.size))
+          unless offsets.empty?
+            calls << CallFrame.new(index, offsets)
+            next_index = index + offsets[0]
+          end
+        when 0x27
+          # Return from Sequence - on to the next call of the sequence, or after the Call block.
+          tape.add_event(Spectrum::Tape::Event.new(
+            :return, "Return", "", tape.pulses.size))
+          if frame = calls.last?
+            frame.step += 1
+            if frame.step < frame.offsets.size
+              next_index = frame.call_index + frame.offsets[frame.step]
+            else
+              calls.pop
+              next_index = frame.call_index + 1
+            end
+          end
+        when 0x28
+          # Select Block - the choice is the player's, so the tape plays on with the next block.
+          ensure_bytes(data, pos, 3)
+          tape.add_event(Spectrum::Tape::Event.new(
+            :select, "Select Block", "#{data[pos + 2]} choices, plays on with the next block",
+            tape.pulses.size))
+        when 0x16, 0x17, 0x18, 0x19
+          # C64 ROM / turbo data, CSW recording, Generalized Data: framed, not played.
+          tape.add_event(Spectrum::Tape::Event.new(
+            :unsupported, "Not played", "block 0x#{block_id.to_s(16)}", tape.pulses.size))
+        when 0x34, 0x40
+          # Emulation Info and Snapshot: obsolete blocks, framed and ignored.
+          tape.add_event(Spectrum::Tape::Event.new(
+            :unsupported, "Not played", "block 0x#{block_id.to_s(16)}", tape.pulses.size))
         when 0x2A
           # Stop the Tape if in 48K mode - 4-byte block length (always 0).
           ensure_bytes(data, pos, 4)
-          pos += 4
           pulse_start_2a = tape.pulses.size
           # Only emit the stop sentinel on a true 48K machine; on 128K/+2/+2A/+3
           # the block is a no-op (the UI event is still recorded for visibility).
@@ -153,7 +222,6 @@ module Spectrum::Tape::TzxFile
           tape.add_event(Spectrum::Tape::Event.new(
             :signal_level, "Set Signal Level", level ? "high" : "low",
             tape.pulses.size))
-          pos += 5
         when 0x30
           # Text Description - scan for loader fingerprints AND emit as row.
           ensure_bytes(data, pos, 1)
@@ -165,7 +233,6 @@ module Spectrum::Tape::TzxFile
             tape.add_event(Spectrum::Tape::Event.new(
               :text_description, "Comment", text.strip, tape.pulses.size))
           end
-          pos += 1 + text_len
         when 0x31
           # Message Block - scan message text for loader fingerprints AND emit.
           ensure_bytes(data, pos, 2)
@@ -179,16 +246,14 @@ module Spectrum::Tape::TzxFile
               :message_block, "Message",
               "(#{display_time}s) #{text.strip}", tape.pulses.size))
           end
-          pos += 2 + msg_len
         when 0x32
           # Archive Info - emit one row per field, mapping field types to human-readable labels. Still
           # extracts field 0x07 / 0xFF for loader fingerprinting as before.
+          # The strings are walked one by one; the block's own length field is not used.
           ensure_bytes(data, pos, 3)
-          block_len = read16(data, pos)
           num_strings = data[pos + 2].to_i
           inner_pos = pos + 3
           num_strings.times do
-            break if inner_pos + 2 > pos + 2 + block_len
             field_type = data[inner_pos]
             field_len = data[inner_pos + 1]
             if field_len > 0
@@ -209,7 +274,6 @@ module Spectrum::Tape::TzxFile
             end
             inner_pos += 2 + field_len
           end
-          pos += 2 + block_len
         when 0x33
           # Hardware Type - list which machines / extensions the tape uses.
           ensure_bytes(data, pos, 1)
@@ -226,7 +290,6 @@ module Spectrum::Tape::TzxFile
               "info=#{hardware_info_label(info)}",
               tape.pulses.size))
           end
-          pos += 1 + num * 3
         when 0x35
           # Custom Info Block - 16-byte identifier + length-prefixed payload.
           ensure_bytes(data, pos, 20)
@@ -235,21 +298,16 @@ module Spectrum::Tape::TzxFile
           tape.add_event(Spectrum::Tape::Event.new(
             :custom_info, "Custom Info",
             "#{ident} (#{block_len} bytes)", tape.pulses.size))
-          pos += 20 + block_len
         when 0x5A
           # Glue Block - 9 bytes (signature repeat), skip.
           ensure_bytes(data, pos, 9)
-          pos += 9
         else
-          # Unknown block - use General Extension Rule for IDs >= 0x20.
-          if block_id >= 0x20
-            ensure_bytes(data, pos, 4)
-            block_len = read32(data, pos)
-            pos += 4 + block_len
-          else
-            raise ArgumentError.new("Unknown TZX block ID 0x#{block_id.to_s(16).rjust(2, '0')}")
-          end
+          # Unknown block, skipped by the General Extension Rule.
+          tape.add_event(Spectrum::Tape::Event.new(
+            :unsupported, "Not played", "unknown block 0x#{block_id.to_s(16)}", tape.pulses.size))
         end
+        index = next_index
+        break if index < 0
       end
     rescue IndexError | ArgumentError
       # A malformed or truncated block stops parsing here; every block decoded
@@ -259,10 +317,103 @@ module Spectrum::Tape::TzxFile
     tape
   end
 
+  # Offsets in *data* of the blocks that can be read whole, in file order. The
+  # list ends at the first block that is malformed or runs past the end of the
+  # file, so every block before it still loads.
+  private def self.block_starts(data : Bytes) : Array(Int32)
+    starts = [] of Int32
+    pos = 10 # past the header (8 signature + 2 version bytes)
+    begin
+      while pos < data.size
+        size = block_size(data, pos + 1, data[pos])
+        break if pos + 1 + size > data.size
+        starts << pos
+        pos += 1 + size
+      end
+    rescue IndexError | ArgumentError
+    end
+    starts
+  end
+
+  # Blocks whose size after the id never varies.
+  FIXED_BLOCK_SIZES = {
+    0x12_u8 => 4, 0x20_u8 => 2, 0x22_u8 => 0, 0x23_u8 => 2, 0x24_u8 => 2, 0x25_u8 => 0,
+    0x27_u8 => 0, 0x2A_u8 => 4, 0x2B_u8 => 5, 0x34_u8 => 8, 0x5A_u8 => 9,
+  }
+
+  # Bytes after the block id that block *id* occupies, read from the block's own
+  # fields.
+  private def self.block_size(data : Bytes, pos : Int32, id : UInt8) : Int32
+    FIXED_BLOCK_SIZES[id]? || data_block_size(data, pos, id) || text_block_size(data, pos, id) ||
+      length_block_size(data, pos, id)
+  end
+
+  # Data blocks 0x10-0x15, which end in a data length.
+  private def self.data_block_size(data : Bytes, pos : Int32, id : UInt8) : Int32?
+    case id
+    when 0x10 then 4 + read16_at(data, pos + 2)
+    when 0x11 then 0x12 + read24_at(data, pos + 0x0F)
+    when 0x13 then 1 + data[pos].to_i32 * 2
+    when 0x14 then 0x0A + read24_at(data, pos + 0x07)
+    when 0x15 then 8 + read24_at(data, pos + 0x05)
+    end
+  end
+
+  # Blocks with their own counts: groups, calls, selections and descriptions.
+  private def self.text_block_size(data : Bytes, pos : Int32, id : UInt8) : Int32?
+    case id
+    when 0x21, 0x30 then 1 + data[pos].to_i32
+    when 0x26       then 2 + read16_at(data, pos) * 2
+    when 0x28       then 2 + read16_at(data, pos)
+    when 0x31       then 2 + data[pos + 1].to_i32
+    when 0x32       then archive_info_size(data, pos)
+    when 0x33       then 1 + data[pos].to_i32 * 3
+    end
+  end
+
+  # Blocks that start with a length: 0x16-0x19, Custom Info, Snapshot and the
+  # blocks that follow the General Extension Rule.
+  private def self.length_block_size(data : Bytes, pos : Int32, id : UInt8) : Int32
+    case id
+    when 0x35 then 20 + read32(data, pos + 16)
+    when 0x40 then 4 + read24_at(data, pos + 1)
+    when 0x16, 0x17, 0x18, 0x19
+      4 + read32(data, pos)
+    else
+      raise ArgumentError.new("Unknown TZX block ID 0x#{id.to_s(16).rjust(2, '0')}") if id < 0x20
+      4 + read32(data, pos) # General Extension Rule: a 4-byte length follows the id
+    end
+  end
+
+  # Archive Info is walked string by string; its own length field is not used.
+  private def self.archive_info_size(data : Bytes, pos : Int32) : Int32
+    cursor = pos + 3
+    data[pos + 2].times do
+      cursor += 2 + data[cursor + 1]
+    end
+    cursor - pos
+  end
+
+  private def self.read16_at(data : Bytes, offset : Int32) : Int32
+    ensure_bytes(data, offset, 2)
+    read16(data, offset)
+  end
+
+  private def self.read24_at(data : Bytes, offset : Int32) : Int32
+    ensure_bytes(data, offset, 3)
+    read24(data, offset)
+  end
+
+  # Reads a little-endian signed 16-bit value.
+  private def self.read_signed16(data : Bytes, offset : Int32) : Int32
+    value = read16(data, offset)
+    value >= 0x8000 ? value - 0x10000 : value
+  end
+
   # Parses a Standard Speed Data Block (ID 0x10).
   #
   # Uses fixed ROM timing. The pilot tone length depends on the flag byte:
-  # 8063 pulses for headers (flag < 128), 3223 for data blocks.
+  # 8063 pulses for headers (flag < 128, or an empty block), 3223 for data blocks.
   private def self.parse_standard_speed(data : Bytes, pos : Int32, tape : Spectrum::Tape::Cassette,
                                         archive_loader : String?) : Int32
     ensure_bytes(data, pos, 4)
@@ -274,7 +425,7 @@ module Spectrum::Tape::TzxFile
     pulse_start = tape.pulses.size
 
     # Pilot tone - count depends on flag byte.
-    pilot_count = block_data[0] < 128 ? HEADER_PILOTS : DATA_PILOTS
+    pilot_count = data_len > 0 && block_data[0] >= 128 ? DATA_PILOTS : HEADER_PILOTS
     pilot_count.times { tape.add_pulse(PILOT_PULSE) }
 
     # Sync pulses.
@@ -401,14 +552,15 @@ module Spectrum::Tape::TzxFile
     ensure_bytes(data, pos, 8)
     tstates_per_sample = read16(data, pos + 0x00)
     pause_ms = read16(data, pos + 0x02)
-    used_bits = data[pos + 0x04]
+    used_bits = {data[pos + 0x04].to_i32, 8}.min
     data_len = read24(data, pos + 0x05)
     ensure_bytes(data, pos + 0x08, data_len)
 
     block_data = data[pos + 0x08, data_len]
     pulse_start = tape.pulses.size
 
-    # Convert sampled bits into pulses by run-length encoding same-level runs.
+    # Convert sampled bits into pulses by run-length encoding same-level runs; each
+    # run is held at the level of its samples.
     current_level = false
     run_length = 0
 
@@ -421,19 +573,15 @@ module Spectrum::Tape::TzxFile
       if sample == current_level
         run_length += 1
       else
-        # Emit the completed run as a pulse.
-        if run_length > 0
-          tape.add_pulse(run_length * tstates_per_sample)
-        end
+        # Emit the completed run at the level its samples had.
+        tape.add_pulse_at(run_length * tstates_per_sample, current_level) if run_length > 0
         current_level = sample
         run_length = 1
       end
     end
 
     # Emit final run.
-    if run_length > 0
-      tape.add_pulse(run_length * tstates_per_sample)
-    end
+    tape.add_pulse_at(run_length * tstates_per_sample, current_level) if run_length > 0
 
     add_pause_pulses(tape, pause_ms) if pause_ms > 0
 
@@ -472,11 +620,12 @@ module Spectrum::Tape::TzxFile
   #   1-bit → two pulses of *one_len* T-states
   #
   # The last byte may use fewer than 8 bits, controlled by *used_bits_last*.
-  # Per TZX spec, a value of 0 means 8 (all bits used).
+  # A value above 8 counts as 8, and a value of 0 leaves the last byte without
+  # any bits, as libspectrum and ZEsarUX read it.
   private def self.encode_data_bits(tape : Spectrum::Tape::Cassette, block_data : Bytes,
                                     data_len : Int32, used_bits_last : Int32,
                                     zero_len : Int32, one_len : Int32) : Nil
-    effective_last = used_bits_last == 0 ? 8 : used_bits_last
+    effective_last = {used_bits_last, 8}.min
     data_len.times do |byte_idx|
       byte = block_data[byte_idx]
       bits_in_byte = (byte_idx == data_len - 1) ? effective_last : 8
@@ -521,11 +670,12 @@ module Spectrum::Tape::TzxFile
     data[offset].to_i32 | (data[offset + 1].to_i32 << 8) | (data[offset + 2].to_i32 << 16)
   end
 
-  # Reads a little-endian 32-bit unsigned value as Int32.
-  # Uses UInt32 intermediate to avoid sign-bit issues when byte 3 has bit 7 set.
+  # Reads a little-endian 32-bit length as Int32; a value that does not fit is malformed.
   private def self.read32(data : Bytes, offset : Int32) : Int32
-    (data[offset].to_u32 | (data[offset + 1].to_u32 << 8) |
-      (data[offset + 2].to_u32 << 16) | (data[offset + 3].to_u32 << 24)).to_i32!
+    value = data[offset].to_u32 | (data[offset + 1].to_u32 << 8) |
+            (data[offset + 2].to_u32 << 16) | (data[offset + 3].to_u32 << 24)
+    raise ArgumentError.new("TZX length #{value} out of range") if value > Int32::MAX
+    value.to_i32
   end
 
   # Words that some TZX curators put in Archive Info field 0x07 when the
@@ -536,13 +686,12 @@ module Spectrum::Tape::TzxFile
 
   private def self.informative_loader_text(text : String) : String?
     t = text.downcase.strip
-    return nil if t.empty?
+    return if t.empty?
     GENERIC_LOADER_WORDS.includes?(t) ? nil : text
   end
 
   # Human-readable label for a TZX 0x32 Archive Info field type. Per the TZX spec; unknown field
   # codes render as their raw byte.
-  # ameba:disable Metrics/CyclomaticComplexity
   private def self.archive_info_field_name(field_type : UInt8) : String
     case field_type
     when 0x00 then "Title"
@@ -592,7 +741,7 @@ module Spectrum::Tape::TzxFile
   # Extracts the filename from a Spectrum standard tape header block.
   # A header has flag byte < 128, and bytes 2-11 contain the 10-char name.
   private def self.extract_header_name(block_data : Bytes, data_len : Int32) : String?
-    return nil if data_len < 12 || block_data[0] >= 128
+    return if data_len < 12 || block_data[0] >= 128
     type_name = case block_data[1]
                 when 0 then "Program"
                 when 1 then "Num array"

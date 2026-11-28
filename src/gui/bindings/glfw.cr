@@ -106,6 +106,14 @@ lib LibGLFW
   fun set_window_pos = glfwSetWindowPos(window : Void*, x : Int32, y : Int32) : Void
   fun get_window_pos = glfwGetWindowPos(window : Void*, x : Int32*, y : Int32*) : Void
   fun get_framebuffer_size = glfwGetFramebufferSize(window : Void*, w : Int32*, h : Int32*) : Void
+  # Window refresh callback. GLFW invokes it when the window content needs
+  # redrawing - crucially, this fires *during* a live resize (when the OS modal
+  # loop blocks poll_events), letting us redraw at the new size instead of the
+  # window server stretching the last frame. Set to nil to clear.
+  fun set_window_refresh_callback = glfwSetWindowRefreshCallback(
+    window : Void*,
+    callback : (Void* ->),
+  ) : (Void* ->)
   fun set_window_monitor = glfwSetWindowMonitor(window : Void*, monitor : Void*,
                                                 xpos : Int32, ypos : Int32, width : Int32, height : Int32,
                                                 refresh_rate : Int32) : Void

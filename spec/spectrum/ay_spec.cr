@@ -18,6 +18,18 @@ private def ay_generate(ay : Spectrum::Audio::AY, count : Int32 = 882,
   buf
 end
 
+# Channels A and B on different tones at full volume; returns 882 mixed samples.
+private def two_channels(ay : Spectrum::Audio::AY) : Slice(Float32)
+  ay.begin_frame
+  [{0, 100}, {2, 150}, {8, 15}, {9, 15}, {7, 0x3C}].each do |reg, value|
+    ay.select_register(reg.to_u8)
+    ay.write_register(0_i64, value.to_u8)
+  end
+  buf = Slice(Float32).new(882, 0.0_f32)
+  ay.generate(buf, 882, 0_i64, 44100)
+  buf
+end
+
 describe Spectrum::Audio::AY do
   describe "register file" do
     it "selects and reads back registers" do
@@ -47,36 +59,36 @@ describe Spectrum::Audio::AY do
   describe "tone generation" do
     it "produces non-silent output when a channel is enabled" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 0_u8, 100_u8)  # Tone period low
         ay_write(ay, 1_u8, 0_u8)    # Tone period high
         ay_write(ay, 8_u8, 15_u8)   # Channel A volume = max
         ay_write(ay, 7_u8, 0x3E_u8) # Only tone A enabled
-      }
+      end
       non_zero = buf.count { |sample| sample.abs > 0.001 }
       non_zero.should be > 0
     end
 
     it "treats period 0 as period 1 without crashing" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 100) {
+      buf = ay_generate(ay, 100) do
         ay_write(ay, 0_u8, 0_u8)
         ay_write(ay, 1_u8, 0_u8)
         ay_write(ay, 8_u8, 15_u8)
         ay_write(ay, 7_u8, 0x3E_u8)
-      }
+      end
       buf.size.should eq(100)
     end
 
     it "shorter period produces more zero-crossings (higher frequency)" do
       crossings = [50, 200].map do |period|
         ay = Spectrum::Audio::AY.new
-        buf = ay_generate(ay, 882) {
+        buf = ay_generate(ay, 882) do
           ay_write(ay, 0_u8, (period & 0xFF).to_u8)
           ay_write(ay, 1_u8, (period >> 8).to_u8)
           ay_write(ay, 8_u8, 15_u8)
           ay_write(ay, 7_u8, 0x3E_u8)
-        }
+        end
         count = 0
         (1...buf.size).each { |i| count += 1 if buf[i] != buf[i - 1] }
         count
@@ -84,15 +96,38 @@ describe Spectrum::Audio::AY do
       crossings[0].should be > crossings[1]
     end
 
+    it "defaults to the 128K Spectrum clock" do
+      Spectrum::Audio::AY.new.clock_hz.should eq(Spectrum::Audio::AY::CLOCK_HZ)
+    end
+
+    # f_tone = clock / (16 * period), so one second of period 100 gives
+    # 625 Hz at 1 MHz and 1250 Hz at 2 MHz. Counted as rising edges of the
+    # output over one second.
+    it "tone frequency follows the chip clock" do
+      rising_edges = [1_000_000, 2_000_000].map do |clock|
+        ay = Spectrum::Audio::AY.new(clock)
+        buf = ay_generate(ay, 44100) do
+          ay_write(ay, 0_u8, 100_u8)
+          ay_write(ay, 1_u8, 0_u8)
+          ay_write(ay, 8_u8, 15_u8)
+          ay_write(ay, 7_u8, 0x3E_u8)
+        end
+        mid = buf.max / 2
+        (1...buf.size).count { |i| buf[i - 1] < mid && buf[i] >= mid }
+      end
+      rising_edges[0].should be_close(625, 2)
+      rising_edges[1].should be_close(1250, 2)
+    end
+
     it "channels A and B are independent" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 0_u8, 100_u8)  # Channel A: period 100
         ay_write(ay, 8_u8, 15_u8)   # Channel A: max volume
         ay_write(ay, 2_u8, 200_u8)  # Channel B: period 200
         ay_write(ay, 9_u8, 15_u8)   # Channel B: max volume
         ay_write(ay, 7_u8, 0x3C_u8) # Tone A + B enabled
-      }
+      end
       non_zero = buf.count { |sample| sample.abs > 0.001 }
       non_zero.should be > 0
     end
@@ -101,22 +136,22 @@ describe Spectrum::Audio::AY do
   describe "noise generator" do
     it "produces output when noise is enabled" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 6_u8, 10_u8)   # Noise period
         ay_write(ay, 8_u8, 15_u8)   # Channel A volume = max
         ay_write(ay, 7_u8, 0x37_u8) # Only noise A enabled (bit 3 = 0)
-      }
+      end
       non_zero = buf.count { |sample| sample.abs > 0.001 }
       non_zero.should be > 0
     end
 
     it "LFSR produces varying output (not stuck)" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 6_u8, 1_u8) # Fast noise
         ay_write(ay, 8_u8, 15_u8)
         ay_write(ay, 7_u8, 0x37_u8) # Noise A only
-      }
+      end
       unique = buf.map { |sample| (sample * 1000).round.to_i }.to_a.uniq.size
       unique.should be > 1
     end
@@ -125,14 +160,14 @@ describe Spectrum::Audio::AY do
   describe "envelope generator" do
     it "shape 0x0C (repeated sawtooth up) produces varying amplitude" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 0_u8, 100_u8)  # Tone period
         ay_write(ay, 8_u8, 0x10_u8) # Channel A: envelope mode
         ay_write(ay, 7_u8, 0x3E_u8) # Tone A only
         ay_write(ay, 11_u8, 50_u8)  # Envelope period (short)
         ay_write(ay, 12_u8, 0_u8)
         ay_write(ay, 13_u8, 0x0C_u8) # Shape: continued attack
-      }
+      end
       unique = buf.map { |sample| (sample * 10000).round.to_i }.to_a.uniq.size
       unique.should be > 2
     end
@@ -185,22 +220,79 @@ describe Spectrum::Audio::AY do
     it "writing R13 restarts the envelope" do
       ay = Spectrum::Audio::AY.new
       # First frame: decay and hold at 0.
-      ay_generate(ay, 400) {
+      ay_generate(ay, 400) do
         ay_write(ay, 8_u8, 0x10_u8)
         ay_write(ay, 11_u8, 5_u8)
         ay_write(ay, 12_u8, 0_u8)
         ay_write(ay, 13_u8, 0x09_u8)
         ay_write(ay, 7_u8, 0x3E_u8)
         ay_write(ay, 0_u8, 50_u8)
-      }
+      end
 
       # Second frame: write R13 again to restart.
-      buf = ay_generate(ay, 400) {
+      buf = ay_generate(ay, 400) do
         ay_write(ay, 13_u8, 0x09_u8)
-      }
+      end
       # Should have some non-zero samples (envelope restarted from 15).
       non_zero = buf.count { |sample| sample.abs > 0.001 }
       non_zero.should be > 0
+    end
+  end
+
+  describe "channel mask" do
+    it "lets all three channels through by default" do
+      Spectrum::Audio::AY.new.channel_mask.should eq(0b111_u8)
+    end
+
+    it "silences a channel whose bit is cleared, and leaves the others as they were" do
+      both = two_channels(Spectrum::Audio::AY.new)
+      only_a = Spectrum::Audio::AY.new
+      only_a.channel_mask = 0b001_u8
+      a = two_channels(only_a)
+      only_b = Spectrum::Audio::AY.new
+      only_b.channel_mask = 0b010_u8
+      b = two_channels(only_b)
+      none = Spectrum::Audio::AY.new
+      none.channel_mask = 0_u8
+      two_channels(none).all?(&.zero?).should be_true
+      both.each_with_index { |sample, i| sample.should be_close(a[i] + b[i], 1e-6) }
+    end
+  end
+
+  describe "channel taps" do
+    it "give each channel's own output, whatever the mask" do
+      ay = Spectrum::Audio::AY.new
+      ay.channel_mask = 0b001_u8 # only channel A is heard
+      ay.begin_frame
+      [{0, 100}, {2, 150}, {8, 15}, {9, 15}, {7, 0x3C}].each do |reg, value|
+        ay.select_register(reg.to_u8)
+        ay.write_register(0_i64, value.to_u8)
+      end
+      heard = Slice(Float32).new(882, 0.0_f32)
+      taps = Array.new(3) { Slice(Float32).new(882, 0.0_f32) }
+      ay.generate(heard, 882, 0_i64, 44100, channel_taps: taps)
+      heard.each_with_index { |sample, i| sample.should be_close(taps[0][i], 1e-6) }
+      taps[1].any? { |sample| sample > 0.001 }.should be_true
+      taps[2].all?(&.zero?).should be_true
+    end
+
+    it "do not change the mixed output" do
+      setup = ->(ay : Spectrum::Audio::AY) do
+        ay.begin_frame
+        [{0, 100}, {8, 15}, {7, 0x3E}].each do |reg, value|
+          ay.select_register(reg.to_u8)
+          ay.write_register(0_i64, value.to_u8)
+        end
+      end
+      plain = Spectrum::Audio::AY.new
+      setup.call(plain)
+      a = Slice(Float32).new(882, 0.0_f32)
+      plain.generate(a, 882, 0_i64, 44100)
+      tapped = Spectrum::Audio::AY.new
+      setup.call(tapped)
+      b = Slice(Float32).new(882, 0.0_f32)
+      tapped.generate(b, 882, 0_i64, 44100, channel_taps: Array.new(3) { Slice(Float32).new(882, 0.0_f32) })
+      b.to_a.should eq(a.to_a)
     end
   end
 
@@ -223,11 +315,11 @@ describe Spectrum::Audio::AY do
   describe "mixer register (R7)" do
     it "disabling tone produces constant output" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 100) {
+      buf = ay_generate(ay, 100) do
         ay_write(ay, 0_u8, 100_u8)
         ay_write(ay, 8_u8, 15_u8)
         ay_write(ay, 7_u8, 0x3F_u8) # All disabled
-      }
+      end
       # With everything disabled, output is constant (forced high).
       first = buf[0]
       buf.all? { |sample| (sample - first).abs < 0.0001 }.should be_true
@@ -235,11 +327,11 @@ describe Spectrum::Audio::AY do
 
     it "enabling tone produces varying output" do
       ay = Spectrum::Audio::AY.new
-      buf = ay_generate(ay, 882) {
+      buf = ay_generate(ay, 882) do
         ay_write(ay, 0_u8, 10_u8) # Short period
         ay_write(ay, 8_u8, 15_u8)
         ay_write(ay, 7_u8, 0x3E_u8) # Tone A enabled
-      }
+      end
       unique = buf.map { |sample| (sample * 10000).round.to_i }.to_a.uniq.size
       unique.should be > 1
     end

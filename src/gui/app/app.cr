@@ -14,6 +14,7 @@
 
 require "../bindings/glfw"
 require "../bindings/gl"
+require "../bindings/mac_open"
 require "../core/renderer"
 require "../core/audio"
 require "../core/audio_pipeline"
@@ -73,14 +74,10 @@ class Gui::App
   # GUI tick deadline used while turbo (or any burst-mode caller) is active.
   # Pegs one outer loop iteration to ~60 Hz wall so GLFW input polling and
   # ImGui new-frame happen at a UI-natural cadence; the emulator absorbs the
-  # speed-up inside an inner burst bounded by `TURBO_BURST_BUDGET`.
+  # speed-up inside an inner burst that runs until the deadline (`@next_gui_at`).
+  # The render follows the burst, so the emulator gets all the time that
+  # rendering does not use.
   TURBO_GUI_PERIOD = Time::Span.new(nanoseconds: 16_666_667_i64)
-
-  # Wall-time budget for the inner emulator burst per outer iteration. Sized so
-  # the remaining slice of the GUI period (~6 ms out of ~16.7 ms) is left to
-  # render + ImGui + GL swap, keeping window resizes and panel drags responsive
-  # while emulation still runs flat-out under turbo.
-  TURBO_BURST_BUDGET = Time::Span.new(nanoseconds: 10_000_000_i64)
 
   # Above this ring-buffer fill, skip the per-frame audio mix entirely - the device already has
   # plenty queued, and `ula.generate_audio` is the most expensive thing in the non-emulation path.
@@ -116,6 +113,7 @@ class Gui::App
   @emu : Api::TellyPeppr
   @window : Pointer(Void)
   @renderer : Gui::Renderer
+  @ulax_display : Bool = false
   @audio : Gui::Audio
   @audio_pipeline : Gui::AudioPipeline
   @running : Bool = true
@@ -154,6 +152,9 @@ class Gui::App
   # Wall-clock deadline for the next outer loop iteration under turbo. Self-
   # corrects: pace_to_gui_deadline snaps it forward if we've fallen behind.
   @next_gui_at : Time::Instant = Time.instant
+  # Whether vsync is currently off. It is off only under turbo, so that the
+  # buffer swap does not wait for the display refresh.
+  @vsync_off : Bool = false
   @base_ns_per_frame : Int64 = 0_i64
   @applied_target_pct : Float32 = 100.0_f32
 
@@ -243,6 +244,14 @@ class Gui::App
     path
   end
 
+  # The running instance, so the GLFW window-refresh callback (a non-capturing
+  # C function pointer) can reach it to redraw during a live resize.
+  @@instance : Gui::App? = nil
+
+  def self.render_current_during_resize : Nil
+    @@instance.try(&.render_during_resize)
+  end
+
   private def init_imgui : Nil
     LibImGui.create_context(nil)
     LibImGui.style_colors_dark(nil)
@@ -280,15 +289,37 @@ class Gui::App
       end
       nil
     })
+
+    # Redraw during live resize: on macOS the OS runs a modal loop that blocks
+    # poll_events, so the run loop can't produce frames and the last one is
+    # stretched. GLFW fires this refresh callback inside that loop, letting us
+    # re-render at the new size.
+    LibGLFW.set_window_refresh_callback(@window, ->(_window : Pointer(Void)) {
+      Gui::App.render_current_during_resize
+      nil
+    })
+  end
+
+  # A file the OS opened with the app (Finder "Open With", Dock drop) is
+  # loaded like a dropped one.
+  private def poll_os_open_file : Nil
+    {% if flag?(:darwin) %}
+      if opened = LibMacOpen.take
+        Gui::App.dropped_path = String.new(opened)
+      end
+    {% end %}
   end
 
   # ameba:disable Metrics/CyclomaticComplexity
   def run : Nil
+    @@instance = self
     ula = @emu.ula
     cpu = @emu.cpu
     frame_tstates = ula.frame_tstates.to_i64
-    ula_frame_boundary = cpu.tstates
-    @emu.ula_frame_boundary = ula_frame_boundary
+    # A recording loaded at launch has set the frame start itself: its first
+    # frame can begin part-way into a frame.
+    @emu.ula_frame_boundary = cpu.tstates unless @emu.rzx_player
+    ula_frame_boundary = @emu.ula_frame_boundary
     @speed_frames = 0
     @speed_sample_at = Time.instant
     # Initialise far enough in the past that the first iteration renders.
@@ -308,6 +339,10 @@ class Gui::App
 
     while @running && LibGLFW.window_should_close(@window) == 0
       turbo = @panels.turbo?
+      if turbo != @vsync_off
+        LibGLFW.swap_interval(turbo ? 0 : 1)
+        @vsync_off = turbo
+      end
 
       apply_speed_change(@panels.target_speed_pct)
 
@@ -333,6 +368,8 @@ class Gui::App
 
       # Auto-start recording when a tape reaches its end, if enabled.
       maybe_record_on_tape_end
+
+      poll_os_open_file
 
       if dropped = Gui::App.consume_dropped_path
         @panels.browser_dir = File.dirname(dropped) if File.exists?(dropped)
@@ -361,17 +398,16 @@ class Gui::App
       # paused / browsing), scrub backward instead of running forward.
       # Reverse speed mirrors forward speed by reusing the same pace/burst
       # structure: one step per paced iteration (speed-scaled by @frame_period)
-      # outside turbo, or a backward burst within TURBO_BURST_BUDGET under
+      # outside turbo, or a backward burst until the GUI deadline under
       # turbo. Releasing branches the recording and resumes live play.
       rewind_consumed = false
       if !paused && rewind_key_held? && @emu.recording?
         @emu.enter_rewind unless @emu.rewinding?
         if turbo
-          burst_start = Time.instant
           loop do
             break unless @emu.rewind_step
             @speed_frames += 1
-            break if (Time.instant - burst_start) >= TURBO_BURST_BUDGET
+            break if Time.instant >= @next_gui_at
           end
         else
           @emu.rewind_step
@@ -390,7 +426,6 @@ class Gui::App
         # the slider). One tick per outer iteration is enough - tick_rzx_seek
         # already bursts internally up to `RZX_SEEK_FRAMES_PER_TICK`.
         if @emu.rzx_seeking?
-          @emu.ula_frame_boundary = ula_frame_boundary
           @emu.tick_rzx_seek(Api::TellyPeppr::RZX_SEEK_FRAMES_PER_TICK)
         end
         # :run_frame / step actions invoke Api::TellyPeppr methods that mutate its internal boundary;
@@ -402,21 +437,19 @@ class Gui::App
         # Async RZX scrub: chip away at the seek target. The seek path bursts
         # internally; one outer iteration per tick keeps the GUI responsive
         # without nesting a second burst on top of `RZX_SEEK_FRAMES_PER_TICK`.
-        @emu.ula_frame_boundary = ula_frame_boundary
         @emu.tick_rzx_seek(Api::TellyPeppr::RZX_SEEK_FRAMES_PER_TICK)
         ula_frame_boundary = @emu.ula_frame_boundary
       else
-        # Live emulation or RZX playback. Under turbo, fit as many emulator
-        # frames as we can into `TURBO_BURST_BUDGET`; outside turbo the loop
-        # exits after one frame because the budget check fires immediately
-        # the second time around. `ula.end_frame` lives inside the live path
+        # Live emulation or RZX playback. Under turbo, run emulator frames
+        # until the GUI deadline (`@next_gui_at`); outside turbo the loop
+        # exits after one frame. `ula.end_frame` lives inside the live path
         # because `run_emulation_frame` doesn't call it (unlike
         # `@emu.run_frame`, which already advances the ULA frame counter
         # internally).
-        burst_start = Time.instant
         loop do
           if @emu.rzx_player
-            @emu.ula_frame_boundary = ula_frame_boundary
+            # The emulator owns the frame start during playback: loading the
+            # recording and jumping inside it both set it.
             @emu.run_frame
             ula_frame_boundary = @emu.ula_frame_boundary
             @speed_frames += 1
@@ -431,7 +464,7 @@ class Gui::App
             @speed_frames += 1
           end
           break unless turbo
-          break if (Time.instant - burst_start) >= TURBO_BURST_BUDGET
+          break if Time.instant >= @next_gui_at
         end
       end
 

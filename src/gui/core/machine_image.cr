@@ -20,12 +20,12 @@ module Gui::MachineImage
   def self.texture_for(model : String) : Texture?
     key = model.downcase
     return @@cache[key]? if @@cache.has_key?(key)
-    return nil if @@missing.includes?(key)
+    return if @@missing.includes?(key)
 
     path = File.join(ASSETS_DIR, "#{key}.png")
     unless File.exists?(path)
       @@missing << key
-      return nil
+      return
     end
 
     canvas = begin
@@ -33,7 +33,7 @@ module Gui::MachineImage
     rescue ex
       STDERR.puts "MachineImage: failed to decode #{path}: #{ex.message}"
       @@missing << key
-      return nil
+      return
     end
 
     tex = upload(canvas)
@@ -51,13 +51,13 @@ module Gui::MachineImage
   def self.logo_texture : Texture?
     return @@logo if @@logo_loaded
     @@logo_loaded = true
-    return nil unless File.exists?(LOGO_PATH)
+    return unless File.exists?(LOGO_PATH)
 
     canvas = begin
       StumpyPNG.read(LOGO_PATH)
     rescue ex
       STDERR.puts "MachineImage: failed to decode #{LOGO_PATH}: #{ex.message}"
-      return nil
+      return
     end
 
     @@logo = upload(canvas)

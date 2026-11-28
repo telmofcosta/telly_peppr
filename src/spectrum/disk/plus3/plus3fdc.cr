@@ -21,8 +21,8 @@
 #   :execution  - MSR = 0xF0  for FDC→host transfers (RQM | DIO | EXM | CB)
 #   :result     - MSR = 0xD0                        (RQM | DIO | CB)
 #
-# Commands implemented (low 5 bits of opcode; upper MT/MF/SK bits
-# masked when matching, retained when interpreting MT for Read Data):
+# Commands implemented (low 5 bits of opcode; the MT and SK bits above them
+# are honoured by Read Data and Read Deleted Data, MF is ignored):
 #
 #   0x03 Specify
 #   0x04 Sense Drive Status
@@ -31,10 +31,13 @@
 #   0x0A Read ID
 #   0x0F Seek
 #   0x06 Read Data
+#   0x0C Read Deleted Data
 #
-# Anything else returns single-byte ST0=0x80 (invalid command). Write
-# Data, Format Track, and the Scan family are deferred - Football
-# Director II's save-to-disk feature silently fails as a result.
+# Write Data, Write Deleted Data and Format Track take their whole command
+# and end with ST1 "not writable", since every disk is write-protected. Read
+# Track and the Scan family take their whole command and end abnormally with
+# "no data". Any other opcode returns the single byte ST0=0x80 (invalid
+# command). Football Director II's save-to-disk feature fails as a result.
 class Spectrum::Disk::Plus3::Plus3Fdc
   # MSR bit layout (μPD765A datasheet).
   MSR_RQM = 0x80_u8 # Request for Master: host can transfer a byte
@@ -55,11 +58,24 @@ class Spectrum::Disk::Plus3::Plus3Fdc
   ST0_NR          = 0x08_u8 # Not Ready (drive not ready / no disk)
 
   # ST1 result bits we surface.
+  ST1_MISSING_ADDRESS = 0x01_u8 # no ID address mark on the track
+  ST1_NOT_WRITABLE    = 0x02_u8 # write to a write-protected disk
   ST1_NO_DATA         = 0x04_u8 # sector ID not found
+  ST1_DATA_ERROR      = 0x20_u8 # CRC error in the ID or the data field
   ST1_END_OF_CYLINDER = 0x80_u8 # ran past EOT during a multi-sector read
 
-  # ST3 bits.
-  ST3_TWO_SIDED     = 0x08_u8
+  # ST2 result bits we surface.
+  ST2_BAD_CYLINDER     = 0x02_u8 # the ID's cylinder is 0xFF
+  ST2_WRONG_CYLINDER   = 0x10_u8 # the ID's cylinder is not the one asked for
+  ST2_DATA_ERROR_FIELD = 0x20_u8 # CRC error in the data field
+  ST2_CONTROL_MARK     = 0x40_u8 # deleted data address mark
+
+  # Opcode bits above the command number.
+  OPCODE_MULTI_TRACK = 0x80_u8
+  OPCODE_SKIP        = 0x20_u8
+
+  # ST3 bits. Two-sided is not reported: on the +3 that signal shares its wire
+  # with write-protect.
   ST3_TRACK_0       = 0x10_u8
   ST3_READY         = 0x20_u8
   ST3_WRITE_PROTECT = 0x40_u8
@@ -67,13 +83,21 @@ class Spectrum::Disk::Plus3::Plus3Fdc
   # Total command-phase byte count keyed by low-5-bit opcode. Commands
   # not in the table get treated as 1-byte and reply with ST0=0x80.
   CMD_LENGTH = {
+    0x02_u8 => 9, # Read Track
     0x03_u8 => 3, # Specify
     0x04_u8 => 2, # Sense Drive Status
+    0x05_u8 => 9, # Write Data
     0x06_u8 => 9, # Read Data
     0x07_u8 => 2, # Recalibrate
     0x08_u8 => 1, # Sense Interrupt Status
+    0x09_u8 => 9, # Write Deleted Data
     0x0A_u8 => 2, # Read ID
+    0x0C_u8 => 9, # Read Deleted Data
+    0x0D_u8 => 6, # Format Track
     0x0F_u8 => 3, # Seek
+    0x11_u8 => 9, # Scan Equal
+    0x19_u8 => 9, # Scan Low or Equal
+    0x1D_u8 => 9, # Scan High or Equal
   }
 
   enum Phase
@@ -114,14 +138,22 @@ class Spectrum::Disk::Plus3::Plus3Fdc
 
   # Active Read Data state. The µPD765 streams sectors R, R+1, … up through EOT in a single command,
   # advancing without re-entering the command phase. When @exec_buf runs out we either advance to
-  # the next sector (still in execution phase) or terminate (result phase). ST1/ST2 from each
-  # sector's EDSK SIB are OR'd into the accumulators so loaders see the union of error flags across
-  # the whole read.
-  @read_cyl : UInt8 = 0_u8
+  # the next sector (still in execution phase) or terminate (result phase). The error bits of each
+  # sector's EDSK SIB are folded into the accumulators.
+  #
+  # @read_head is the head the drive selects (HUS byte); @read_c, @read_h, @read_sector and @read_n
+  # are the ID the command asks for. The track read is the one under the head, @cyl.
   @read_head : UInt8 = 0_u8
+  @read_us : UInt8 = 0_u8
+  @read_c : UInt8 = 0_u8
+  @read_h : UInt8 = 0_u8
   @read_sector : UInt8 = 0_u8
   @read_eot : UInt8 = 0_u8
   @read_n : UInt8 = 0_u8
+  @read_dtl : UInt8 = 0_u8
+  @read_multi_track : Bool = false
+  @read_skip : Bool = false
+  @read_deleted : Bool = false
   @read_st1_acc : UInt8 = 0_u8
   @read_st2_acc : UInt8 = 0_u8
   @read_abnormal : Bool = false
@@ -209,7 +241,7 @@ class Spectrum::Disk::Plus3::Plus3Fdc
   # now, or last streamed if idle. Surfaced by the disk panel as the
   # head-position label below the heatmap.
   def read_cyl : UInt8
-    @read_cyl
+    @cyl
   end
 
   def read_head : UInt8
@@ -287,19 +319,19 @@ class Spectrum::Disk::Plus3::Plus3Fdc
 
   private def dispatch : Nil
     opcode = @cmd_buf[0] & 0x1F
+    return if dispatch_transfer(opcode)
+
     case opcode
     when 0x03_u8 # Specify
       finish_no_result
     when 0x04_u8 # Sense Drive Status - return ST3
       finish_with_result([build_st3])
-    when 0x06_u8 # Read Data
-      handle_read_data
     when 0x07_u8 # Recalibrate
       handle_recalibrate
-    when 0x08_u8 # Sense Interrupt Status - return (ST0, PCN)
+    when 0x08_u8 # Sense Interrupt Status - return (ST0, PCN), or just 0x80 when none is pending
       st0 = @pending_st0
       @pending_st0 = ST0_IC_INVALID
-      finish_with_result([st0, @cyl])
+      finish_with_result(st0 == ST0_IC_INVALID ? [st0] : [st0, @cyl])
     when 0x0A_u8 # Read ID
       handle_read_id
     when 0x0F_u8 # Seek
@@ -309,17 +341,32 @@ class Spectrum::Disk::Plus3::Plus3Fdc
     end
   end
 
+  # The commands that read or write sector data. Returns false for any other opcode.
+  private def dispatch_transfer(opcode : UInt8) : Bool
+    case opcode
+    when 0x06_u8 # Read Data
+      handle_read_data(deleted: false)
+    when 0x0C_u8 # Read Deleted Data
+      handle_read_data(deleted: true)
+    when 0x05_u8, 0x09_u8 # Write Data, Write Deleted Data
+      handle_write_data
+    when 0x0D_u8 # Format Track
+      handle_format_track
+    when 0x02_u8, 0x11_u8, 0x19_u8, 0x1D_u8 # Read Track, Scan
+      handle_unsupported_transfer
+    else
+      return false
+    end
+    true
+  end
+
   # ST3 mirrors the live drive state: READY when motor + disk, TRK0 when the head is at cylinder 0,
-  # two-sided when the disk reports two heads, write-protected always (read-only build). Drive
+  # write-protected always (read-only build, and an empty drive reads as protected too). Drive
   # number comes from the second command byte on Sense Drive Status.
   private def build_st3 : UInt8
     drive_select = @cmd_buf.size >= 2 ? @cmd_buf[1] & 0x03 : 0_u8
     head = @cmd_buf.size >= 2 ? (@cmd_buf[1] >> 2) & 0x01 : 0_u8
-    st3 = drive_select | (head << 2)
-    if disk = @disk
-      st3 |= ST3_TWO_SIDED if disk.heads >= 2
-      st3 |= ST3_WRITE_PROTECT if disk.write_protected?
-    end
+    st3 = drive_select | (head << 2) | ST3_WRITE_PROTECT
     st3 |= ST3_TRACK_0 if @cyl == 0
     st3 |= ST3_READY if ready?
     st3
@@ -374,21 +421,27 @@ class Spectrum::Disk::Plus3::Plus3Fdc
     ])
   end
 
-  # Read Data: 9-byte command (cmd, HUS, C, H, R, N, EOT, GPL, DTL).
+  # Read Data and Read Deleted Data: 9-byte command (cmd, HUS, C, H, R, N, EOT, GPL, DTL).
   # The µPD765 streams sectors R, R+1, … through EOT in a single
   # command - the +3 BIOS uses this to read whole tracks at once, so
   # cutting it short at one sector breaks every disk loader. Each
   # sector is delivered through the execution phase; when one
   # exhausts, we look up the next ID on the same track and continue
-  # without leaving execution. After EOT we terminate with ST1.EN set
-  # (normal end-of-cylinder); on an abnormal sector we terminate with
-  # IC=01 and the per-sector ST1/ST2 from the EDSK SIB.
-  private def handle_read_data : Nil
+  # without leaving execution. The +3 never raises the terminal-count line, so a
+  # read that runs through EOT ends with IC=01 and ST1.EN set. With MT set, a read
+  # that ends at EOT on side 0 goes on with sector 1 of side 1.
+  private def handle_read_data(deleted : Bool) : Nil
     @read_head = (@cmd_buf[1] >> 2) & 0x01
-    @read_cyl = @cmd_buf[2]
+    @read_us = @cmd_buf[1] & 0x03
+    @read_c = @cmd_buf[2]
+    @read_h = @cmd_buf[3]
     @read_sector = @cmd_buf[4]
     @read_n = @cmd_buf[5]
     @read_eot = @cmd_buf[6]
+    @read_dtl = @cmd_buf[8]
+    @read_multi_track = (@cmd_buf[0] & OPCODE_MULTI_TRACK) != 0
+    @read_skip = (@cmd_buf[0] & OPCODE_SKIP) != 0
+    @read_deleted = deleted
     @read_st1_acc = 0_u8
     @read_st2_acc = 0_u8
     @read_abnormal = false
@@ -400,72 +453,181 @@ class Spectrum::Disk::Plus3::Plus3Fdc
       return
     end
 
-    if load_current_read_sector
+    if load_read_sector
       @phase = Phase::Execution
       @msr = EXECUTION_MSR
       @cmd_buf.clear
       @cmd_remaining = 0
     else
-      @read_st1_acc = ST1_NO_DATA
-      @read_abnormal = true
       finish_read
     end
   end
 
-  # Looks up the sector with the active CHRN, points @exec_buf at its data, and folds its per-sector
-  # ST1/ST2 into the accumulators. If the sector has any flag bits set we also flip @read_abnormal
-  # so the read terminates after this sector. Returns true on success.
-  private def load_current_read_sector : Bool
-    disk = @disk
-    return false if disk.nil?
-    sector = disk.find_sector(@read_cyl, @read_head, @read_sector)
-    return false if sector.nil?
-    @accessed[{sector.cyl, sector.head, sector.sector_id}] = 255_u8
-    @exec_buf = sector.data
-    @exec_pos = 0
-    @read_st1_acc |= sector.fdc_st1
-    @read_st2_acc |= sector.fdc_st2
-    @read_abnormal = true if sector.fdc_st1 != 0 || sector.fdc_st2 != 0
-    true
+  # Makes the sector the command asks for ready to be read, skipping sectors that
+  # SK passes over. Returns false when the command must end instead: the sector
+  # is not on the track, its ID has a CRC error, it has no data, or SK skipped
+  # every sector up to EOT. The error bits are left in the accumulators.
+  private def load_read_sector : Bool
+    loop do
+      return false unless track_has_sectors?
+      sector = find_read_sector
+      if sector.nil?
+        @read_st1_acc |= ST1_NO_DATA
+        @read_abnormal = true
+        return false
+      end
+
+      st1 = sector.fdc_st1
+      st2 = sector.fdc_st2
+      if (st1 & ST1_DATA_ERROR) != 0 && (st2 & ST2_DATA_ERROR_FIELD) == 0
+        # CRC error in the ID field: the controller never finds this sector.
+        @read_st1_acc |= ST1_DATA_ERROR | ST1_NO_DATA
+        @read_abnormal = true
+        return false
+      end
+
+      if ((st2 & ST2_CONTROL_MARK) != 0) != @read_deleted
+        @read_st2_acc |= ST2_CONTROL_MARK
+        if @read_skip
+          if @read_sector < @read_eot
+            @read_sector = (@read_sector + 1).to_u8
+            next
+          end
+          @read_st1_acc |= ST1_END_OF_CYLINDER
+          return false
+        end
+        @read_abnormal = true # this sector is read, then the command ends
+      end
+
+      @accessed[{sector.cyl, sector.head, sector.sector_id}] = 255_u8
+      if (st1 & ST1_DATA_ERROR) != 0
+        @read_st1_acc |= ST1_DATA_ERROR
+        @read_st2_acc |= ST2_DATA_ERROR_FIELD
+        @read_abnormal = true
+      end
+
+      data = read_length_of(sector)
+      if data.empty?
+        @read_abnormal = true
+        return false
+      end
+      @exec_buf = data
+      @exec_pos = 0
+      return true
+    end
+  end
+
+  # False (and ST1 missing address mark + no data) when the track under the head
+  # is absent or holds no sectors.
+  private def track_has_sectors? : Bool
+    track = @disk.try(&.track(@cyl, @read_head))
+    return true if track && !track.sectors.empty?
+    @read_st1_acc |= ST1_NO_DATA | ST1_MISSING_ADDRESS
+    @read_abnormal = true
+    false
+  end
+
+  # The sector on the track under the head with the ID the command asks for. An
+  # ID of the right sector and head on another cylinder is a wrong cylinder
+  # (bad cylinder when that is 0xFF), and the search goes on.
+  private def find_read_sector : Spectrum::Disk::Plus3::Disk::Sector?
+    track = @disk.try(&.track(@cyl, @read_head))
+    return unless track
+    track.sectors.each do |sector|
+      next unless sector.sector_id == @read_sector && sector.head == @read_h && sector.size_code == @read_n
+      if sector.cyl != @read_c
+        @read_st2_acc |= ST2_WRONG_CYLINDER
+        @read_st2_acc |= ST2_BAD_CYLINDER if sector.cyl == 0xFF
+        next
+      end
+      return sector
+    end
+    nil
+  end
+
+  # The bytes the controller transfers for *sector*: its nominal size (128 << N,
+  # or DTL bytes when N is 0 and DTL is below 128). An EDSK sector that holds
+  # several copies of its data, as weak-sector protections do, delivers the
+  # first copy; one that holds fewer bytes than its size is padded with zeros.
+  private def read_length_of(sector : Spectrum::Disk::Plus3::Disk::Sector) : Bytes
+    return Bytes.empty if sector.data.empty?
+    nominal = 128 << {@read_n.to_i32, 8}.min
+    nominal = {@read_dtl.to_i32, 128}.min if @read_n == 0
+    return sector.data[0, nominal] if sector.data.size >= nominal
+    padded = Bytes.new(nominal, 0_u8)
+    sector.data.copy_to(padded)
+    padded
   end
 
   # Called when the host has consumed every byte of @exec_buf. Either advance to the next sector
   # (R+1, still in execution phase) or terminate the command (result phase).
   private def finish_execution : Nil
-    if !@read_abnormal && @read_sector < @read_eot
+    return finish_read if @read_abnormal
+
+    if @read_sector < @read_eot
       @read_sector = (@read_sector + 1).to_u8
-      if load_current_read_sector
-        # Still in execution phase with the next sector loaded.
-        return
-      end
-      # Couldn't find the next sector - abnormal termination with ND.
-      @read_st1_acc |= ST1_NO_DATA
-      @read_abnormal = true
-    elsif !@read_abnormal
-      # Normal termination after delivering the EOT sector. EN bit
-      # signals "ran into the end of the cylinder."
+      return if load_read_sector
+    elsif @read_multi_track && @read_head == 0 && !@disk.try(&.track(@cyl, 1_u8)).nil?
+      @read_head = 1_u8
+      @read_h = 1_u8
+      @read_sector = 1_u8
+      return if load_read_sector
+    else
+      # Normal termination after delivering the EOT sector.
       @read_st1_acc |= ST1_END_OF_CYLINDER
     end
     finish_read
   end
 
-  # Builds the 7-byte result tuple per the µPD765 spec and ships it. R reported is one past the last
-  # sector served, matching what real hardware does after a multi-sector read.
+  # Builds the 7-byte result tuple per the µPD765 spec and ships it. C, H and N are the ID asked
+  # for and R is the last sector read.
   private def finish_read : Nil
-    st0 = (@read_head << 2)
-    st0 |= ST0_IC_ABNORMAL if @read_abnormal
-    next_r = (@read_sector + 1).to_u8!
+    st0 = (@read_head << 2) | @read_us
+    st0 |= ST0_IC_ABNORMAL if @read_abnormal || (@read_st1_acc & ST1_END_OF_CYLINDER) != 0
     finish_with_result([
       st0,
       @read_st1_acc,
       @read_st2_acc,
-      @read_cyl,
-      @read_head,
-      next_r,
+      @read_c,
+      @read_h,
+      @read_sector,
       @read_n,
     ])
     @exec_buf = Bytes.empty
     @exec_pos = 0
+  end
+
+  # Write Data and Write Deleted Data: every disk is write-protected, so the command
+  # ends at once with "not writable" (or "no data" with no disk to write to).
+  private def handle_write_data : Nil
+    finish_with_result([
+      ST0_IC_ABNORMAL | (@cmd_buf[1] & 0x07),
+      write_refusal, 0_u8,
+      @cmd_buf[2], @cmd_buf[3], @cmd_buf[4], @cmd_buf[5],
+    ])
+  end
+
+  # Format Track: refused the same way. Its result carries only N.
+  private def handle_format_track : Nil
+    finish_with_result([
+      ST0_IC_ABNORMAL | (@cmd_buf[1] & 0x07),
+      write_refusal, 0_u8,
+      0_u8, 0_u8, 0_u8, @cmd_buf[2],
+    ])
+  end
+
+  private def write_refusal : UInt8
+    @disk.nil? || !@motor_on ? ST1_NO_DATA : ST1_NOT_WRITABLE
+  end
+
+  # Read Track and the Scan commands are not implemented: the whole command is taken, so the
+  # host stays in step, and it ends abnormally with "no data".
+  private def handle_unsupported_transfer : Nil
+    finish_with_result([
+      ST0_IC_ABNORMAL | (@cmd_buf[1] & 0x07),
+      ST1_NO_DATA, 0_u8,
+      @cmd_buf[2], @cmd_buf[3], @cmd_buf[4], @cmd_buf[5],
+    ])
   end
 
   private def abort_execution : Nil

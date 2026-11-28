@@ -296,7 +296,7 @@ class Z80::CPU
   # --- Block operation helpers ---
 
   # LDI/LDD/LDIR/LDDR
-  private def ed_ldi_ldd(inc : Bool, repeat : Bool) : Nil # ameba:disable Metrics/CyclomaticComplexity
+  private def ed_ldi_ldd(inc : Bool, repeat : Bool) : Nil
     case @step
     when 0 then start_mem_read(hl)
     when 1

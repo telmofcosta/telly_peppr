@@ -60,7 +60,6 @@ class Gui::ImGuiPanels
     end
   end
 
-  # ameba:disable Metrics/CyclomaticComplexity
   private def draw_tape_transport(emu : Api::TellyPeppr, tape : Spectrum::Tape::Cassette) : Nil
     current = tape.current_segment_index
     at_start = tape.pulse_index == 0
@@ -185,6 +184,12 @@ class Gui::ImGuiPanels
     end
   end
 
+  # The two TZX comment rows: 0x30 Text Description and the comment field
+  # (type 0xFF) of 0x32 Archive Info. The parser labels both "Comment".
+  private def comment_event?(evt : Spectrum::Tape::Event) : Bool
+    (evt.kind.text_description? || evt.kind.archive_info?) && evt.label == "Comment"
+  end
+
   private def compute_block_numbers(events : Array(Spectrum::Tape::Event),
                                     show_metadata : Bool) : Array(Int32)
     numbers = Array(Int32).new(events.size, 0)
@@ -257,7 +262,6 @@ class Gui::ImGuiPanels
     end
   end
 
-  # ameba:disable Metrics/CyclomaticComplexity
   private def draw_tape_group_row(tape : Spectrum::Tape::Cassette, evt : Spectrum::Tape::Event,
                                   i : Int32, block_number : Int32, end_pulse : Int32,
                                   contains_current : Bool, pulse_idx : Int32,
@@ -323,6 +327,12 @@ class Gui::ImGuiPanels
                  tape.segment_at_or_after(evt.pulse_start)
                end
       tape.seek_to_segment(target, emu.cpu.tstates) if target >= 0
+    end
+    # The row clips a long comment and runs its lines together, so the whole
+    # row shows the full comment on hover. TZX separates text lines with 0x0D.
+    if comment_event?(evt) && LibImGui.begin_item_tooltip
+      ig_text_wrapped(evt.detail.gsub(/\r\n?/, "\n"))
+      LibImGui.end_tooltip
     end
     LibImGui.set_cursor_pos_x(start_x)
     LibImGui.set_cursor_pos_y(start_y)
@@ -458,7 +468,7 @@ class Gui::ImGuiPanels
       ig_text(Gui::Strings::Storage::PLUS3_GEOMETRY_FMT % {disk.cylinders, disk.heads, disk.total_sectors})
     in Spectrum::Disk::Beta::BetaDisk
       ig_text(Gui::Strings::Storage::BETADISK_GEOMETRY_FMT %
-              {disk.cylinders, Spectrum::Disk::Beta::BetaDisk::SIDES, Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK})
+              {disk.cylinders, disk.sides, Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK})
     end
   end
 
@@ -521,7 +531,7 @@ class Gui::ImGuiPanels
   private def plus3_heatmap_cell_overlay(drive : Spectrum::Disk::Plus3::Plus3Fdc,
                                          cyl : UInt8, head : UInt8, sector_id : UInt8) : UInt32?
     op = drive.opacity(cyl, head, sector_id)
-    return nil if op == 0
+    return if op == 0
     (HEATMAP_COLOR_HOT & 0x00FFFFFF_u32) | (op.to_u32 << 24)
   end
 
@@ -574,7 +584,7 @@ class Gui::ImGuiPanels
 
     cyls = disk.cylinders
     sectors = Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK
-    sides = Spectrum::Disk::Beta::BetaDisk::SIDES
+    sides = disk.sides
     stride = BETADISK_HEATMAP_CELL + BETADISK_HEATMAP_GAP
     cols = sectors * sides
     canvas_w = cols * stride
@@ -607,7 +617,7 @@ class Gui::ImGuiPanels
   private def heatmap_cell_overlay(drive : Spectrum::Disk::Beta::BetaFdc,
                                    cyl : UInt8, side : UInt8, sector_id : UInt8) : UInt32?
     op = drive.opacity(cyl, side, sector_id)
-    return nil if op == 0
+    return if op == 0
     hot = side == 0 ? HEATMAP_COLOR_HOT : HEATMAP_COLOR_HOT_SIDE1
     (hot & 0x00FFFFFF_u32) | (op.to_u32 << 24)
   end
@@ -621,10 +631,10 @@ class Gui::ImGuiPanels
   end
 
   private def draw_betadisk_position_label(drive : Spectrum::Disk::Beta::BetaFdc) : Nil
-    label = "%02d/%d @%02d" % [drive.track, drive.side, drive.sector]
+    label = "%02d/%d @%02d" % [drive.head_cylinder, drive.side, drive.sector]
     text_size = LibImGui.calc_text_size(label, Pointer(UInt8).null, false, -1_f32)
     pos = LibImGui.get_cursor_screen_pos
-    op = drive.opacity(drive.track, drive.side, drive.sector)
+    op = drive.opacity(drive.head_cylinder, drive.side, drive.sector)
     if op > HEATMAP_LABEL_BG_OP_MIN
       hot = drive.side == 0 ? HEATMAP_COLOR_HOT : HEATMAP_COLOR_HOT_SIDE1
       tint = (hot & 0x00FFFFFF_u32) | (HEATMAP_LABEL_BG_ALPHA << 24)

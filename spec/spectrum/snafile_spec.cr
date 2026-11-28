@@ -288,4 +288,59 @@ describe Spectrum::Snapshot::SnaFile do
       end
     end
   end
+
+  describe "48K stack pointer" do
+    it "refuses to save when there is no RAM below SP to stack the PC" do
+      cpu, _, mem = make_48k
+      cpu.sp = 0x4001_u16
+      tmp = File.tempfile("sna_sp", ".sna") { |_| }
+      begin
+        expect_raises(ArgumentError, /too low/) do
+          Spectrum::Snapshot::SnaFile.save(tmp.path, cpu, mem, 0_u8)
+        end
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "refuses to load a stack pointer in ROM or at 0xFFFF" do
+      cpu, _, mem = make_48k
+      cpu.sp = 0x8000_u16
+      tmp = File.tempfile("sna_sp", ".sna") { |_| }
+      begin
+        Spectrum::Snapshot::SnaFile.save(tmp.path, cpu, mem, 0_u8)
+        bytes = File.read(tmp.path).to_slice.dup
+        {0x3FFF_u16, 0xFFFF_u16}.each do |bad_sp|
+          bytes[23] = (bad_sp & 0xFF).to_u8
+          bytes[24] = (bad_sp >> 8).to_u8
+          File.write(tmp.path, bytes)
+          cpu2, _, mem2 = make_48k
+          expect_raises(ArgumentError, /stack pointer/) do
+            Spectrum::Snapshot::SnaFile.load(tmp.path, cpu2, mem2)
+          end
+        end
+      ensure
+        tmp.delete
+      end
+    end
+
+    it "masks the interrupt mode and the border colour" do
+      cpu, _, mem = make_48k
+      cpu.sp = 0x8000_u16
+      tmp = File.tempfile("sna_mask", ".sna") { |_| }
+      begin
+        Spectrum::Snapshot::SnaFile.save(tmp.path, cpu, mem, 0_u8)
+        bytes = File.read(tmp.path).to_slice.dup
+        bytes[25] = 0xFE_u8
+        bytes[26] = 0xFD_u8
+        File.write(tmp.path, bytes)
+        cpu2, _, mem2 = make_48k
+        border = Spectrum::Snapshot::SnaFile.load(tmp.path, cpu2, mem2)
+        cpu2.im.should eq(2_u8)
+        border.should eq(5_u8)
+      ensure
+        tmp.delete
+      end
+    end
+  end
 end

@@ -17,11 +17,11 @@
 #                               IN == 0xFFFF -> repeat previous frame
 #
 # Security (0x20, 0x21) blocks are parsed-and-skipped; protected (encrypted) input
-# blocks are rejected. Multi-block files are supported in principle - the first
-# Snapshot block plus the concatenation of all Input recording blocks make up the
-# returned RzxRecording. Multi-load games can carry additional intermissionary
-# snapshots; we surface them on `intermissions` for future use but do not act on
-# them yet.
+# blocks are rejected. A recording plays from the Snapshot block that comes
+# immediately before its first Input recording block; a file with no such block
+# needs an external snapshot and is rejected. The Input recording blocks make up
+# the returned RzxRecording. Multi-load games carry further snapshots between
+# input blocks; each is surfaced on `intermissions` with the frame it applies to.
 #
 # Spec: https://worldofspectrum.net/RZXformat.html
 # Local mirror: docs/external/worldofspectrum.net - RZX technical specifications.html
@@ -56,9 +56,15 @@ module Spectrum::Rzx::RzxFile
   # decompressed image.
   record Snapshot, ext : String, bytes : Bytes
 
-  # Fully parsed recording. `snapshot` is the first 0x30 block (the one we
-  # boot from); `intermissions` are any subsequent 0x30 blocks tagged with
-  # the frame index where they appeared in the stream.
+  # A snapshot that opens a later input block of a multi-load recording.
+  # `frame` is the index of the first frame of that block, which plays right
+  # after the snapshot is loaded; `start_tstates` is that block's own T-state
+  # counter field (t0).
+  record Intermission, frame : Int32, snapshot : Snapshot, start_tstates : UInt32
+
+  # Fully parsed recording. `snapshot` is the 0x30 block that opens the first
+  # input block (the one we boot from); `intermissions` are the later 0x30
+  # blocks that open an input block, with the frame index they apply to.
   class Recording
     getter major : UInt8
     getter minor : UInt8
@@ -67,7 +73,7 @@ module Spectrum::Rzx::RzxFile
     getter snapshot : Snapshot
     getter frames : Array(Frame)
     getter start_tstates : UInt32
-    getter intermissions : Array(Tuple(Int32, Snapshot))
+    getter intermissions : Array(Intermission)
 
     def initialize(@major, @minor, @creator, @creator_version,
                    @snapshot, @frames, @start_tstates, @intermissions)
@@ -94,7 +100,8 @@ module Spectrum::Rzx::RzxFile
     creator = "(unknown)"
     creator_version = {0_u16, 0_u16}
     snapshot : Snapshot? = nil
-    intermissions = [] of Tuple(Int32, Snapshot)
+    previous_snapshot : Snapshot? = nil
+    intermissions = [] of Intermission
     frames = [] of Frame
     start_tstates = 0_u32
     pos = 10
@@ -110,19 +117,23 @@ module Spectrum::Rzx::RzxFile
 
       payload = data[pos + 5, block_len - 5]
 
+      # The snapshot a block follows, if the block before it was one.
+      opening_snapshot = previous_snapshot
+      previous_snapshot = nil
+
       case block_id
       when BLOCK_CREATOR
         creator, creator_version = parse_creator(payload)
       when BLOCK_SNAPSHOT
-        decoded = parse_snapshot(payload)
-        if snapshot.nil?
-          snapshot = decoded
-        else
-          intermissions << {frames.size, decoded}
-        end
+        previous_snapshot = parse_snapshot(payload)
       when BLOCK_INPUT_RECORD
         block_frames, block_t0 = parse_input_recording(payload)
-        start_tstates = block_t0 if frames.empty?
+        if frames.empty?
+          start_tstates = block_t0
+          snapshot = opening_snapshot
+        elsif opening_snapshot
+          intermissions << Intermission.new(frames.size, opening_snapshot, block_t0)
+        end
         frames.concat(block_frames)
       when BLOCK_SECURITY_INFO, BLOCK_SECURITY_SIG
         # Signed/encrypted competition entries: spec says we may ignore the
@@ -137,7 +148,11 @@ module Spectrum::Rzx::RzxFile
 
     raise ArgumentError.new("RZX file has no input-recording block") if frames.empty?
     final_snapshot = snapshot
-    raise ArgumentError.new("RZX file has no snapshot block") if final_snapshot.nil?
+    if final_snapshot.nil?
+      raise ArgumentError.new(
+        "RZX input recording does not start from an embedded snapshot; " \
+        "recordings that need an external snapshot are not supported.")
+    end
 
     Recording.new(major, minor, creator, creator_version,
       final_snapshot, frames, start_tstates, intermissions)

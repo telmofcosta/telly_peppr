@@ -86,6 +86,7 @@ class Gui::ImGuiPanels
     LibImGui.checkbox(Gui::Strings::Recording::ON_START, pointerof(@record_on_start))
     LibImGui.checkbox(Gui::Strings::Recording::ON_RESET, pointerof(@record_on_reset))
     LibImGui.checkbox(Gui::Strings::Recording::ON_TAPE_END, pointerof(@record_on_tape_end))
+    LibImGui.checkbox(Gui::Strings::Recording::ON_TAKE_CONTROL, pointerof(@record_on_take_control))
   end
 
   private def draw_recording_controls : Nil

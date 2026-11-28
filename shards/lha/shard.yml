@@ -1,0 +1,9 @@
+name: lha
+version: 0.1.0
+
+description: |
+  Reader for LHA (.lzh) archives: header level 0, methods -lh0- and -lh5-.
+
+crystal: ">= 1.20.0"
+
+license: MIT

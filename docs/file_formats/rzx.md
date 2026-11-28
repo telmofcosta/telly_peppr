@@ -20,7 +20,9 @@ A typical file contains:
 
 Multi-load games can chain additional Snapshot + Input recording block
 pairs after the initial recording, so a single `.rzx` may span several
-loader stages.
+loader stages. A recording plays from the Snapshot block that comes
+immediately before its first Input recording block. When an Input recording
+block comes first, the recording needs a snapshot supplied from outside.
 
 The canonical spec is revision 0.13, dated 2 March 2005.
 
@@ -211,7 +213,8 @@ At the start of every frame the playback engine reads the frame header:
 Recording is the inverse: at every `IN` the value seen is appended to
 the current frame's byte array; when the next `INT` is asserted, the
 emulator emits the frame with the M1-fetch count accumulated since the
-previous `INT`.
+previous `INT`. A frame therefore ends at the instant `INT` is raised, even
+on a machine such as the Pentagon that raises it before its frame boundary.
 
 ## References
 
@@ -224,26 +227,66 @@ previous `INT`.
 
 ## Emulator Notes
 
-This emulator currently supports **playback only**. Recording, signing,
-and editing are not implemented.
+This emulator plays and records `.rzx` files. Signing and editing are not
+implemented.
 
 Block support matrix:
 
-| Block                               | Load                                         |
-| ----------------------------------- | -------------------------------------------- |
-| 0x10 Creator information            | parsed (informational)                       |
-| 0x20 Security information           | skipped (file still loads)                   |
-| 0x21 Security signature             | skipped (file still loads)                   |
-| 0x30 Snapshot (embedded `.z80`)     | yes - via the Z80File loader                 |
-| 0x30 Snapshot (embedded `.szx`)     | yes - via the SzxFile loader                 |
-| 0x30 Snapshot (External Data flag)  | rejected with a clear error                  |
-| 0x30 Snapshot (other extensions)    | rejected                                     |
-| 0x30 Snapshot, compressed (zlib)    | yes                                          |
-| 0x80 Input recording (uncompressed) | yes                                          |
-| 0x80 Input recording (zlib)         | yes                                          |
-| 0x80 Input recording (Protected)    | rejected (encrypted)                         |
-| Multi-load (extra Snapshot blocks)  | not yet wired - first block only is honoured |
-| Unknown block IDs                   | skipped via the length field                 |
+| Block                                     | Load                                              |
+| ----------------------------------------- | ------------------------------------------------- |
+| 0x10 Creator information                  | parsed (informational)                            |
+| 0x20 Security information                 | skipped (file still loads)                        |
+| 0x21 Security signature                   | skipped (file still loads)                        |
+| 0x30 Snapshot (embedded `.z80`)           | yes - via the Z80File loader                      |
+| 0x30 Snapshot (embedded `.szx`)           | yes - via the SzxFile loader                      |
+| 0x30 Snapshot (embedded `.sna`)           | yes - via the SnaFile loader                      |
+| 0x30 Snapshot (External Data flag)        | rejected with a clear error                       |
+| 0x30 Snapshot (other extensions)          | rejected                                          |
+| 0x30 Snapshot, compressed (zlib)          | yes                                               |
+| 0x30 Snapshot before a later input block  | loaded when playback reaches that block's frames  |
+| 0x80 Input recording (uncompressed)       | yes                                               |
+| 0x80 Input recording (zlib)               | yes                                               |
+| 0x80 Input recording (Protected)          | rejected (encrypted)                              |
+| Input block with no snapshot before it    | rejected: it needs a snapshot from outside        |
+| Unknown block IDs                         | skipped via the length field                      |
+
+Playback starts the first frame at the T-state counter stored in the input
+block.
+
+A recording holds no colour information, as a snapshot holds none. When a
+`.rzx` is opened, the emulator looks beside it for the Spec256 files or the
+ULAX `.dux` of the same name, by the rules it uses for a snapshot (see
+[spec256.md](spec256.md) and [ulax.md](ulax.md)), and lays them over the
+embedded snapshot. The colour then follows the playback instruction by
+instruction. To jump to another frame the player keeps copies of the machine
+in memory, taken at regular frames while it plays; each copy also holds the
+Spec256 colour memory or the ULAX video memory, and the registers that go
+with it, so the colour is right after a jump. Nothing about colour is read
+from or written to a recording.
+
+Colour files describe one state of the machine. When a recording starts from
+another state than the snapshot the files were made for, the colour is wrong
+wherever the memory differs, until the game draws those places again.
+
+Recordings are written with the embedded snapshot as an SZX image, the input
+block zlib-compressed and the current frame position as its initial T-state
+counter. An SZX image carries the halted and `EI` state that a `.z80` image
+cannot, which a replay that matches the recording instruction for instruction
+needs. Other players may accept only some of these: ZEsarUX, for one, reads
+`.z80` snapshots only.
+
+Taking control of a played recording can start a new recording that branches
+it (the Recording window's "On taking control of a recording" option). The
+new recording continues the played one: it keeps the played recording's
+embedded snapshot as it was, with its extension, its first input block's
+initial T-state counter, its frames up to the frame where control was taken,
+and the snapshots of later input blocks among those frames. Then the live
+frames follow. Each such later snapshot is written again as a snapshot block
+followed by its own input block, with that block's initial T-state counter.
+Input blocks that had no snapshot between them are joined into one block.
+Snapshots are written uncompressed. Playback stops at an interrupt, where a
+recorded frame ends, so the first live frame starts where the last played
+frame ended.
 
 The CPU's `IN` reads are intercepted by `Spectrum::Rzx::RzxIOShim`, a
 `Z80::IOBus` adapter that returns the next recorded byte and ignores the

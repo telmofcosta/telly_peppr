@@ -72,7 +72,6 @@ class Gui::App
     end
   end
 
-  # ameba:disable Metrics/CyclomaticComplexity
   private def poll_spectrum_keys : Nil
     # While the file browser is open the GUI owns the keyboard - don't drive the
     # Spectrum matrix, and release anything still held so no bit gets stuck.

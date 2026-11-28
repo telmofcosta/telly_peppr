@@ -61,8 +61,18 @@ class Gui::App
     @rec_tape_was_playing = playing
   end
 
-  private def build_renderer_for(ula : Spectrum::ULA::ULA48K) : Gui::Renderer
+  # The composite geometry on screen: the machine's own, or the 352x256 ULAX
+  # raster (border included) while a ULAX picture is shown.
+  private def display_dims(ula : Spectrum::ULA::ULA48K)
     dims = ula.composite_dims
+    return dims unless @ulax_display
+    dims.merge(width: Spectrum::Ulax::Vram::RASTER_W, height: Spectrum::Ulax::Vram::RASTER_H,
+      border_x: Spectrum::Ulax::Vram::PAPER_X, border_top: Spectrum::Ulax::Vram::PAPER_Y,
+      border_bottom: Spectrum::Ulax::Vram::PAPER_Y)
+  end
+
+  private def build_renderer_for(ula : Spectrum::ULA::ULA48K) : Gui::Renderer
+    dims = display_dims(ula)
     Gui::Renderer.new(INNER_W, INNER_H,
       dims[:width], dims[:height], dims[:border_x], dims[:border_top])
   end
