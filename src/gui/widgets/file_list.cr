@@ -94,7 +94,7 @@ class Gui::FileList
     LibImGui.text(@dir.to_unsafe, nil)
     LibImGui.separator
     yield
-    submitted = searchable? && draw_search
+    draw_search if searchable?
     entries = Gui::FileListing.search(@listing.entries(@dir, @extensions), query)
     if (current = query) != @last_query
       @last_query = current
@@ -103,9 +103,6 @@ class Gui::FileList
     @selected_index = @selected_index.clamp(0, {entries.size - 1, 0}.max)
     note_mouse_movement
     handle_keyboard(entries)
-    if submitted && (entry = entries[@selected_index]?)
-      activate(entry)
-    end
     LibImGui.begin_child("##file_list", LibImGui::ImVec2.new(x: 0_f32, y: 0_f32), 0, 0)
     draw_entries(entries)
     if entries.empty? && !query.empty?
@@ -131,18 +128,18 @@ class Gui::FileList
     @last_query = ""
   end
 
-  # Focused on the frame after `focus_search`. True when Enter was pressed.
-  private def draw_search : Bool
+  # Focused on the frame after `focus_search`. Enter is left to `handle_keyboard`; the box is made
+  # inactive by Enter (EnterReturnsTrue), so `handle_keyboard` sees no active item and reads the key.
+  private def draw_search : Nil
     if @focus_search
       LibImGui.set_keyboard_focus_here(0)
       @focus_search = false
     end
     LibImGui.set_next_item_width(-1_f32)
-    submitted = LibImGui.input_text_with_hint("##file_search", Gui::Strings::Browser::SEARCH_HINT,
+    LibImGui.input_text_with_hint("##file_search", Gui::Strings::Browser::SEARCH_HINT,
       @search_buf.to_unsafe, LibC::SizeT.new(@search_buf.size), LibImGui::ImGuiInputTextFlags_EnterReturnsTrue,
       Pointer(Void).null, Pointer(Void).null)
     LibImGui.separator
-    submitted
   end
 
   private def draw_entries(entries : Array(Gui::FileListing::Entry)) : Nil
@@ -188,8 +185,8 @@ class Gui::FileList
   end
 
   # Up and Down move the selection and Enter opens it, while the window is focused. A single-line
-  # input ignores Up and Down, so they work from the search box too; Enter is only read when no
-  # text box is active, because the search box reports its own Enter.
+  # input ignores Up and Down, so they work from the search box too. Enter is only read when no
+  # text box is active; the search box stops being active as soon as Enter is pressed in it.
   private def handle_keyboard(entries : Array(Gui::FileListing::Entry)) : Nil
     return if entries.empty?
     return unless LibImGui.is_window_focused(LibImGui::ImGuiFocusedFlags_RootAndChildWindows)

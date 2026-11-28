@@ -29,7 +29,7 @@
 #   0x35 - Custom Info Block (metadata, emitted as a UI row)
 #   0x5A - Glue Block (concatenation marker, skipped)
 #
-# Blocks 0x16-0x19, 0x34 and 0x40 are framed and not played. Unknown blocks with
+# Blocks 0x16-0x18, 0x34 and 0x40 are framed and not played. Unknown blocks with
 # IDs >= 0x20 use the General Extension Rule (first 4 bytes after the ID are the
 # block length) and are skipped safely.
 #
@@ -117,6 +117,8 @@ module Spectrum::Tape::TzxFile
           parse_pure_data(data, pos, tape, metadata_loader)
         when 0x15
           parse_direct_recording(data, pos, tape)
+        when 0x19
+          parse_generalized_data(data, pos, tape, metadata_loader)
         when 0x20
           parse_pause(data, pos, tape)
         when 0x21
@@ -195,8 +197,8 @@ module Spectrum::Tape::TzxFile
           tape.add_event(Spectrum::Tape::Event.new(
             :select, "Select Block", "#{data[pos + 2]} choices, plays on with the next block",
             tape.pulses.size))
-        when 0x16, 0x17, 0x18, 0x19
-          # C64 ROM / turbo data, CSW recording, Generalized Data: framed, not played.
+        when 0x16, 0x17, 0x18
+          # C64 ROM / turbo data, CSW recording: framed, not played.
           tape.add_event(Spectrum::Tape::Event.new(
             :unsupported, "Not played", "block 0x#{block_id.to_s(16)}", tape.pulses.size))
         when 0x34, 0x40
@@ -613,6 +615,114 @@ module Spectrum::Tape::TzxFile
     pos + 2
   end
 
+  # Parses a Generalized Data Block (ID 0x19, TZX 1.20).
+  #
+  # Pilot/sync and data each come with a table of symbols. A symbol is up to NPP (pilot/sync) or
+  # NPD (data) pulses; a zero-length pulse after the first one ends it early. Bits 0-1 of a
+  # symbol's flags set the level of its first pulse only: 0 makes an edge, 1 keeps the current
+  # level, 2 forces low and 3 forces high. Pilot/sync is a list of (symbol, repeats) pairs; data is
+  # a stream of NB-bit symbol indexes, NB = ceil(log2(ASD)).
+  #
+  # The spec does not give the bit order of the data stream. libspectrum (tape.c,
+  # get_generalised_data_bit) reads it most significant bit first, and so does this.
+  #
+  # The layout must fill the block length exactly and every symbol index must be in its table;
+  # otherwise the block is malformed and ends the tape. Both are checked before any pulse is added.
+  private def self.parse_generalized_data(data : Bytes, pos : Int32, tape : Spectrum::Tape::Cassette,
+                                          archive_loader : String?) : Int32
+    ensure_bytes(data, pos, 4)
+    block_end = pos + 4 + read32(data, pos)
+    raise ArgumentError.new("TZX 0x19 block too short") if block_end - pos < 18
+    ensure_bytes(data, pos, block_end - pos)
+    pause_ms = read16(data, pos + 0x04)
+    totp = read32(data, pos + 0x06)
+    npp = data[pos + 0x0A].to_i32
+    asp = alphabet_size(data[pos + 0x0B])
+    totd = read32(data, pos + 0x0C)
+    npd = data[pos + 0x10].to_i32
+    asd = alphabet_size(data[pos + 0x11])
+
+    # Layout: the tables are present only when their stream is not empty.
+    cursor = (pos + 0x12).to_i64
+    pilot_table = cursor
+    cursor += (2 * npp + 1) * asp if totp > 0
+    pilot_stream = cursor
+    cursor += totp.to_i64 * 3
+    data_table = cursor
+    cursor += (2 * npd + 1) * asd if totd > 0
+    data_stream = cursor
+    nb = bits_per_symbol(asd)
+    stream_bytes = (nb.to_i64 * totd + 7) // 8
+    cursor += stream_bytes
+    raise ArgumentError.new("TZX 0x19 block length does not match its fields") unless cursor == block_end
+
+    pilot = Array({Int32, Int32}).new(totp) do |i|
+      at = pilot_stream.to_i32 + i * 3
+      {data[at].to_i32, read16(data, at + 1)}
+    end
+    raise ArgumentError.new("TZX 0x19 pilot symbol out of range") if pilot.any? { |(symbol, _)| symbol >= asp }
+
+    symbols = Array(Int32).new(totd) do |i|
+      symbol = 0
+      nb.times do |b|
+        bit = i.to_i64 * nb + b
+        symbol = (symbol << 1) | ((data[data_stream + (bit >> 3)] >> (7 - (bit & 7))) & 1)
+      end
+      symbol
+    end
+    raise ArgumentError.new("TZX 0x19 data symbol out of range") if symbols.any? { |symbol| symbol >= asd }
+
+    pulse_start = tape.pulses.size
+    pilot.each do |(symbol, repeats)|
+      repeats.times { play_symbol(tape, data, pilot_table.to_i32 + symbol * (2 * npp + 1), npp) }
+    end
+    symbols.each do |symbol|
+      play_symbol(tape, data, data_table.to_i32 + symbol * (2 * npd + 1), npd)
+    end
+    add_pause_pulses(tape, pause_ms) if pause_ms > 0
+
+    stream = data[data_stream.to_i32, stream_bytes.to_i32]
+    loader = Spectrum::Tape::LoaderDetector.detect(stream) || archive_loader
+    record_segment(tape, 0x19_u8, pulse_start, "Generalized (#{stream_bytes} bytes)", stream_bytes.to_i32, loader)
+    block_end
+  end
+
+  # ASP and ASD: a table of 0 symbols means 256.
+  private def self.alphabet_size(byte : UInt8) : Int32
+    byte == 0 ? 256 : byte.to_i32
+  end
+
+  # NB = ceil(log2(ASD)): 0 bits for a one-symbol table, 8 for 256 symbols.
+  private def self.bits_per_symbol(alphabet : Int32) : Int32
+    bits = 0
+    while (1 << bits) < alphabet
+      bits += 1
+    end
+    bits
+  end
+
+  # Plays one SYMDEF at *offset*: a flags byte, then *max_pulses* 16-bit pulse lengths. The first
+  # pulse always plays (a zero length is an edge that takes no time, or only a level change); a
+  # zero length after it ends the symbol.
+  private def self.play_symbol(tape : Spectrum::Tape::Cassette, data : Bytes, offset : Int32,
+                               max_pulses : Int32) : Nil
+    polarity = data[offset] & 0x03
+    max_pulses.times do |j|
+      length = read16(data, offset + 1 + j * 2)
+      break if j > 0 && length == 0
+      if j > 0 || polarity == 0
+        tape.add_pulse(length)
+      else
+        level = polarity == 1 ? tape.level? : polarity == 3
+        if length > 0
+          tape.add_pulse_at(length, level)
+        else
+          tape.level = level
+        end
+      end
+    end
+  end
+
   # Encodes data bytes as pulse pairs (two pulses per bit, MSB first).
   #
   # Each bit produces two identical pulses (one full period):
@@ -732,6 +842,7 @@ module Spectrum::Tape::TzxFile
                   when 0x10_u8 then {Spectrum::Tape::Event::Kind::StandardData, "Standard Speed Data"}
                   when 0x11_u8 then {Spectrum::Tape::Event::Kind::TurboData, "Turbo Speed Data"}
                   when 0x14_u8 then {Spectrum::Tape::Event::Kind::PureData, "Pure Data"}
+                  when 0x19_u8 then {Spectrum::Tape::Event::Kind::TurboData, "Generalized Data"}
                   else              {Spectrum::Tape::Event::Kind::StandardData, "Data"}
                   end
     tape.add_event(Spectrum::Tape::Event.new(

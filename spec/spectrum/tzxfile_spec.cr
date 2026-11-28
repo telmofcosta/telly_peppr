@@ -43,6 +43,43 @@ private def with_tzx(block_bytes : Array(UInt8), &)
   end
 end
 
+# Helper: a Generalized Data block (0x19). Each symbol is {flags, [pulse lengths]}, padded with zeros
+# to the table's pulse count; *stream* is the data stream bytes as stored.
+private def gdb_block(pause : Int32, pilot_defs : Array({Int32, Array(Int32)}), npp : Int32,
+                      pilot : Array({Int32, Int32}), data_defs : Array({Int32, Array(Int32)}), npd : Int32,
+                      totd : Int32, stream : Array(UInt8), asp : Int32? = nil, asd : Int32? = nil) : Array(UInt8)
+  body = Array(UInt8).new
+  write16(body, pause)
+  write32(body, pilot.size)
+  body << npp.to_u8 << (asp || pilot_defs.size).to_u8
+  write32(body, totd)
+  body << npd.to_u8 << (asd || data_defs.size).to_u8
+  table = ->(defs : Array({Int32, Array(Int32)}), width : Int32) do
+    defs.each do |(flags, lengths)|
+      body << flags.to_u8
+      width.times { |i| write16(body, lengths[i]? || 0) }
+    end
+  end
+  unless pilot.empty?
+    table.call(pilot_defs, npp)
+    pilot.each do |(symbol, repeats)|
+      body << symbol.to_u8
+      write16(body, repeats)
+    end
+  end
+  table.call(data_defs, npd) if totd > 0
+  body.concat(stream)
+  block = [0x19_u8]
+  write32(block, body.size)
+  block.concat(body)
+end
+
+# Helper: a Generalized Data block with no pilot/sync and no pause.
+private def gdb_data(defs : Array({Int32, Array(Int32)}), npd : Int32, totd : Int32, stream : Array(UInt8),
+                     asd : Int32? = nil) : Array(UInt8)
+  gdb_block(0, [] of {Int32, Array(Int32)}, 0, [] of {Int32, Int32}, defs, npd, totd, stream, asd: asd)
+end
+
 describe Spectrum::Tape::TzxFile do
   describe "header validation" do
     it "raises on file too small" do
@@ -191,6 +228,99 @@ describe Spectrum::Tape::TzxFile do
     end
   end
 
+  describe "ID 0x19 - Generalized Data Block" do
+    # The spec's own example: a standard ROM header written as a Generalized Data block. It must
+    # play exactly like the same 19 bytes in a 0x10 block.
+    it "plays the spec's standard header example like a 0x10 block" do
+      header = [0x00_u8, 0x00_u8] + "ESCAPE    ".bytes + [0x10_u8, 0x00_u8, 0x0A_u8, 0x00_u8, 0x10_u8, 0x00_u8]
+      header << header.reduce(0_u8) { |acc, byte| acc ^ byte }
+      gdb = gdb_block(1000, [{0, [2168]}, {0, [667, 735]}], 2, [{0, 8063}, {1, 1}],
+        [{0, [855, 855]}, {0, [1710, 1710]}], 2, 152, header)
+      gdb.size.should eq(1 + 4 + 59) # the spec's example block length is 59
+
+      standard = [0x10_u8]
+      write16(standard, 1000)
+      write16(standard, header.size)
+      standard.concat(header)
+
+      with_tzx(gdb) do |generalized|
+        with_tzx(standard) do |reference|
+          generalized.pulses.should eq(reference.pulses)
+          generalized.pulse_levels.should eq(reference.pulse_levels)
+        end
+        generalized.segments.size.should eq(1)
+        generalized.segments[0].data_size.should eq(19)
+        generalized.events[0].label.should eq("Generalized Data")
+      end
+    end
+
+    it "reads data symbols most significant bit first, NB bits each" do
+      # Four symbols, so NB = 2: 0b00_01_10_11 is symbols 0, 1, 2, 3.
+      defs = [{0, [100]}, {0, [200]}, {0, [300]}, {0, [400]}]
+      with_tzx(gdb_data(defs, 1, 4, [0b00011011_u8])) do |tape|
+        tape.pulses.should eq([100_i64, 200_i64, 300_i64, 400_i64])
+        tape.pulse_levels.should eq([true, false, true, false])
+      end
+    end
+
+    it "ends a symbol at its first zero-length pulse after the first" do
+      with_tzx(gdb_data([{0, [500, 600]}, {0, [700]}], 3, 2, [0b01000000_u8])) do |tape|
+        tape.pulses.should eq([500_i64, 600_i64, 700_i64])
+      end
+    end
+
+    it "sets the first pulse's level from the symbol's polarity bits" do
+      # Symbols: 0 edge, 1 no edge, 2 force low, 3 force high. Stream: 0, 1, 2, 3, 3.
+      defs = [{0, [100]}, {1, [200]}, {2, [300, 310]}, {3, [400]}]
+      with_tzx(gdb_data(defs, 2, 5, [0b00011011_u8, 0b11000000_u8])) do |tape|
+        tape.pulses.should eq([100_i64, 200_i64, 300_i64, 310_i64, 400_i64, 400_i64])
+        # edge → high; no edge → stays high; forced low, then its second pulse toggles to high;
+        # forced high; forced high again (no edge).
+        tape.pulse_levels.should eq([true, true, false, true, true, true])
+      end
+    end
+
+    it "plays a pilot made of (symbol, repeats) pairs" do
+      block = gdb_block(0, [{0, [1000]}, {0, [300, 400]}], 2, [{0, 3}, {1, 1}], [{0, [50]}], 1, 0, [] of UInt8)
+      with_tzx(block) do |tape|
+        tape.pulses.should eq([1000_i64, 1000_i64, 1000_i64, 300_i64, 400_i64])
+      end
+    end
+
+    it "uses no stream bytes for a one-symbol data table" do
+      with_tzx(gdb_data([{0, [123]}], 1, 3, [] of UInt8)) do |tape|
+        tape.pulses.should eq([123_i64, 123_i64, 123_i64])
+      end
+    end
+
+    it "reads a table size of 0 as 256 symbols, 8 bits each" do
+      defs = Array({Int32, Array(Int32)}).new(256) { |i| {0, [1000 + i]} }
+      with_tzx(gdb_data(defs, 1, 2, [0xFF_u8, 0x02_u8], asd: 0)) do |tape|
+        tape.pulses.should eq([1255_i64, 1002_i64])
+      end
+    end
+
+    it "ends the tape at a block whose length does not match its fields, keeping earlier blocks" do
+      tone = [0x12_u8]
+      write16(tone, 700)
+      write16(tone, 1)
+      bad = gdb_data([{0, [100]}, {0, [200]}], 1, 8, [0xAA_u8])
+      bad << 0x00_u8 # one byte too many for the fields
+      bad[1] = (bad[1] + 1).to_u8
+      with_tzx(tone + bad + tone) do |tape|
+        tape.pulses.should eq([700_i64])
+      end
+    end
+
+    it "ends the tape at a data symbol outside its table, adding none of the block's pulses" do
+      # Three symbols, NB = 2, so the stream can name symbol 3, which does not exist.
+      defs = [{0, [100]}, {0, [200]}, {0, [300]}]
+      with_tzx(gdb_data(defs, 1, 4, [0b00011011_u8])) do |tape|
+        tape.pulses.should be_empty
+      end
+    end
+  end
+
   describe "ID 0x20 - Pause" do
     it "generates pause pulses" do
       block = Array(UInt8).new
@@ -320,7 +450,7 @@ describe Spectrum::Tape::TzxFile do
 
     it "frames the blocks with a 4-byte length that are not played" do
       block = Array(UInt8).new
-      {0x16_u8, 0x17_u8, 0x18_u8, 0x19_u8}.each do |id|
+      {0x16_u8, 0x17_u8, 0x18_u8}.each do |id|
         block << id
         write32(block, 2)
         block << 0xAA_u8 << 0xBB_u8
@@ -329,7 +459,7 @@ describe Spectrum::Tape::TzxFile do
 
       with_tzx(block) do |tape|
         tape.pulses.should eq([710_i64])
-        tape.events.count(&.kind.unsupported?).should eq(4)
+        tape.events.count(&.kind.unsupported?).should eq(3)
       end
     end
 

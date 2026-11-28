@@ -67,6 +67,7 @@ produces pulses they are appended to the flat pulse array.
 - [0x13 - Pulse Sequence](#0x13---pulse-sequence)
 - [0x14 - Pure Data Block](#0x14---pure-data-block)
 - [0x15 - Direct Recording](#0x15---direct-recording)
+- [0x19 - Generalized Data Block](#0x19---generalized-data-block)
 - [0x20 - Pause / Stop the Tape](#0x20---pause--stop-the-tape)
 - [0x21 - Group Start (metadata)](#0x21---group-start-metadata)
 - [0x22 - Group End](#0x22---group-end)
@@ -179,6 +180,50 @@ one sample period.
 
 Run-length encoding: consecutive samples at the same level are merged into a
 single pulse of `run_length × tstates_per_sample` T-states.
+
+### 0x19 - Generalized Data Block
+
+Pilot/sync and data, each played from its own table of symbols. A symbol is
+a short list of pulses, so a loader can use any number of pulses per bit and
+more than two kinds of bit.
+
+```text
+  Offset  Size  Field
+  0x00    4     Block length N (without these 4 bytes)
+  0x04    2     Pause after block (ms)
+  0x06    4     TOTP: symbols in the pilot/sync stream (can be 0)
+  0x0A    1     NPP: pulses per pilot/sync symbol (maximum)
+  0x0B    1     ASP: symbols in the pilot/sync table (0 = 256)
+  0x0C    4     TOTD: symbols in the data stream (can be 0)
+  0x10    1     NPD: pulses per data symbol (maximum)
+  0x11    1     ASD: symbols in the data table (0 = 256)
+  0x12    ...   Pilot/sync table: ASP × SYMDEF of 1 + 2 × NPP bytes  (only if TOTP > 0)
+          ...   Pilot/sync stream: TOTP × PRLE of 3 bytes
+          ...   Data table: ASD × SYMDEF of 1 + 2 × NPD bytes        (only if TOTD > 0)
+          ...   Data stream: DS = ceil(NB × TOTD / 8) bytes
+```
+
+- **SYMDEF**: a flags byte, then NPP (or NPD) 16-bit pulse lengths. A
+  zero-length pulse after the first one ends the symbol early. Bits 0-1 of
+  the flags set the level of the symbol's **first pulse only**:
+  `00` makes an edge (the usual case), `01` keeps the current level (no
+  edge, the previous pulse goes on), `10` forces low, `11` forces high.
+  Every later pulse in the symbol is an edge.
+- **PRLE**: a symbol index (1 byte) and a repeat count (16 bits). The
+  pilot/sync stream plays each pair in turn.
+- **Data stream**: TOTD symbol indexes of NB bits each, where
+  NB = ceil(log2(ASD)). A one-symbol table uses 0 bits, so the stream is
+  empty; a 256-symbol table uses 8.
+
+The spec does not give the bit order of the data stream. libspectrum
+(`tape.c`, `get_generalised_data_bit`) reads it **most significant bit
+first**, and so do we.
+
+The emulator checks the block before playing any of it. The fields must fill
+the block length exactly, and every symbol index (pilot or data) must be in
+its table. Otherwise the block is malformed and ends the tape, and the blocks
+before it still play. The spec does not say what an index outside its table
+means. Flag bits 2-7 are not defined by the spec and are ignored.
 
 ### 0x20 - Pause / Stop the Tape
 
@@ -296,7 +341,6 @@ finishes.
 | ----------- | --------------------------------- | ------------------------------------ |
 | 0x16, 0x17  | C64 ROM / turbo data              | 4-byte length + data                 |
 | 0x18        | CSW Recording                     | 4-byte length + data                 |
-| 0x19        | Generalized Data                  | 4-byte length + data                 |
 | 0x34        | Emulation Info                    | 8 bytes                              |
 | 0x40        | Snapshot                          | 1-byte type + 3-byte length + data   |
 
@@ -389,6 +433,7 @@ Block-by-block coverage:
 | 0x13                                  | ✓ Per-pulse array                  |
 | 0x14                                  | ✓ No pilot/sync, custom timing     |
 | 0x15                                  | ✓ Run-length merged into pulses    |
+| 0x19                                  | ✓ Symbol tables, pilot + data      |
 | 0x20                                  | ✓ Pause or halt                    |
 | 0x21, 0x22                            | ✓ Group name captured for UI       |
 | 0x24, 0x25                            | ✓ Single-level loop                |
@@ -398,7 +443,7 @@ Block-by-block coverage:
 | 0x5A                                  | ✓ Skipped (glue block)             |
 | 0x23, 0x26, 0x27                      | ✓ Jump, Call Sequence, Return      |
 | 0x28                                  | ✓ Plays on with the next block     |
-| 0x16-0x19, 0x34, 0x40                 | Framed, not played                 |
+| 0x16-0x18, 0x34, 0x40                 | Framed, not played                 |
 | others ≥ 0x20                         | Skipped via extension rule         |
 
 Nested loops are not enforced; a Loop Start inside an active loop
