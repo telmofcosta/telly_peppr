@@ -1,4 +1,4 @@
-# The note and volume tables of docs/file_formats/ay_music/pt3.md (appendix).
+# The note and volume tables of documentation/file_formats/ay_music/pt3.md (appendix).
 module Tunes::Formats::PT3::Tables
   # Table 0, versions 3 and below.
   PRO_TRACKER_OLD = [

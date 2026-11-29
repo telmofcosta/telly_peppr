@@ -12,7 +12,7 @@ private def in_tmp_dir(&)
   end
 end
 
-# A PSG file (docs/file_formats/ay_music/psg.md): 16-byte header, then two frames with one write.
+# A PSG file (documentation/file_formats/ay_music/psg.md): 16-byte header, then two frames with one write.
 private def psg_file(dir : String) : String
   body = [0, 0x10, 0xFF, 0xFF, 0xFD]
   header = [0x50, 0x53, 0x47, 0x1A, 0, 0] + Array.new(10, 0)

@@ -2,7 +2,12 @@
 #
 # Only the symbols needed by tools/spike_glfw.cr are bound. Full-port
 # bindings will be expanded later; this is exploratory.
-@[Link(ldflags: "-lglfw")]
+# MSYS2 names the Windows library glfw3 (libglfw3.dll.a, glfw3.dll).
+{% if flag?(:windows) %}
+  @[Link(ldflags: "-lglfw3")]
+{% else %}
+  @[Link(ldflags: "-lglfw")]
+{% end %}
 lib LibGLFW
   CLIENT_API            = 0x00022001
   CONTEXT_VERSION_MAJOR = 0x00022002

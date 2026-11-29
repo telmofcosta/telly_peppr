@@ -10,7 +10,7 @@ not by the file extension.
 **Status of this page: confirmed.** The text follows the official page,
 <https://vgmrips.net/wiki/VGM_Specification> (revision 6200, last edited 28
 August 2026, which includes the VGM 1.72 beta additions), A copy is kept in
-[`docs/external/`](../../external/vgmrips.net%20-%20VGM%20Specification.html).
+[`documentation/external/`](../../external/vgmrips.net%20-%20VGM%20Specification.html).
 The page is licensed CC BY-NC-SA 3.0. Earlier, `vgmspec171.txt` (VGM Spec
 v1.71 beta, in the vgmplay repository) was used; the official page differs
 from it in the points listed under [Differences from the 1.71 beta
@@ -330,7 +330,7 @@ Points where the official page (revision 6200) differs from `vgmspec171.txt`:
 
 - *VGM Specification*, vgmrips wiki, revision 6200, last edited 28 August 2026,
   <https://vgmrips.net/wiki/VGM_Specification>. CC BY-NC-SA 3.0. Local copy:
-  [`docs/external/vgmrips.net - VGM Specification.html`](../../external/vgmrips.net%20-%20VGM%20Specification.html).
+  [`documentation/external/vgmrips.net - VGM Specification.html`](../../external/vgmrips.net%20-%20VGM%20Specification.html).
 - *VGM Spec v1.71 beta*, `VGMPlay/vgmspec171.txt` in
   <https://github.com/vgmrips/vgmplay> (served as vgmplay-legacy), and a copy at
   <https://modland.scenesat.com/pub/documents/format_documentation/Video%20Game%20Music%20v1.0-1.71%20(.vgm).txt>.

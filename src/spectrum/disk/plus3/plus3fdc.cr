@@ -1,5 +1,5 @@
 # μPD765A floppy disk controller - read-only emulation for the
-# ZX Spectrum +3 disk drive. See `docs/file_formats/dsk.md` for the surrounding
+# ZX Spectrum +3 disk drive. See `documentation/file_formats/dsk.md` for the surrounding
 # format and command reference.
 #
 # Hardware model (from the +3's perspective):

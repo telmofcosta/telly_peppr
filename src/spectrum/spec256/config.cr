@@ -2,7 +2,7 @@
 #
 # Plain `Key=Value` text, one per line. Only the keys that change how a pixel
 # looks are read; unknown keys, and lines containing ':' (background probes),
-# are ignored. See docs/file_formats/spec256.md.
+# are ignored. See documentation/file_formats/spec256.md.
 struct Spectrum::Spec256::Config
   getter up_colors_mixed : Int32
   getter down_colors_mixed : Int32

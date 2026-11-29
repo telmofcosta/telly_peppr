@@ -3,7 +3,7 @@
 # A .GFX file is 49152 * 8 = 393216 bytes: eight bytes per RAM byte of
 # 0x4000-0xFFFF, in address order. Byte k of an address's group is the
 # palette index (0-255) of pixel bit k of that RAM byte, so bit 0 (the
-# rightmost pixel) comes first. See docs/file_formats/spec256.md.
+# rightmost pixel) comes first. See documentation/file_formats/spec256.md.
 #
 # An address whose eight indices are all equal has no per-pixel colour; the
 # converters treat it as uncoloured.

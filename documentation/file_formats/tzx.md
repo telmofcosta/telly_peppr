@@ -8,7 +8,7 @@ copy-protection or a non-ROM loader requires TZX rather than TAP.
 
 The canonical specification lives at
 <https://k1.spdns.de/Develop/Projects/zasm/Info/TZX%20format.html> (offline
-copy: [`docs/external/k1.spdns.de - TZX format.html`](../external/k1.spdns.de%20-%20TZX%20format.html)).
+copy: [`documentation/external/k1.spdns.de - TZX format.html`](../external/k1.spdns.de%20-%20TZX%20format.html)).
 
 ## Pulse Model
 

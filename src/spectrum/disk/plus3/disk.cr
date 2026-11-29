@@ -6,7 +6,7 @@
 # Disks are *sector-level* representations: each track is a list of
 # sectors with CHRN identifiers and raw byte payloads. Inter-sector
 # gaps, CRCs, and bitstream timing are not preserved. See
-# `docs/file_formats/dsk.md` for the on-disk format and the trade-offs this implies.
+# `documentation/file_formats/dsk.md` for the on-disk format and the trade-offs this implies.
 class Spectrum::Disk::Plus3::Disk
   # A single sector on a track. The CHRN tuple (cyl, head, sector_id, size_code) identifies the
   # sector to a Read ID / Read Data command; the µPD765 matches on the sector_id (R) and reports

@@ -5,7 +5,7 @@
 # Spectrum byte). The caller hands over every memory access of one Z80
 # instruction. Reads fill M and Z, writes fill X; the command found at the
 # address of the instruction's last M1 cycle runs once, and its W result is
-# written to video memory in each write cycle. See docs/file_formats/ulax.md.
+# written to video memory in each write cycle. See documentation/file_formats/ulax.md.
 alias Spectrum::Ulax::Octa = StaticArray(UInt16, 8)
 
 class Spectrum::Ulax::PointMachine

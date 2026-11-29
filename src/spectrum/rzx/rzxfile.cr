@@ -24,7 +24,7 @@
 # input blocks; each is surfaced on `intermissions` with the frame it applies to.
 #
 # Spec: https://worldofspectrum.net/RZXformat.html
-# Local mirror: docs/external/worldofspectrum.net - RZX technical specifications.html
+# Local mirror: documentation/external/worldofspectrum.net - RZX technical specifications.html
 
 require "compress/zlib"
 

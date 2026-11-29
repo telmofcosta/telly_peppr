@@ -2,7 +2,7 @@ require "spec"
 require "../src/lha"
 
 # Builds a header level 0 entry followed by its data, as in the layout of
-# docs/file_formats/ay_music/lha.md of the Telly Peppr repository.
+# documentation/file_formats/ay_music/lha.md of the Telly Peppr repository.
 private def entry_bytes(method : String, name : String, packed : Bytes, original_size : Int32,
                         crc : UInt16, time : UInt32 = 0_u32) : Bytes
   io = IO::Memory.new

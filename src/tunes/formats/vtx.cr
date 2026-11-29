@@ -1,5 +1,5 @@
 # .vtx (Vortex): AY/YM register dumps in a text header and a packed payload.
-# Layout, the old form and unknown parts: docs/file_formats/ay_music/vtx.md.
+# Layout, the old form and unknown parts: documentation/file_formats/ay_music/vtx.md.
 module Tunes::Formats::VTX
   REGISTERS = 14
 

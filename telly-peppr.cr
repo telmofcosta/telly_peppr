@@ -10,7 +10,7 @@
 #
 # ROMs are resolved dynamically by `Config::Paths` based on the
 # executable location (see `src/config/paths.cr`).
-# See docs/escript.md for the script format.
+# See documentation/escript.md for the script format.
 
 require "option_parser"
 require "./src/gui/app/app"
@@ -86,7 +86,7 @@ option_parser.parse
 
 if headless && script_path.nil?
   STDERR.puts "Error: --headless requires --script"
-  STDERR.puts "(see docs/escript.md for the script syntax)"
+  STDERR.puts "(see documentation/escript.md for the script syntax)"
   exit 1
 end
 

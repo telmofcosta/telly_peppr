@@ -43,6 +43,13 @@ MINIAUDIO_LIB = vendor/lib/libminiaudio.$(LIB_EXT)
 include $(OS_MK)
 include make/vendor.mk
 
+# Defaults for what only some OS files set: the programs' file extension, the
+# vendored libraries' folder as the compiler and linker see it, and files the
+# GUI programs need next to them to run from bin/.
+EXE ?=
+VENDOR_LIB_DIR ?= $(CURDIR)/vendor/lib
+RUNTIME_LIBS ?=
+
 # --- Dependencies ---
 deps:
 	$(SHARDS) install
@@ -57,36 +64,36 @@ deps-check:
 	@echo "All dependencies OK."
 
 # --- Build ---
-build: $(BIN_DIR)/$(BINARY) $(BIN_DIR)/fusetest $(BIN_DIR)/zexrunner $(BIN_DIR)/$(TUNES_BINARY)
+build: $(BIN_DIR)/$(BINARY)$(EXE) $(BIN_DIR)/fusetest$(EXE) $(BIN_DIR)/zexrunner$(EXE) $(BIN_DIR)/$(TUNES_BINARY)$(EXE)
 
-tunes: $(BIN_DIR)/$(TUNES_BINARY)
+tunes: $(BIN_DIR)/$(TUNES_BINARY)$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB)
+$(BIN_DIR)/$(TUNES_BINARY)$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY) --release \
-		--link-flags "-L$(CURDIR)/vendor/lib $(RPATH_FLAGS)"
+	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)$(EXE) --release \
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
 
 # The same program with full debug info, in its own file so `make tunes` stays as it was. A crash
 # trace names functions and offsets only; tools/crashline.sh turns a frame into a source line.
-tunes-debug: $(BIN_DIR)/$(TUNES_BINARY)-debug
+tunes-debug: $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY)-debug: telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB)
+$(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)-debug --release -d \
-		--link-flags "-L$(CURDIR)/vendor/lib $(RPATH_FLAGS)"
+	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE) --release -d \
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
 
-$(BIN_DIR)/$(BINARY): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS)
+$(BIN_DIR)/$(BINARY)$(EXE): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build telly-peppr.cr -o $(BIN_DIR)/$(BINARY) --release \
-		--link-flags "-L$(CURDIR)/vendor/lib $(RPATH_FLAGS)"
+	$(CRYSTAL) build telly-peppr.cr -o $(BIN_DIR)/$(BINARY)$(EXE) --release \
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
 
-$(BIN_DIR)/fusetest: tools/fusetest.cr src/z80.cr src/z80/*.cr
+$(BIN_DIR)/fusetest$(EXE): tools/fusetest.cr src/z80.cr src/z80/*.cr
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build tools/fusetest.cr -o $(BIN_DIR)/fusetest --release
+	$(CRYSTAL) build tools/fusetest.cr -o $(BIN_DIR)/fusetest$(EXE) --release
 
-$(BIN_DIR)/zexrunner: tools/zexrunner.cr src/z80.cr src/z80/*.cr
+$(BIN_DIR)/zexrunner$(EXE): tools/zexrunner.cr src/z80.cr src/z80/*.cr
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build tools/zexrunner.cr -o $(BIN_DIR)/zexrunner --release
+	$(CRYSTAL) build tools/zexrunner.cr -o $(BIN_DIR)/zexrunner$(EXE) --release
 
 # --- Test ---
 test: spec
@@ -98,19 +105,19 @@ spec:
 	$(CRYSTAL) spec shards/lha/spec
 
 # FUSE and ZEXALL targets - available after Phase 2
-fuse: $(BIN_DIR)/fusetest
+fuse: $(BIN_DIR)/fusetest$(EXE)
 	$(BIN_DIR)/fusetest assets/tests/fuse
 
-zexdoc: $(BIN_DIR)/zexrunner
+zexdoc: $(BIN_DIR)/zexrunner$(EXE)
 	$(BIN_DIR)/zexrunner assets/tests/zexall/zexdoc.com
 
-zexall: $(BIN_DIR)/zexrunner
+zexall: $(BIN_DIR)/zexrunner$(EXE)
 	$(BIN_DIR)/zexrunner assets/tests/zexall/zexall.com
 
 # Golden-file tests: each spec/escripts/*.escript is run headless and its
 # stdout is diffed against the sibling *.expected.json. Regenerate with:
 #   bin/telly-peppr --headless --script spec/escripts/foo.escript > spec/escripts/foo.expected.json
-golden: $(BIN_DIR)/$(BINARY)
+golden: $(BIN_DIR)/$(BINARY)$(EXE)
 	@fail=0; total=0; \
 	for s in spec/escripts/*.escript; do \
 		expected="$${s%.escript}.expected.json"; \
@@ -146,10 +153,10 @@ ameba: $(BIN_DIR)/ameba
 $(BIN_DIR)/ameba:
 	$(SHARDS) install
 
-# `docs/**/*.md` was read by the shell as `docs/*/*.md`, so docs/*.md and deeper folders
-# (docs/file_formats/ay_music/) were never linted. The levels are listed one by one and quoted so
+# `documentation/**/*.md` was read by the shell as `documentation/*/*.md`, so documentation/*.md and deeper folders
+# (documentation/file_formats/ay_music/) were never linted. The levels are listed one by one and quoted so
 # markdownlint-cli2 expands them.
-MARKDOWN_FILES = '*.md' 'docs/*.md' 'docs/*/*.md' 'docs/*/*/*.md' agents/LLM.md
+MARKDOWN_FILES = '*.md' 'documentation/*.md' 'documentation/*/*.md' 'documentation/*/*/*.md' agents/LLM.md
 
 lint: $(BIN_DIR)/ameba
 	$(CRYSTAL) tool format --check src/ spec/ shards/ tools/ tools_dev/
@@ -158,7 +165,7 @@ lint: $(BIN_DIR)/ameba
 	$(MAKE) -C extras/fonts verify
 
 # --- Run ---
-run: deps build $(BIN_DIR)/$(BINARY)
+run: deps build $(BIN_DIR)/$(BINARY)$(EXE)
 	$(BIN_DIR)/$(BINARY)
 
 # --- Fonts ---

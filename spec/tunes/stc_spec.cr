@@ -2,7 +2,7 @@ require "spec"
 require "../../src/tunes"
 require "../../src/tunes/formats/stc"
 
-# A sample of docs/file_formats/ay_music/stc.md: 32 lines of 3 bytes (missing lines are zero), the loop
+# A sample of documentation/file_formats/ay_music/stc.md: 32 lines of 3 bytes (missing lines are zero), the loop
 # line and the loop length.
 private def stc_sample(lines : Array({Int32, Int32, Int32}), loop_line : Int32 = 0,
                        loop_length : Int32 = 0) : Array(Int32)

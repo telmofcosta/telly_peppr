@@ -1,5 +1,5 @@
 # .psg: a log of AY register writes, grouped by interrupt. Layout and unknown
-# parts: docs/file_formats/ay_music/psg.md.
+# parts: documentation/file_formats/ay_music/psg.md.
 module Tunes::Formats::PSG
   HEADER_SIZE = 16
 

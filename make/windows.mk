@@ -1,20 +1,58 @@
-# Windows: not built yet. bundle-windows is a sketch: it does not build the
-# vendored libraries as DLLs.
+# Windows, built in an MSYS2 UCRT64 shell with MinGW-w64 (packages: crystal,
+# shards, glfw, gcc, pkgconf, make, zip). Shared libraries are .dll files, and
+# Windows finds a DLL next to the program that loads it: the development build
+# copies the vendored DLLs into bin/, and the package keeps every DLL beside
+# the programs.
+#
+#   bundle-windows  dist/telly-peppr-windows-<arch>/ with both programs, and the
+#                   same tree as dist/telly-peppr-windows-<arch>.zip
+#
+# The tree holds bin/ (both programs, the vendored DLLs, and the DLLs they load
+# from the MSYS2 environment: GLFW, the Crystal runtime, the MinGW runtime) and
+# assets/resources, which -D portable finds at <exe>/../assets/resources.
+# DLLs that are part of Windows stay with the system.
 
 LIB_EXT = dll
+EXE = .exe
+SHARED_LIB_FLAGS = -shared
+MINIAUDIO_SYS_LIBS =
+# Dear ImGui's default IME functions use imm32; MinGW does not take the
+# library from the pragma that MSVC reads.
+CIMGUI_SYS_LIBS = -limm32
+RPATH_FLAGS =
+PLATFORM_LIBS =
+# The compiler and linker are Windows programs: they need C:/... paths, not
+# MSYS2's /c/... paths.
+VENDOR_LIB_DIR := $(shell cygpath -m '$(CURDIR)')/vendor/lib
+RUNTIME_LIBS = $(BIN_DIR)/libcimgui.dll $(BIN_DIR)/libminiaudio.dll
+
+WINDOWS_ARCH := $(shell uname -m)
+WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-windows-$(WINDOWS_ARCH)
+# The MSYS2 environment's own folder (/ucrt64); its DLLs are the ones to copy.
+MSYSTEM_PREFIX ?= /ucrt64
 
 .PHONY: bundle-windows
+
+$(BIN_DIR)/%.dll: vendor/lib/%.dll
+	@mkdir -p $(BIN_DIR)
+	cp $< $@
 
 dist: deps
 	$(MAKE) bundle-windows
 
-bundle-windows: deps
-	@echo "Creating Windows portable bundle..."
-	@rm -rf $(DIST_DIR)/$(DIST_NAME)-windows
-	@mkdir -p $(DIST_DIR)/$(DIST_NAME)-windows/assets
-	$(CRYSTAL) build telly-peppr.cr -o $(DIST_DIR)/$(DIST_NAME)-windows/$(BINARY) --release -D portable
-	@for d in $(BUNDLE_ASSETS); do \
-		cp -R "$$d" $(DIST_DIR)/$(DIST_NAME)-windows/assets/; \
+bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB)
+	@echo "Creating the Windows bundle..."
+	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
+	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets
+	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable \
+		--link-flags "-L$(VENDOR_LIB_DIR)"
+	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable \
+		--link-flags "-L$(VENDOR_LIB_DIR)"
+	@cp $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(WINDOWS_TREE)/bin/
+	@for DLL in $$(ldd $(WINDOWS_TREE)/bin/*$(EXE) $(WINDOWS_TREE)/bin/*.dll \
+			| awk '{ print $$3 }' | grep -i '^$(MSYSTEM_PREFIX)/' | sort -u); do \
+		cp "$$DLL" $(WINDOWS_TREE)/bin/ || exit 1; \
 	done
-	@echo "Windows bundle created at $(DIST_DIR)/$(DIST_NAME)-windows/"
-	@echo "NOTE: copy cimgui.dll, miniaudio.dll and glfw3.dll next to the exe."
+	@cp -R $(BUNDLE_ASSETS) $(WINDOWS_TREE)/assets/
+	@cd $(DIST_DIR) && zip -qr $(notdir $(WINDOWS_TREE)).zip $(notdir $(WINDOWS_TREE))
+	@echo "Windows bundle created at $(WINDOWS_TREE)/ and $(WINDOWS_TREE).zip"

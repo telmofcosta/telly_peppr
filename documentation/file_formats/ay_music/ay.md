@@ -285,12 +285,12 @@ load a block at address 0, and only a 48K memory model.
   "AY-file specifications" section quoted above. The readme says the specs
   are "text from readme.txt of Micro Speccy" and thanks Patrik Rak. No
   redistribution statement covers the text itself, so it is not mirrored in
-  [`docs/external/`](../../external/).
+  [`documentation/external/`](../../external/).
 - James McKay, *AYPLAY V0.2*, 14/08/1998, `AYPLAY.TXT`: confirms that
   `ZXAYEMUL` are the first 8 bytes of the file and credits Patrik Rak as
   author of the format.
 - The AY-3-8910/8912 chip is described in
-  [`docs/AY-3-891X.md`](../../AY-3-891X.md).
+  [`documentation/AY-3-891X.md`](../../AY-3-891X.md).
 - Not reached (HTTP 403): `documentation.help/AY-3-8910.12-ZX-Spectrum`
   (the AY_Emul author's documentation).
 

@@ -2,7 +2,7 @@
 #
 # Every music file is turned into a Song: a list of timestamped chip register
 # writes plus what the file says about itself. The Player feeds the writes to
-# the emulator's AY chip. See docs/file_formats/ay_music/ for the formats.
+# the emulator's AY chip. See documentation/file_formats/ay_music/ for the formats.
 module Tunes
 end
 

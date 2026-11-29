@@ -46,7 +46,7 @@ $(CIMGUI_LIB): $(CIMGUI_SOURCES) $(CIMGUI_DIR)/cimgui.h
 		$$(pkg-config --cflags glfw3) \
 		$(CIMGUI_SOURCES) \
 		-o $@ \
-		$$(pkg-config --libs glfw3)
+		$$(pkg-config --libs glfw3) $(CIMGUI_SYS_LIBS)
 
 # --- Vendored miniaudio ---
 # Single-header miniaudio.h compiled into a shared library via miniaudio_impl.c so

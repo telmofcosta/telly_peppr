@@ -1,0 +1,334 @@
+/* Telly Peppr page. The colours are the Spectrum's own: grey "white" paper,
+   black ink, blue links. Red, cyan, yellow and blue appear only in the tape
+   loading stripes of the frame around the window. */
+
+@font-face {
+  font-family: "Telly Mono";
+  src: url("fonts/ui.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --paper: #d7d7d7;
+  --ink: #000000;
+  --link: #0000d7;
+  --rule: #9a9a9a;
+  --button-ink: #ffffff;
+  --red: #d70000;
+  --cyan: #00d7d7;
+  --yellow: #d7d700;
+  --blue: #0000d7;
+  --mono: "Telly Mono", ui-monospace, Menlo, Consolas, monospace;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --measure: 42rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #000000;
+    --ink: #d7d7d7;
+    --link: #00d7d7;
+    --rule: #4a4a4a;
+    --button-ink: #000000;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #000000;
+  --ink: #d7d7d7;
+  --link: #00d7d7;
+  --rule: #4a4a4a;
+  --button-ink: #000000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* The side padding keeps a 16px gutter inside the window frame. */
+body {
+  margin: 0;
+  padding: 0 calc(var(--frame) + 16px);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* Text, figures and grids all keep to one readable measure. */
+.intro,
+main > section > h2,
+main > section > p,
+.downloads,
+.report,
+footer {
+  max-width: var(--measure);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+main > section {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 3rem 0 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--mono);
+  font-weight: normal;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: clamp(2.75rem, 9vw, 5rem);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.6rem;
+  margin: 0 auto 1rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 0 0 0.35rem;
+}
+
+p {
+  margin: 0 auto 1rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible,
+.button:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---- Intro ---- */
+
+.intro {
+  padding: 4rem 0 2rem;
+}
+
+.tagline {
+  font-family: var(--mono);
+  font-size: clamp(1.1rem, 3vw, 1.4rem);
+  margin: 0.75rem 0 1.5rem;
+}
+
+.lead {
+  margin: 0 0 1.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.2rem;
+  background: var(--link);
+  color: var(--button-ink);
+  font-family: var(--mono);
+  text-decoration: none;
+}
+
+.button:hover {
+  text-decoration: underline;
+}
+
+/* ---- Hero: the first screenshot, in a plain Spectrum border ---- */
+
+.hero {
+  max-width: var(--measure);
+  margin: 1rem auto 0;
+}
+
+.screen-border {
+  padding: clamp(12px, 3vw, 32px);
+  background: var(--ink);
+}
+
+/* ---- The window frame: a tape loading as the page scrolls ----
+   Two fixed layers paint the loading stripes on a frame around the window
+   (the mask cuts out the middle): the pilot tone (wide red and cyan bands)
+   and the data (thin yellow and blue bands). frame.js plays the load as the
+   page scrolls: it sets data-tape on <html> to "waiting" at the very top,
+   "pilot" once the page starts to scroll, "data" further down and "done" near
+   the end, by the 0 OK report. While the page scrolls it moves the stripes
+   to a random scanline (--frame-y), as the border jumps on a real Spectrum.
+   Without the script the pilot frame stays still. */
+
+:root {
+  --frame: 48px;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --frame: 20px;
+  }
+}
+
+html::before,
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  padding: var(--frame);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* The stripe images are one scanline wide and one unit tall per scanline
+   (tools/loading_stripes.cr draws them from the ROM's tape timings, so the
+   colours change partway along a line). Here a scanline is 2px tall and the
+   width stretches across the window. */
+html::before {
+  background: url("images/stripes-pilot.svg") 0 var(--frame-y, 0px) / 100% 542px repeat-y;
+}
+
+html::after {
+  background: url("images/stripes-data.svg") 0 var(--frame-y, 0px) / 100% 1452px repeat-y;
+  opacity: 0;
+}
+
+html[data-tape="waiting"]::before,
+html[data-tape="waiting"]::after,
+html[data-tape="data"]::before,
+html[data-tape="done"]::before,
+html[data-tape="done"]::after {
+  opacity: 0;
+}
+
+html[data-tape="data"]::after {
+  opacity: 1;
+}
+
+/* ---- Features ---- */
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.75rem 2.5rem;
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+
+.features p {
+  margin: 0;
+}
+
+/* ---- Galleries ---- */
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  align-items: start;
+  gap: 1.75rem 1.5rem;
+  margin-top: 1.5rem;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+/* ---- Telly Tunes ---- */
+
+.tunes h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.tunes figure {
+  margin-top: 1.5rem;
+}
+
+/* ---- Download ---- */
+
+.downloads {
+  margin-top: 1.5rem;
+}
+
+.downloads dt {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  margin-top: 1.5rem;
+}
+
+.downloads dd {
+  margin: 0.4rem 0 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--link);
+}
+
+.downloads dd p {
+  margin: 0 0 0.6rem;
+}
+
+/* ---- Footer ---- */
+
+footer {
+  margin-top: 2rem;
+  padding: 1.5rem 0 3rem;
+  border-top: 1px solid var(--rule);
+}
+
+footer p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+/* LOAD "" above the title and the 0 OK report after the last section: what a
+   Spectrum shows before and after a tape loads. */
+.command,
+.report {
+  font-family: var(--mono);
+}
+
+.command {
+  margin: 0 0 1.5rem;
+}
+
+.report {
+  margin-top: 4rem;
+}

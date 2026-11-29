@@ -6,7 +6,7 @@
 # word per bit of the ten ZX-128 pages (eight RAM, two ROM), a command area
 # holding one 16-bit point-machine command per byte of those pages, a 16K
 # "dynamic" command page, and a 65536-word palette whose top address bit is the
-# flash phase. See docs/file_formats/ulax.md.
+# flash phase. See documentation/file_formats/ulax.md.
 class Spectrum::Ulax::Vram
   RASTER_W    =    352
   RASTER_H    =    256

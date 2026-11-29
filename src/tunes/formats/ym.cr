@@ -1,5 +1,5 @@
 # .ym: register dumps of the YM2149 (Atari ST), packed with LHA or not.
-# Layout, versions and unknown parts: docs/file_formats/ay_music/ym.md.
+# Layout, versions and unknown parts: documentation/file_formats/ay_music/ym.md.
 #
 # Plays YM3!, YM3b, YM5! and YM6! as plain register dumps. The special effects
 # of YM5! and YM6! (SID voice, DigiDrum, Sinus SID, Sync Buzzer) need writes

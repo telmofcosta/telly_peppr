@@ -360,7 +360,7 @@ them. Fields are big-endian.
   freeware, so everybody can use, read or produce YM file." That covers use of
   the format, not a licence for the page text; the copy is kept with the
   project owner's approval. Local copy:
-  [`docs/external/leonard.oxg.free.fr - YM File format.html`](../../external/leonard.oxg.free.fr%20-%20YM%20File%20format.html).
+  [`documentation/external/leonard.oxg.free.fr - YM File format.html`](../../external/leonard.oxg.free.fr%20-%20YM%20File%20format.html).
 - Sergey Bulba, Ay_Emul 3.0, help page `ay_en_fmt_ym.htm` and `Players.pas`,
   <https://github.com/rio-rattenrudel/Ay_Emul> (commit `3d79f4f`): confirms the
   YM2/YM3/YM3b/YM5/YM6 layouts, the `-h0` LHA wrapper, and plays the effects as
@@ -372,7 +372,7 @@ them. Fields are big-endian.
   licence statement.
 - `ymformat.txt` (Arnaud Carré, YM3/YM4 only, 1996-10-08), copies at
   <https://discmaster.textfiles.com/> (Scene 96 disc) and
-  <https://github.com/nguillaumin/ymtool> `docs/ymformat.txt`. No licence
+  <https://github.com/nguillaumin/ymtool> `documentation/ymformat.txt`. No licence
   statement.
 - ST-Sound, <https://github.com/arnaud-carre/StSound>: `Ymload.cpp`,
   `YmMusic.cpp`, `YmMusic.h`, `Ym2149Ex.h`. Licence statements conflict

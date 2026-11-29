@@ -1,7 +1,7 @@
 # File Formats
 
 This page is an index. Each supported format has a dedicated reference in
-[`docs/file_formats/`](file_formats/):
+[`documentation/file_formats/`](file_formats/):
 
 | Format                         | Description                                            | Machines               | Access           |
 | ------------------------------ | ------------------------------------------------------ | ---------------------- | ---------------- |
@@ -19,5 +19,5 @@ The individual format pages cover the binary layout in full, what the emulator
 loads, and known limitations.
 
 For broader hardware context beyond a single format, see
-[`docs/pentagon.md`](pentagon.md) (Beta Disk Interface, WD1793, TR-DOS ROM
+[`documentation/pentagon.md`](pentagon.md) (Beta Disk Interface, WD1793, TR-DOS ROM
 auto-paging, boot walkthrough).

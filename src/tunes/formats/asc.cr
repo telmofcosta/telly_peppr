@@ -1,6 +1,6 @@
 # .asc: a compiled module of ASC Sound Master (ASM), played by running its patterns once per
 # interrupt and recording the AY register writes. Layout, player rules and unknown parts:
-# docs/file_formats/ay_music/asc.md.
+# documentation/file_formats/ay_music/asc.md.
 module Tunes::Formats::ASC
   # The file does not store the chip clock or the interrupt rate. The 128K Spectrum
   # values are used and shown as assumed.
@@ -16,7 +16,7 @@ module Tunes::Formats::ASC
   END_OF_CHAN = 0xFF
   LAST_NOTE   = 0x55
 
-  # The ASM note table (docs/file_formats/ay_music/asc.md, Note table): periods of notes 0x00-0x55.
+  # The ASM note table (documentation/file_formats/ay_music/asc.md, Note table): periods of notes 0x00-0x55.
   NOTE_TABLE = [
     0xEDC, 0xE07, 0xD3E, 0xC80, 0xBCC, 0xB22, 0xA82, 0x9EC, 0x95C, 0x8D6, 0x858, 0x7E0,
     0x76E, 0x704, 0x69F, 0x640, 0x5E6, 0x591, 0x541, 0x4F6, 0x4AE, 0x46B, 0x42C, 0x3F0,

@@ -94,78 +94,46 @@ the one it was built on.
 
 ## Windows
 
-The `Makefile` has no Windows build yet (`make/windows.mk` only sketches the bundle), so compiling on
-Windows requires a few manual steps.
-
-We recommend using **MSYS2 (MinGW64)** as it provides the GCC/G++ compilers, `pkg-config`, and a Windows port of the Crystal compiler.
+The build runs in an **MSYS2 UCRT64** shell (MinGW-w64), which provides GCC, `pkg-config`, GLFW
+and the Crystal compiler. Install MSYS2 from <https://www.msys2.org/> and open the "MSYS2 UCRT64"
+shell.
 
 ### 1. Install System Dependencies (Windows)
 
-Inside your MSYS2/MinGW environment, make sure you have installed:
+```bash
+pacman -S make zip git \
+  mingw-w64-ucrt-x86_64-crystal mingw-w64-ucrt-x86_64-shards \
+  mingw-w64-ucrt-x86_64-glfw mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf
+```
 
-* `crystal`
-* `mingw-w64-x86_64-gcc`
-* `mingw-w64-x86_64-glfw`
-* `mingw-w64-x86_64-pkg-config`
-
-### 2. Fetch Vendored Submodules and Shards
+### 2. Fetch Vendored Submodules (Windows)
 
 ```bash
 git submodule update --init --recursive
-shards install
 ```
 
-### 3. Compile the Vendored C Libraries Manually
+### 3. Build and Run (Windows)
 
-First, create the library output directory:
+The `Makefile` builds the vendored C libraries as `.dll` files in `vendor/lib`, copies them into
+`bin/` (Windows finds a DLL next to the program that loads it) and builds `bin/telly-peppr.exe`
+and `bin/telly-tunes.exe`. Run them from the same shell, where GLFW and the Crystal runtime DLLs
+are on the `PATH`.
 
 ```bash
-mkdir -p vendor/lib
+make deps
+make build
+bin/telly-peppr --machine 48k
 ```
 
-**Compile `cimgui.dll`:**
+### 4. Package (Windows)
 
 ```bash
-g++ -O2 -fno-exceptions -fno-rtti -shared \
-    -DIMGUI_USE_WCHAR32 -DIMGUI_IMPL_API='extern "C"' \
-    -DCIMGUI_USE_GLFW -DCIMGUI_USE_OPENGL3 \
-    -Ivendor/cimgui -Ivendor/cimgui/imgui -Ivendor/cimgui/imgui/backends \
-    $(pkg-config --cflags glfw3) \
-    vendor/cimgui/cimgui.cpp vendor/cimgui/cimgui_impl.cpp vendor/cimgui/imgui/imgui.cpp \
-    vendor/cimgui/imgui/imgui_draw.cpp vendor/cimgui/imgui/imgui_demo.cpp \
-    vendor/cimgui/imgui/imgui_tables.cpp vendor/cimgui/imgui/imgui_widgets.cpp \
-    vendor/cimgui/imgui/backends/imgui_impl_glfw.cpp \
-    vendor/cimgui/imgui/backends/imgui_impl_opengl3.cpp \
-    -o vendor/lib/cimgui.dll \
-    $(pkg-config --libs glfw3)
+make bundle-windows                # dist/telly-peppr-windows-<arch>/ and its .zip
 ```
 
-**Compile `miniaudio.dll`:**
-
-```bash
-gcc -O2 -shared vendor/miniaudio_impl.c vendor/ma_glue.c -o vendor/lib/miniaudio.dll -lpthread
-```
-
-### 4. Compile the Emulator
-
-```bash
-mkdir -p bin
-crystal build telly-peppr.cr -o bin/telly-peppr.exe --release
-```
-
-### 5. Running on Windows
-
-To run the emulator, Windows needs to be able to find the dynamic libraries.
-Copy the generated `cimgui.dll` and `miniaudio.dll` from `vendor/lib/` to your
-`bin/` directory (alongside `emulator.exe`). You may also need to ensure
-`glfw3.dll` is available in that same directory or in your system path.
-
-Then, launch it:
-
-```cmd
-cd bin
-telly-peppr.exe --machine 48k
-```
+The package puts both programs in `bin\` with every DLL they load from MSYS2 (GLFW, the Crystal
+runtime, the MinGW runtime) and the resources in `assets\resources`, so it runs outside MSYS2:
+unzip it and run `bin\telly-peppr.exe`.
 
 ---
 

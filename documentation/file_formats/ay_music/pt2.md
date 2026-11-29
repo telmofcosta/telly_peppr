@@ -376,7 +376,7 @@ a pattern table offset below `0x200`, and pattern data that parses.
   `src/module/players/aym/freq_tables.cpp`
   (<https://github.com/vitamin-caig/zxtune>).
 
-None of these is copied into `docs/external/`: the files carry no
+None of these is copied into `documentation/external/`: the files carry no
 redistribution notice of their own.
 
 ## Emulator Notes

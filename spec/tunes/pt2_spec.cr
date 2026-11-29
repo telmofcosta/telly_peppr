@@ -2,7 +2,7 @@ require "spec"
 require "../../src/tunes"
 require "../../src/tunes/formats/pt2"
 
-# A PT2 module laid out as docs/file_formats/ay_music/pt2.md says: the 131-byte header, the position list
+# A PT2 module laid out as documentation/file_formats/ay_music/pt2.md says: the 131-byte header, the position list
 # ending with 0xFF, the pattern table (6 bytes per pattern, then 2 zero bytes), the pattern data, the samples,
 # then the ornaments (ornament 0 first). *patterns* is one entry per pattern, each with the command bytes of
 # channel A, B and C; channel A gets the 0x00 end of pattern. A sample is its length, loop and then 3 bytes

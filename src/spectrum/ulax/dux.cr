@@ -1,6 +1,6 @@
 # A .dux driver file: text made of hexadecimal numbers and comments that fills
 # ULAX memory (point-machine commands, pixel words, the palette, reference
-# colours). The format is described in docs/file_formats/ulax.md.
+# colours). The format is described in documentation/file_formats/ulax.md.
 class Spectrum::Ulax::Dux
   # Reads and writes ULAX memory through dux addresses.
   private struct Address

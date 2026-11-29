@@ -30,9 +30,9 @@
 # References:
 #   - "The ZX Spectrum ULA: How to Design a Microcomputer" by Chris Smith
 #   - worldofspectrum.org/faq/reference/48kreference.htm
-#     (local: docs/external/worldofspectrum.org - 48K reference.html)
+#     (local: documentation/external/worldofspectrum.org - 48K reference.html)
 #   - worldofspectrum.org/faq/reference/128kreference.htm
-#     (local: docs/external/worldofspectrum.org - 128K reference.html)
+#     (local: documentation/external/worldofspectrum.org - 128K reference.html)
 module Spectrum::Memory::Contention
   # Number of display scanlines with active ULA memory reads.
   DISPLAY_LINES = 192
@@ -80,7 +80,7 @@ module Spectrum::Memory::Contention
   # contention starts at 14362 itself rather than one earlier.
   # Reference: worldofspectrum.org/faq/reference/+3reference.htm
   # (URL no longer reachable; cross-check with the CPCWiki 765 FDC page
-  # mirrored under docs/external/ and Chris Smith's ULA book.)
+  # mirrored under documentation/external/ and Chris Smith's ULA book.)
   FIRST_CONTENDED_TSTATE_PLUS3 = 14362
 
   # Builds a contention table for the given frame timing parameters. Returns a Bytes table indexed

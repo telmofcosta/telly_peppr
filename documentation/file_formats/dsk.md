@@ -13,7 +13,7 @@ per-track sizing.
 
 The canonical specification lives at
 <https://www.cpcwiki.eu/index.php/Format:DSK_disk_image_file_format>
-(offline copy: [`docs/external/cpcwiki.eu - DSK disk image file format.html`](../external/cpcwiki.eu%20-%20DSK%20disk%20image%20file%20format.html)).
+(offline copy: [`documentation/external/cpcwiki.eu - DSK disk image file format.html`](../external/cpcwiki.eu%20-%20DSK%20disk%20image%20file%20format.html)).
 
 ## Scope
 

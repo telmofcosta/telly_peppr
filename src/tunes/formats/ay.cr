@@ -1,6 +1,6 @@
 # .ay (ZXAYEMUL): Z80 code and data that is run, and the writes it makes to the
 # AY chip are recorded. Layout, start-up and unknown parts:
-# docs/file_formats/ay_music/ay.md.
+# documentation/file_formats/ay_music/ay.md.
 #
 # Only the EMUL type is played. The format does not say how fast the Z80 runs,
 # so the values of the reference players are used and shown as assumed.

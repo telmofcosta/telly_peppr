@@ -362,7 +362,7 @@ The WD1793 is a generic floppy controller used in dozens of 8-bit
 machines. Its command set is small (16 commands grouped into four
 "types") and its state machine is well documented in the Western
 Digital datasheet (see
-[`docs/external/FD179X-02_Data_Sheet_May1980.pdf`](external/FD179X-02_Data_Sheet_May1980.pdf)).
+[`documentation/external/FD179X-02_Data_Sheet_May1980.pdf`](external/FD179X-02_Data_Sheet_May1980.pdf)).
 What follows is the minimum subset TR-DOS exercises plus the
 status-bit semantics.
 
@@ -612,7 +612,7 @@ cylinders 80-85. The loader therefore accepts images from 80 through 86
 cylinders (up to 688 KB). Files larger than 86 cylinders are rejected.
 The image must be an exact multiple of one cylinder-pair (8,192 bytes).
 
-See [`docs/file_formats/trd.md`](file_formats/trd.md) for the full
+See [`documentation/file_formats/trd.md`](file_formats/trd.md) for the full
 binary layout reference.
 
 ### .scl - Sinclair File Archive
@@ -663,7 +663,7 @@ This is enough for TR-DOS to mount the synthesized disk and present a
 correct `CAT` listing; loading files works because the catalog entries
 point at the right (track, sector) coordinates.
 
-See [`docs/file_formats/scl.md`](file_formats/scl.md) for the full
+See [`documentation/file_formats/scl.md`](file_formats/scl.md) for the full
 archive layout and conversion arithmetic.
 
 ### TR-DOS Disk Descriptor
@@ -801,16 +801,16 @@ semantics, and TR-DOS RAM layout have been cross-checked against:
   is contention-free, but understanding what the original Spectrum
   does makes "the Pentagon does the opposite" precise.
 - Western Digital FD179X-02 datasheet (May 1980) -
-  [`docs/external/FD179X-02_Data_Sheet_May1980.pdf`](external/FD179X-02_Data_Sheet_May1980.pdf).
+  [`documentation/external/FD179X-02_Data_Sheet_May1980.pdf`](external/FD179X-02_Data_Sheet_May1980.pdf).
   Key pages: 2 (MR semantics), 8 (Table 2 Command Summary), 10-12
   (Type I/II flow charts), 16 (Force Interrupt), 23 (Table 6 Status
   Register Summary). The earlier
   [October 1979 revision](external/FD179X-01_Data_Sheet_Oct1979.pdf)
   and the
   [Application Notes from June 1980](external/FD179X_Application_Notes_Jun1980.pdf)
-  are also kept under `docs/external/` for cross-reference.
+  are also kept under `documentation/external/` for cross-reference.
 - Beta Disk Interface User Manual, Technology Research Ltd (1984) -
-  [`docs/external/Technology Research - Beta Disk Interface User Manual (1984).pdf`](external/Technology%20Research%20-%20Beta%20Disk%20Interface%20User%20Manual%20%281984%29.pdf):
+  [`documentation/external/Technology Research - Beta Disk Interface User Manual (1984).pdf`](external/Technology%20Research%20-%20Beta%20Disk%20Interface%20User%20Manual%20%281984%29.pdf):
   port map, system register semantics, ROM auto-paging mechanism,
   drive-select latch, disk drive connector pinout. The
   [V4 supplement](external/Technology%20Research%20-%20Beta%20Disk%20Interface%20Manual%20V4.pdf)
@@ -818,7 +818,7 @@ semantics, and TR-DOS RAM layout have been cross-checked against:
   Technology Research evolution and is *not* the same as Pentagon
   TR-DOS 5.x.
 - TR-DOS Technical Manual -
-  [`docs/external/TR-DOS Technical Manual.pdf`](external/TR-DOS%20Technical%20Manual.pdf):
+  [`documentation/external/TR-DOS Technical Manual.pdf`](external/TR-DOS%20Technical%20Manual.pdf):
   entry points (§3.1, §3.2: 15616 interactive, 15619 BASIC-callable),
   catalog layout (§5), disk descriptor, error codes (§13.2), RAM
   footprint (§14). This describes the 5.x series found on
@@ -828,7 +828,7 @@ semantics, and TR-DOS RAM layout have been cross-checked against:
   canonical SHA-1 / MD5 / FCS32 manifest for known ZX Spectrum and clone
   ROM dumps. Used to identify our three Pentagon ROMs. A local offline
   copy lives at
-  [`docs/external/Sinclair Wiki - ROM_images.html`](external/Sinclair%20Wiki%20-%20ROM_images.html);
+  [`documentation/external/Sinclair Wiki - ROM_images.html`](external/Sinclair%20Wiki%20-%20ROM_images.html);
   the canonical source is at <https://sinclair.wiki.zxnet.co.uk/wiki/ROM_images>.
 - Fuse `peripherals/disk/beta.c`, `machines/pentagon.c` - battle-tested
   reference implementation in C.

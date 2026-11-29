@@ -2,7 +2,7 @@ require "compress/gzip"
 require "lha"
 
 # Builds music files byte by byte for the specs, from the layouts in
-# docs/file_formats/ay_music/.
+# documentation/file_formats/ay_music/.
 module TunesSpec
   # Collects bits, most significant first.
   class BitSink

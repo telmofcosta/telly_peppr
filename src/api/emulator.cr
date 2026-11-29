@@ -173,7 +173,7 @@ class Api::TellyPeppr
 
   # When true, the ROM `LD-BYTES` trap intercepts standard-speed tape loads. Default true so
   # interactive GUI sessions get instant `LOAD ""`. Headless escripts flip this off to preserve the
-  # "pure pulse playback is the most portable test" property - see `docs/file_formats/tzx.md`.
+  # "pure pulse playback is the most portable test" property - see `documentation/file_formats/tzx.md`.
   property? tape_traps_enabled : Bool = true
 
   # Family of related machine models that share a ROM directory. ROMs resolve under

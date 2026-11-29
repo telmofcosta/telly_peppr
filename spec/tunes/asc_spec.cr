@@ -8,7 +8,7 @@ ASC_SAMPLE = [0xC0, 0x00, 0xF8]
 # Default ornament 0: one line that is its own loop, no noise or note change.
 ASC_ORNAMENT = [0xC0, 0x00]
 
-# An ASC Sound Master 1.x module laid out as docs/file_formats/ay_music/asc.md says: the 9-byte header,
+# An ASC Sound Master 1.x module laid out as documentation/file_formats/ay_music/asc.md says: the 9-byte header,
 # the position list, the optional 63-byte text, the pattern table, the pattern data, the sample table
 # with the samples, then the ornament table with the ornaments. *patterns* is one entry per pattern,
 # each with the command bytes of channel A, B and C; every channel gets the 0xFF end. Sample and

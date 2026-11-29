@@ -9,7 +9,7 @@
 # range of pages (A15..A8) by an instruction whose opcode matches. The opcode
 # is the last byte read in an M1 cycle: `xx` for `CB xx` and `ED xx`, `CB` for
 # `DD CB d xx`. It is the MiSTer core's RUL1 read windows; see
-# docs/file_formats/spec256.md.
+# documentation/file_formats/spec256.md.
 class Spectrum::Spec256::ReadRules
   # Matches when `((opcode ^ opcode_value) & mask) == 0`, inverted if `negate`.
   # A mask of 0 matches any opcode.

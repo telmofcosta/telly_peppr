@@ -1,5 +1,5 @@
 # .stc: a compiled Sound Tracker module, played by running its patterns once per interrupt and recording
-# the AY register writes. Layout, player rules and unknown parts: docs/file_formats/ay_music/stc.md.
+# the AY register writes. Layout, player rules and unknown parts: documentation/file_formats/ay_music/stc.md.
 module Tunes::Formats::STC
   # The file does not store the chip clock or the interrupt rate. The 128K Spectrum values are used and
   # shown as assumed.

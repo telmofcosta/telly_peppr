@@ -1,6 +1,6 @@
 # .pt3: a Pro Tracker 3 module, played by running its patterns once per interrupt
 # and recording the AY register writes. Layout, player rules and unknown parts:
-# docs/file_formats/ay_music/pt3.md.
+# documentation/file_formats/ay_music/pt3.md.
 require "./pt3_tables"
 
 module Tunes::Formats::PT3
@@ -17,7 +17,7 @@ module Tunes::Formats::PT3
   # Offset 0x62 holds a space when there is no second chip (version 7 and above).
   NO_TURBOSOUND = 0x20
   # The header text of a module saved by Vortex Tracker II without a PT 3.x version; Vortex Tracker II checks
-  # its first 17 characters. Such a module is played as PT 3.6 (docs/file_formats/ay_music/pt3.md, Version).
+  # its first 17 characters. Such a module is played as PT 3.6 (documentation/file_formats/ay_music/pt3.md, Version).
   VORTEX_HEADER = "Vortex Tracker II"
   # The version of a module that says nothing, and of one that is played as PT 3.6.
   DEFAULT_VERSION = 6

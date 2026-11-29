@@ -123,7 +123,7 @@ files of BK (Russian computer) emulators.
   (`Players.pas`: `TEPSGRec`, the PSG loader and `PSG_Get_Registers`), in
   <https://github.com/rio-rattenrudel/Ay_Emul> (commit `3d79f4f`, 2025-09-15). Ay_Emul's README says: "You can use this source
   code freely, only do references to author (Sergey Bulba)." Not mirrored in
-  [`docs/external/`](../../external/).
+  [`documentation/external/`](../../external/).
 - *Cutted from RDOSPLAY documentation*, `http://sorry.vse.cz/dimension/rdos/rdosplay`
   (as printed in the excerpt), file `RDOSPLAY.txt` in Sergey Bulba's
   `PSGFormat.rar`, <http://bulba.untergrund.net/PSGFormat.rar> (dated
@@ -138,7 +138,7 @@ files of BK (Russian computer) emulators.
 - Fin Tollin, `psgdump.py`, <https://sourceforge.net/p/psgdump/code/ci/master/tree/psgdump.py>
   (no licence stated).
 - The AY chip registers are described in
-  [`docs/AY-3-891X.md`](../../AY-3-891X.md) and in the
+  [`documentation/AY-3-891X.md`](../../AY-3-891X.md) and in the
   [CPCWiki PSG page](../../external/cpcwiki.eu%20-%20PSG.html). That page
   describes the chip, not this file format.
 

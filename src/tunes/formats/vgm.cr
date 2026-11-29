@@ -2,7 +2,7 @@ require "compress/gzip"
 
 # .vgm and .vgz: a log of chip writes with waits, for many chips. Plays the
 # AY8910 (command 0xA0, one or two chips) and skips the commands of every other
-# chip. Layout, command sizes and unknown parts: docs/file_formats/ay_music/vgm.md.
+# chip. Layout, command sizes and unknown parts: documentation/file_formats/ay_music/vgm.md.
 module Tunes::Formats::VGM
   # Waits are counted in samples of this rate.
   SAMPLE_RATE = 44100

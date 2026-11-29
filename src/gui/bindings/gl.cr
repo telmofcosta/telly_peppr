@@ -2,6 +2,8 @@
 # shader, and VAO/VBO calls - only what tools/spike_glfw.cr exercises.
 {% if flag?(:darwin) %}
   @[Link(framework: "OpenGL")]
+{% elsif flag?(:windows) %}
+  @[Link("opengl32")]
 {% else %}
   @[Link("GL")]
 {% end %}

@@ -1,7 +1,7 @@
 require "spec"
 require "../../src/tunes"
 
-# Builds a PSG file: the 16-byte header of docs/file_formats/ay_music/psg.md
+# Builds a PSG file: the 16-byte header of documentation/file_formats/ay_music/psg.md
 # (`PSG`, 0x1A, version, player frequency, 10 bytes) followed by *body*.
 private def psg_bytes(body : Array(Int32), version : Int32 = 0, rate : Int32 = 0) : Bytes
   header = [0x50, 0x53, 0x47, 0x1A, version, rate] + Array.new(10, 0)

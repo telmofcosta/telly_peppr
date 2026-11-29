@@ -10,7 +10,7 @@ rest of the project.
 One file per format, named after the extension in lowercase without a dot:
 
 ```text
-docs/file_formats/<extension>.md
+documentation/file_formats/<extension>.md
 ```
 
 For example: `dsk.md`, `tzx.md`, `z80.md`. If a format has more than one
@@ -27,7 +27,7 @@ widely used one and mention the aliases in the body.
   flags, etc.), regardless of whether this emulator handles them.
 - Pulse-level or signal-level rules where the format defines them.
 - Cross-references to the canonical spec and any mirrored copies under
-  [`docs/external/`](../external/).
+  [`documentation/external/`](../external/).
 
 The body must read as a format reference for any reader, not as an emulator
 manual. A reader who has never seen this codebase should be able to use a
@@ -67,7 +67,7 @@ implementation-specific, it goes here too - the body stays clean.
 The References section cites the **format spec** and primary sources only:
 
 - The canonical spec URL plus, where applicable, the mirrored copy under
-  [`docs/external/`](../external/).
+  [`documentation/external/`](../external/).
 - Hardware datasheets where the format is defined by a chip (µPD765,
   WD1793, AY-3-8912).
 - Other independent format references (CPCWiki, World of Spectrum FAQ,
@@ -79,7 +79,7 @@ References. They go in Emulator Notes.
 ## Mirrored copies
 
 Primary-source files mirrored locally live under
-[`docs/external/`](../external/). The rules for adding files there (license
+[`documentation/external/`](../external/). The rules for adding files there (license
 check, self-contained HTML, provenance header) are documented in the
 top-level [`LLM.md`](../../LLM.md). A file_formats page that cites a
 mirrored source should link both the upstream URL and the local copy so the

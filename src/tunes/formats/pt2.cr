@@ -1,6 +1,6 @@
 # .pt2: a Pro Tracker 2 module, played by running its patterns once per interrupt
 # and recording the AY register writes. Layout, player rules and unknown parts:
-# docs/file_formats/ay_music/pt2.md.
+# documentation/file_formats/ay_music/pt2.md.
 require "./pt3_tables"
 
 module Tunes::Formats::PT2

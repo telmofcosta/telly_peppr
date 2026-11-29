@@ -3,7 +3,7 @@
 # The file is "EZX" followed by blocks, each a little-endian u32 length and a
 # UCL NRV2E-8 stream of at most 512 KiB; the blocks joined give the image,
 # which starts with "Emuz" (a file that is already "Emuz..." is the image
-# itself). See docs/file_formats/spec256.md.
+# itself). See documentation/file_formats/spec256.md.
 module Spectrum::Spec256::Ezx
   MAGIC             = "Emuz"
   PACKED_MAGIC      = "EZX"

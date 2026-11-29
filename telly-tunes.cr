@@ -4,7 +4,7 @@
 #   telly-tunes --info FILE
 #   telly-tunes --render OUT.wav [--seconds N] [--sample-rate HZ] [--song N] FILE
 #
-# Formats: see docs/file_formats/ay_music/.
+# Formats: see documentation/file_formats/ay_music/.
 
 require "option_parser"
 require "./src/tunes_gui"

@@ -123,7 +123,7 @@ tools expand into this area later, which is why the conversion keeps it free.
 - Sinclair Wiki - SCL format:
   <https://sinclair.wiki.zxnet.co.uk/wiki/SCL_format>
 - TR-DOS catalog and descriptor: [`trd.md`](trd.md).
-- Full Pentagon / Beta Disk context: [`docs/pentagon.md`](../pentagon.md).
+- Full Pentagon / Beta Disk context: [`documentation/pentagon.md`](../pentagon.md).
 
 ## Emulator Notes
 

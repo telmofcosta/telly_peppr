@@ -1,7 +1,8 @@
 # Builds the apps for a release tag and attaches them to the GitHub Release of
-# that tag: the macOS apps (arm64) and, for Linux on x86_64 and arm64, a
-# .tar.gz with both programs and an AppImage of each. Tags reach GitHub only
-# through scripts/push-public-github.sh in the dev repo.
+# that tag: the macOS apps (arm64); for Linux on x86_64 and arm64, a .tar.gz
+# with both programs and an AppImage of each; and for Windows on x86_64, a
+# .zip with both programs. Tags reach GitHub only through
+# scripts/push-public-github.sh in the dev repo.
 #
 # Only tags of the form rX.Y.Z or rX.Y.Z-suffix (r1.3.3, r1.3.0-rc1; the
 # suffix is lowercase letters and digits) build the apps. Tags without the
@@ -110,3 +111,47 @@ jobs:
             "TellyPeppr-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.tar.gz" \
             "TellyPeppr-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.AppImage" \
             "TellyTunes-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.AppImage"
+
+  # Built with MinGW-w64 in an MSYS2 UCRT64 shell (make/windows.mk).
+  windows:
+    needs: release
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # The runners turn LF into CRLF on checkout by default, which breaks make
+      # and the shell.
+      - name: Keep line endings as they are
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            zip
+            mingw-w64-ucrt-x86_64-crystal
+            mingw-w64-ucrt-x86_64-shards
+            mingw-w64-ucrt-x86_64-glfw
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Build the bundle
+        run: make bundle-windows
+
+      - name: Package
+        run: |
+          mv dist/telly-peppr-windows-x86_64.zip "TellyPeppr-$GITHUB_REF_NAME-windows-x86_64.zip"
+
+      # gh is on the Windows PATH, not in the MSYS2 shell.
+      - name: Attach to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$env:GITHUB_REF_NAME" --clobber "TellyPeppr-$env:GITHUB_REF_NAME-windows-x86_64.zip"

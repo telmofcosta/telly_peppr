@@ -1,7 +1,7 @@
 require "spec"
 require "../../src/tunes"
 
-# A PT3 module laid out as docs/file_formats/ay_music/pt3.md says: the header up to 0xC9, the position list
+# A PT3 module laid out as documentation/file_formats/ay_music/pt3.md says: the header up to 0xC9, the position list
 # ending with 0xFF, the pattern table, the pattern data, the samples, then the ornaments (ornament 0 first).
 # *patterns* is one entry per pattern, each with the command bytes of channel A, B and C; channel A gets the
 # 0x00 end of pattern. A sample is its loop, length and then 4 bytes per line; an ornament its loop, length

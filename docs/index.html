@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telly Peppr</title>
+  <meta name="description"
+    content="A ZX Spectrum emulator for macOS and Linux, written in Crystal, with Telly Tunes, a player for AY and YM chip music.">
+  <link rel="icon" href="images/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="frame.js" defer></script>
+</head>
+
+<body>
+  <header class="intro">
+    <p class="command">LOAD ""</p>
+    <h1>Telly Peppr</h1>
+    <p class="tagline">The world doesn't need another ZX Spectrum emulator. But I do.</p>
+    <p class="lead">
+      A ZX Spectrum emulator for macOS and Linux. It runs the 48K, 128K, +2, +2A, +3 and
+      Pentagon 128, timed down to each tick of the clock, so games behave as they did on the
+      real machine.
+    </p>
+    <p class="actions">
+      <a class="button" href="https://github.com/telmofcosta/telly_peppr/releases/latest">Download the latest
+        release</a>
+      <a href="#download">What to download</a>
+    </p>
+  </header>
+
+  <figure class="hero">
+    <div class="screen-border">
+      <img src="images/overview.webp" width="800" height="503"
+        alt="Telly Peppr: the Spectrum display with panels docked around it">
+    </div>
+  </figure>
+
+  <main>
+    <section>
+      <h2>Why another one?</h2>
+      <p>
+        There are plenty of good Spectrum emulators: Fuse, ZEsarUX, Spectaculator, Retro Virtual
+        Machine, and more. This one exists because my love for computers started with a ZX
+        Spectrum 48K, and because I wanted to write something real in Crystal, a compiled
+        language that still tastes of Ruby.
+      </p>
+      <p>
+        The name is a love letter to the hours spent in front of the telly playing Spectrum
+        games, and a cheeky acronym for "Telmo's little pet project".
+      </p>
+    </section>
+
+    <section>
+      <h2>What it does</h2>
+      <div class="features">
+        <div>
+          <h3>Machines</h3>
+          <p>ZX Spectrum 48K, 128K, +2, +2A and +3, and the Pentagon 128 with its TR-DOS disk drive.</p>
+        </div>
+        <div>
+          <h3>Accuracy</h3>
+          <p>Every instruction takes as long as it did on the real chip, and memory slows down where the real one did.
+            It passes the standard Z80 test suites.</p>
+        </div>
+        <div>
+          <h3>File formats</h3>
+          <p>Snapshots (<code>.z80</code>, <code>.sna</code>, <code>.szx</code>) open and save. Tapes
+            (<code>.tap</code>, <code>.tzx</code>), +3 disks (<code>.dsk</code>), Pentagon disks (<code>.trd</code>,
+            <code>.scl</code>) and <code>.rzx</code> recordings open.
+          </p>
+        </div>
+        <div>
+          <h3>Tape</h3>
+          <p>The tape browser lists every block, with play, stop and rewind. Ordinary blocks load at once; protected
+            loaders such as SpeedLock load in real time, as they must.</p>
+        </div>
+        <div>
+          <h3>Sound</h3>
+          <p>The beeper and the 128K's AY chip. When the emulator runs faster or slower, you choose how the sound keeps
+            up: with gaps, a change of pitch, or the pitch kept.</p>
+        </div>
+        <div>
+          <h3>Rewind and recording</h3>
+          <p>Go back a few seconds when a jump goes wrong, and save what you played as an <code>.rzx</code> recording.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>ULA extensions</h2>
+      <p>
+        Telly Peppr also supports ULA extensions: ULAX and Spec256. You can switch them on and off
+        in the View menu.
+      </p>
+      <div class="gallery">
+        <figure>
+          <img src="images/chuckieegg.ulax.webp" width="800" height="634" loading="lazy"
+            alt="Chuckie Egg with ULAX colour, a colour for every pixel">
+          <figcaption>Chuckie Egg with ULAX</figcaption>
+        </figure>
+        <figure>
+          <img src="images/pacmania.spec256.webp" width="800" height="634" loading="lazy"
+            alt="Pac-Mania in Spec256 256-colour mode">
+          <figcaption>Pac-Mania with Spec256</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Screenshots</h2>
+      <div class="gallery">
+        <figure>
+          <a href="images/tape-browser.webp"><img src="images/tape-browser.webp" width="800" height="636" loading="lazy"
+              alt="The tape browser, listing the blocks of a tape with coloured rows"></a>
+          <figcaption>The tape browser</figcaption>
+        </figure>
+        <figure>
+          <a href="images/speed-and-audio.webp"><img src="images/speed-and-audio.webp" width="800" height="574"
+              loading="lazy" alt="The speed panel with the choice of how sound keeps up"></a>
+          <figcaption>Speed and sound</figcaption>
+        </figure>
+        <figure>
+          <a href="images/rzx-scrubber.webp"><img src="images/rzx-scrubber.webp" width="800" height="705" loading="lazy"
+              alt="Moving through an RZX recording with the scrubber"></a>
+          <figcaption>Moving through a recording</figcaption>
+        </figure>
+        <figure>
+          <a href="images/rewind-and-save-rzx.webp"><img src="images/rewind-and-save-rzx.webp" width="800" height="564"
+              loading="lazy" alt="Rewinding a game and saving it as an RZX recording"></a>
+          <figcaption>Rewind, then save as a recording</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="tunes">
+      <h2><img src="images/telly-tunes-icon.svg" width="40" height="40" alt="">Telly Tunes</h2>
+      <p>
+        A music player for the AY and YM sound chips of the Spectrum 128K, the Amstrad CPC and the
+        Atari ST. It comes with Telly Peppr and plays the music on the emulator's own AY chip:
+        tracker modules run their original player, and <code>.ay</code> files run their Z80 code on
+        an emulated Spectrum.
+      </p>
+      <p>
+        It plays <code>.ay</code>, <code>.pt3</code>, <code>.pt2</code>, <code>.stc</code>,
+        <code>.sqt</code>, <code>.asc</code>, <code>.psg</code>, <code>.vtx</code>, <code>.ym</code>
+        and <code>.vgm</code>, with a scope for each channel, and piano roll visualisation.
+      </p>
+      <figure>
+        <img src="images/telly-tunes.webp" width="800" height="576" loading="lazy"
+          alt="Telly Tunes playing a file: the player, three channel scopes, the piano roll and the music details">
+      </figure>
+    </section>
+  </main>
+
+  <p class="report">0 OK, 0:1</p>
+
+  <footer>
+    <p>
+      <a href="https://github.com/telmofcosta/telly_peppr">Source code</a>
+      <a href="https://github.com/telmofcosta/telly_peppr/blob/main/HOWTO.md">Build it yourself</a>
+      <a href="https://github.com/telmofcosta/telly_peppr/tree/main/documentation">Documentation</a>
+    </p>
+  </footer>
+</body>
+
+</html>

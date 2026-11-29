@@ -2,7 +2,7 @@ require "spec"
 require "../../src/tunes"
 require "../../src/tunes/formats/sqt"
 
-# An SQT module laid out as docs/file_formats/ay_music/sqt.md says, loaded at *base*: the 12-byte header, the
+# An SQT module laid out as documentation/file_formats/ay_music/sqt.md says, loaded at *base*: the 12-byte header, the
 # sample, ornament and pattern tables (slots from 1), the samples (98 bytes), the ornaments (34 bytes), the
 # patterns (line count first), the positions (7 bytes each), the 0 that ends them and 6 bytes of padding.
 # A sample is its loop start, loop length and up to 32 lines of {b0, b1, b2}; missing lines are 0. An ornament

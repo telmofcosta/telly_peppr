@@ -5,7 +5,7 @@ module Tunes::Loader
 
   # *name* appears in the error message. Its ending is used only for an ASC module whose content
   # the ASC finder rejects: `.asc` is then read as Sound Master 1 and `.as0` as Sound Master 0, as
-  # the reference player does for a file of that type (docs/file_formats/ay_music/asc.md).
+  # the reference player does for a file of that type (documentation/file_formats/ay_music/asc.md).
   # *song* is the number of the song to play (from 0) in a file that holds several.
   # *watch* is told how far a slow reading is, and can stop it (see `Tunes::Watch`); only AY files are slow.
   def self.parse(data : Bytes, name : String = "file", song : Int32? = nil, watch : Tunes::Watch? = nil) : Tunes::Song

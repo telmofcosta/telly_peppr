@@ -22,7 +22,7 @@ file formats, and the Beta Disk Interface + TR-DOS.
   double-buffered display pipeline, per-cell byte fetch, RAS/CAS timing,
   border generation, and Pentagon clone differences.
 - [File Formats](file-formats.md) -- Index of all supported formats, each with
-  a link to its dedicated reference page under `docs/file_formats/`:
+  a link to its dedicated reference page under `documentation/file_formats/`:
   `.z80`, `.sna`, `.szx`, `.tap`, `.tzx`, `.dux`, `.dsk`, `.trd`, `.scl`.
 - [Custom Tape Loaders](custom-loaders.md) -- Notebook of custom loaders we've
   encountered (Bleepload, Speedlock, Paul Owens / POk), their pulse-stream
@@ -47,7 +47,7 @@ file formats, and the Beta Disk Interface + TR-DOS.
 ## External references
 
 Offline reference copies of primary sources cited above live under
-`docs/external/`. They are static and not maintained - follow the
+`documentation/external/`. They are static and not maintained - follow the
 upstream link if you need fresh data. Formatting rules for files added
 to this directory are documented in `LLM.md`.
 

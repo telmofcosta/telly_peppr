@@ -11,7 +11,7 @@ not known is marked **unknown**, and every claim names its source.
 | [psg.md](psg.md) | `.psg`, register log per interrupt    | Confirmed from Ay_Emul's help and source. Header bytes 6-15 unknown (the author says so). `EPSG` and `PSG2` outlined. |
 | [vtx.md](vtx.md) | `.vtx` (Vortex), packed register dump | Layout confirmed in code. An old form without a year exists. Bits 3-7 of the mode byte unused.                        |
 | [ym.md](ym.md)   | `.ym` (YM3 to YM6, MIX1, YMT)         | YM6 confirmed by Leonard's original page. YM3 to YM5 from a mirror and the ST-Sound code. Sinus SID bits unknown.     |
-| [vgm.md](vgm.md) | `.vgm` / `.vgz`                       | Confirmed from the official vgmrips page (rev 6200, incl. 1.72 beta); copy in `docs/external/`.                       |
+| [vgm.md](vgm.md) | `.vgm` / `.vgz`                       | Confirmed from the official vgmrips page (rev 6200, incl. 1.72 beta); copy in `documentation/external/`.              |
 | [pt3.md](pt3.md) | `.pt3` (Pro Tracker 3 module)         | From Ay_Emul's PT3 player (no official text); gaps are listed on the page.                                            |
 | [pt2.md](pt2.md) | `.pt2` (Pro Tracker 2 module)         | From Ay_Emul's PT2 player, cross-checked with ZXTune (no format text found); differences listed on the page.          |
 | [stc.md](stc.md) | `.stc` (Sound Tracker compiled)       | From Ay_Emul's STC player, cross-checked with ZXTune and the RAMSoft 1993 reference; differences listed.              |

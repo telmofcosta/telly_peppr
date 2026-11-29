@@ -1,5 +1,5 @@
 # Parses CPC / ZX Spectrum +3 DSK and EDSK floppy disk image files
-# into `Spectrum::Disk::Plus3::Disk` values. See `docs/file_formats/dsk.md` for the on-disk
+# into `Spectrum::Disk::Plus3::Disk` values. See `documentation/file_formats/dsk.md` for the on-disk
 # format reference. The parser supports both flavors - Standard DSK
 # with a fixed track length and Extended DSK with a per-track size
 # table - distinguished by the start of the header signature.

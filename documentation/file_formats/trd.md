@@ -155,7 +155,7 @@ etc.):
 
 ## References
 
-- Pentagon 128 hardware and TR-DOS reference: [`docs/pentagon.md`](../pentagon.md)
+- Pentagon 128 hardware and TR-DOS reference: [`documentation/pentagon.md`](../pentagon.md)
 - TR-DOS Technical Manual
   ([local copy](../external/TR-DOS%20Technical%20Manual.pdf)).
 - WD1793 data sheet
