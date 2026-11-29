@@ -55,7 +55,7 @@ For Debian/Ubuntu-based distributions:
 
 ```bash
 # You may need to add the official Crystal repository first. See: https://crystal-lang.org/install/
-sudo apt install crystal libglfw3-dev build-essential pkg-config
+sudo apt install crystal build-essential pkg-config libglfw3-dev libgl-dev
 ```
 
 ### 2. Fetch Vendored Submodules (Linux)
@@ -66,7 +66,8 @@ git submodule update --init --recursive
 
 ### 3. Build and Run (Linux)
 
-The `Makefile` should be able to compile the C libraries (`.so` instead of `.dylib`) and the Crystal binary.
+The `Makefile` builds the vendored C libraries as `.so` files in `vendor/lib` and the Crystal binaries
+in `bin/`, which find the libraries through an rpath.
 
 ```bash
 make deps
@@ -74,12 +75,27 @@ make build
 make run48
 ```
 
+### 4. Packages (Linux)
+
+```bash
+sudo apt install patchelf          # for both targets
+make bundle-linux                  # dist/telly-peppr-linux-<arch>/ and its .tar.gz
+make appimage LINUXDEPLOY=/path/to/linuxdeploy-<arch>.AppImage
+```
+
+`make bundle-linux` puts both programs in `bin/`, the vendored libraries with GLFW and the Crystal
+runtime libraries in `lib/`, and the resources in `assets/resources`. `make appimage` makes
+`dist/TellyPeppr-<arch>.AppImage` and `dist/TellyTunes-<arch>.AppImage` from that tree with
+[linuxdeploy](https://github.com/linuxdeploy/linuxdeploy). Without FUSE (in a container, for example),
+set `APPIMAGE_EXTRACT_AND_RUN=1`. A build runs on Linux systems with the same or a newer C library than
+the one it was built on.
+
 ---
 
 ## Windows
 
-Because the `Makefile` in this repository is heavily tuned for macOS (using Apple-specific flags
-like `-framework CoreAudio` and `-install_name`), compiling on Windows requires a few manual steps.
+The `Makefile` has no Windows build yet (`make/windows.mk` only sketches the bundle), so compiling on
+Windows requires a few manual steps.
 
 We recommend using **MSYS2 (MinGW64)** as it provides the GCC/G++ compilers, `pkg-config`, and a Windows port of the Crystal compiler.
 

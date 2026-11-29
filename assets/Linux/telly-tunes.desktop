@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Telly Tunes
+Comment=AY music player
+Exec=telly-tunes %f
+Icon=telly-tunes
+Terminal=false
+Categories=AudioVideo;Audio;Player;

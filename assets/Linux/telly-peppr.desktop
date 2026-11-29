@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Telly Peppr
+Comment=ZX Spectrum emulator
+Exec=telly-peppr %f
+Icon=telly-peppr
+Terminal=false
+Categories=Game;Emulator;

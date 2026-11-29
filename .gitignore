@@ -5,6 +5,7 @@
 /.idea/
 /.shards/
 /bin/
+/dist/
 /lib/
 /scratch/
 /tmp/
