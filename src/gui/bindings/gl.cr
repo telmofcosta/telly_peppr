@@ -3,7 +3,9 @@
 {% if flag?(:darwin) %}
   @[Link(framework: "OpenGL")]
 {% elsif flag?(:windows) %}
-  @[Link("opengl32")]
+  # glloader (vendor/gl_loader_win.c) defines the functions newer than
+  # OpenGL 1.1 and uses wglGetProcAddress from opengl32, so it comes first.
+  @[Link(ldflags: "-lglloader -lopengl32")]
 {% else %}
   @[Link("GL")]
 {% end %}

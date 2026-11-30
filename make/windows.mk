@@ -17,14 +17,21 @@ EXE = .exe
 SHARED_LIB_FLAGS = -shared
 MINIAUDIO_SYS_LIBS =
 # Dear ImGui's default IME functions use imm32; MinGW does not take the
-# library from the pragma that MSVC reads.
-CIMGUI_SYS_LIBS = -limm32
+# library from the pragma that MSVC reads. cimgui.h marks its own functions
+# __declspec(dllexport), and a DLL with any dllexport exports nothing else by
+# default, so the GLFW and OpenGL3 backend functions need
+# --export-all-symbols to be visible to the programs.
+CIMGUI_SYS_LIBS = -limm32 -Wl,--export-all-symbols
 RPATH_FLAGS =
 PLATFORM_LIBS =
 # The compiler and linker are Windows programs: they need C:/... paths, not
 # MSYS2's /c/... paths.
 VENDOR_LIB_DIR := $(shell cygpath -m '$(CURDIR)')/vendor/lib
 RUNTIME_LIBS = $(BIN_DIR)/libcimgui.dll $(BIN_DIR)/libminiaudio.dll
+# opengl32.dll exports only OpenGL 1.1; vendor/gl_loader_win.c looks up the
+# newer functions from the driver. Linked statically, before opengl32
+# (src/gui/bindings/gl.cr).
+GL_LIBS = vendor/lib/libglloader.a
 
 WINDOWS_ARCH := $(shell uname -m)
 WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-windows-$(WINDOWS_ARCH)
@@ -33,6 +40,12 @@ MSYSTEM_PREFIX ?= /ucrt64
 
 .PHONY: bundle-windows
 
+vendor/lib/libglloader.a: vendor/gl_loader_win.c
+	@mkdir -p vendor/lib
+	$(CC) -O2 -c vendor/gl_loader_win.c -o vendor/lib/gl_loader_win.o
+	$(AR) rcs $@ vendor/lib/gl_loader_win.o
+	@rm -f vendor/lib/gl_loader_win.o
+
 $(BIN_DIR)/%.dll: vendor/lib/%.dll
 	@mkdir -p $(BIN_DIR)
 	cp $< $@
@@ -40,7 +53,7 @@ $(BIN_DIR)/%.dll: vendor/lib/%.dll
 dist: deps
 	$(MAKE) bundle-windows
 
-bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB)
+bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GL_LIBS)
 	@echo "Creating the Windows bundle..."
 	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
 	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets

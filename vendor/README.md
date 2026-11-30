@@ -53,3 +53,18 @@ make build
 
 `ma_glue.c` and `miniaudio_impl.c` are project files — they evolve with the codebase,
 not with the upstream library.
+
+---
+
+## gl_loader_win.c (project file, Windows only)
+
+- **What**: the OpenGL functions newer than 1.1 that `src/gui/bindings/gl.cr`
+  declares. On Windows, `opengl32.dll` exports only OpenGL 1.1, and the newer
+  functions come from the graphics driver through `wglGetProcAddress`. Each
+  function here looks up the driver's function on its first call, so the
+  Crystal bindings are the same on every OS.
+- **Output**: `vendor/lib/libglloader.a`, a static library linked before
+  `opengl32` (built by `make/windows.mk`)
+
+A function added to `gl.cr` that is newer than OpenGL 1.1 needs a matching
+line in this file, or the Windows build fails to link.
