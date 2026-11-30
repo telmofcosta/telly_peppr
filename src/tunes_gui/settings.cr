@@ -8,6 +8,8 @@ class TunesGui::Settings
 
   property? files_open : Bool = true
   property? details_open : Bool = true
+  # The details of the selected file, under the list of the Files window.
+  property? preview_open : Bool = true
   # The directory the file list showed last, if it still exists.
   property dir : String? = nil
   # Where the window was when it was closed, for each monitor it was on, and the last monitor.

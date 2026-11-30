@@ -22,6 +22,9 @@ class TunesGui::PianoRoll
     {245, 190, 70}, {190, 110, 235}, {70, 215, 215},
   ]
 
+  # The beeper, apart from the channels of the AY chips.
+  BEEPER_COLOR = {235, 235, 235}
+
   BLACK_KEYS = {1, 3, 6, 8, 10}
 
   @notes : Array(Tunes::Notes::Note)
@@ -120,7 +123,11 @@ class TunesGui::PianoRoll
   end
 
   private def color_of(note : Tunes::Notes::Note) : UInt32
-    red, green, blue = CHANNEL_COLORS[(note.chip * 3 + note.channel) % CHANNEL_COLORS.size]
+    red, green, blue = if note.kind.beeper?
+                         BEEPER_COLOR
+                       else
+                         CHANNEL_COLORS[(note.chip * 3 + note.channel) % CHANNEL_COLORS.size]
+                       end
     rgba(red, green, blue, (255 * (0.4 + 0.6 * note.volume)).to_i)
   end
 

@@ -45,12 +45,13 @@ include make/vendor.mk
 
 # Defaults for what only some OS files set: the programs' file extension, the
 # vendored libraries' folder as the compiler and linker see it, files the
-# GUI programs need next to them to run from bin/, and libraries the GUI
-# programs link for OpenGL.
+# GUI programs need next to them to run from bin/, files the GUI programs
+# link that are built first, and extra link flags for the GUI programs.
 EXE ?=
 VENDOR_LIB_DIR ?= $(CURDIR)/vendor/lib
 RUNTIME_LIBS ?=
-GL_LIBS ?=
+GUI_LIBS ?=
+GUI_LINK_FLAGS ?=
 
 # --- Dependencies ---
 deps:
@@ -70,24 +71,24 @@ build: $(BIN_DIR)/$(BINARY)$(EXE) $(BIN_DIR)/fusetest$(EXE) $(BIN_DIR)/zexrunner
 
 tunes: $(BIN_DIR)/$(TUNES_BINARY)$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY)$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GL_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(TUNES_BINARY)$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
 	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)$(EXE) --release \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
 
 # The same program with full debug info, in its own file so `make tunes` stays as it was. A crash
 # trace names functions and offsets only; tools/crashline.sh turns a frame into a source line.
 tunes-debug: $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GL_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
 	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE) --release -d \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
 
-$(BIN_DIR)/$(BINARY)$(EXE): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GL_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(BINARY)$(EXE): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
 	$(CRYSTAL) build telly-peppr.cr -o $(BIN_DIR)/$(BINARY)$(EXE) --release \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
 
 $(BIN_DIR)/fusetest$(EXE): tools/fusetest.cr src/z80.cr src/z80/*.cr
 	@mkdir -p $(BIN_DIR)

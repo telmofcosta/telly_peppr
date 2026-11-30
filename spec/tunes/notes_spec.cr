@@ -136,6 +136,70 @@ describe Tunes::Notes do
   it "gives no notes for a silent song" do
     notes_of([] of Tunes::Write).should be_empty
   end
+
+  describe "beeper" do
+    it "makes one note from rising edges at a steady period, with the pitch of clock/period" do
+      notes = beeper_notes(pulses([1000] * 5, high: 300))
+      notes.size.should eq(1)
+      note = notes[0]
+      {note.kind, note.chip, note.channel}.should eq({Tunes::Notes::Kind::Beeper, 0, 0})
+      {note.start, note.stop, note.divisor}.should eq({0_i64, 5000_i64, 1000_i64})
+      note.frequency.should eq(Spectrum::Audio::AY::CLOCK_HZ / 1000.0)
+    end
+
+    it "keeps one note when only the pulse width changes" do
+      changes = [0, 200, 1000, 1500, 2000, 2800, 3000, 3100].map_with_index { |time, i| {time.to_i64, i.even?} }
+      beeper_notes(changes).map { |note| {note.start, note.stop} }.should eq([{0_i64, 3000_i64}])
+    end
+
+    it "starts a new note, at the shared edge, when the period moves more than a quarter tone" do
+      notes = beeper_notes(pulses([1000, 1000, 1000, 1100, 1100, 1100]))
+      notes.map { |note| {note.start, note.stop, note.divisor} }.should eq([{0_i64, 3000_i64, 1000_i64},
+                                                                            {3000_i64, 6300_i64, 1100_i64}])
+    end
+
+    it "keeps one note for a period within a quarter tone" do
+      beeper_notes(pulses([1000, 1000, 1025, 1000])).size.should eq(1)
+    end
+
+    it "makes no note for a single period, such as a drum click" do
+      beeper_notes(pulses([555])).should be_empty
+    end
+
+    it "ends a note at a gap slower than hearing" do
+      gap = (Spectrum::Audio::AY::CLOCK_HZ / Tunes::Notes::MIN_BUZZER_HZ).to_i + 1
+      notes = beeper_notes(pulses([1000, 1000, gap, 1000, 1000]))
+      notes.map { |note| {note.start, note.stop} }.should eq([{0_i64, 2000_i64}, {2000_i64 + gap, 4000_i64 + gap}])
+    end
+
+    it "leaves out the edges after the end of the music" do
+      beeper_notes(pulses([1000] * 5), length: 3500_i64).map(&.stop).should eq([3000_i64])
+    end
+
+    it "puts the beeper notes among the AY notes in order of start" do
+      song = Tunes::Song.new(tone_a(2500_i64), Spectrum::Audio::AY::CLOCK_HZ, 1, 10_000_i64, [] of Tunes::InfoItem,
+        beeper: pulses([1000] * 5))
+      Tunes::Notes.extract(song).map { |note| {note.kind, note.start} }.should eq(
+        [{Tunes::Notes::Kind::Beeper, 0_i64}, {Tunes::Notes::Kind::Tone, 2500_i64}])
+    end
+  end
+end
+
+# Beeper changes: high at 0 and after each of *periods*, low *high* chip clocks after each rise.
+private def pulses(periods : Array(Int32), high : Int32 = 100) : Array({Int64, Bool})
+  rise = 0_i64
+  changes = [{0_i64, true}, {high.to_i64, false}]
+  periods.each do |period|
+    rise += period
+    changes << {rise, true} << {rise + high, false}
+  end
+  changes
+end
+
+private def beeper_notes(changes : Array({Int64, Bool}), length : Int64 = 1_000_000_i64) : Array(Tunes::Notes::Note)
+  song = Tunes::Song.new(Array(Tunes::Write).new, Spectrum::Audio::AY::CLOCK_HZ, 1, length, [] of Tunes::InfoItem,
+    beeper: changes)
+  Tunes::Notes.extract(song)
 end
 
 private def note(start : Int64, stop : Int64, period : Int32 = 100) : Tunes::Notes::Note

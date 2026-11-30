@@ -211,6 +211,15 @@ describe Tunes::Formats::AY do
       song.writes.should be_empty
     end
 
+    it "records each change of the beeper at the T-state of its OUT, in chip clocks" do
+      # DI 0-4, CALL 4-21, LD A,n 21-28, OUT (n),A 28-39 writes at T-state 37 (the third of its
+      # I/O cycle), XOR A 39-43, OUT (n),A 43-54 writes at 52. Half of 37 and 52, rounded: 19, 26.
+      # Writing the same level again is no change.
+      code = [0x3E_u8, 0x10_u8, 0xD3_u8, 0xFE_u8, 0xAF_u8, 0xD3_u8, 0xFE_u8, 0xD3_u8, 0xFE_u8, 0xC9_u8]
+      song = Tunes::Formats::AY.parse(TunesSpec.ay([tune(code)]))
+      song.beeper.should eq([{19_i64, true}, {26_i64, false}])
+    end
+
     it "says no AY port was used when none was" do
       song = Tunes::Formats::AY.parse(TunesSpec.ay([tune(ret)]))
       info(song, "Machine").not_nil!.value.should contain("no AY port")

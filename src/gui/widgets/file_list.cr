@@ -22,18 +22,12 @@ class Gui::FileList
   # The screen x where the list ends (before its scrollbar). A row's own rectangle is as wide as its
   # name, so a long name runs past this edge; a window placed beside the list should use this instead.
   getter right_edge : Float32 = 0_f32
+  # Height left free under the list, for the owner to draw in after `draw`.
+  property space_below : Float32 = 0_f32
 
   # Called for the selected row right after it is drawn, so the owner can read
   # its rectangle (`LibImGui.get_item_rect_min`, `LibImGui.get_item_rect_max`) and the entry shown.
   property on_selected_row : Proc(Gui::FileListing::Entry, Nil)? = nil
-
-  # Called for the row under the mouse (if any) right after it is drawn, with the same use. Not called while
-  # `keyboard_selection?` is true: the mouse resting over a row says nothing then.
-  property on_hovered_row : Proc(Gui::FileListing::Entry, Nil)? = nil
-
-  # True from a key press that moved the selection until the mouse moves or clicks a row. Then the selected
-  # row is the one the user is pointing at, as the hovered row is for the mouse.
-  getter? keyboard_selection : Bool = false
 
   @picked : String? = nil
   @search_buf = Bytes.new(256)
@@ -43,7 +37,6 @@ class Gui::FileList
   # selection with the keys only scrolls as far as it takes to keep the row in view.
   @scroll_to_selected = false
   @keep_selected_visible = false
-  @last_mouse = LibImGui::ImVec2.new(x: -1_f32, y: -1_f32)
 
   @listing = Gui::FileListing::Cache.new
 
@@ -101,22 +94,13 @@ class Gui::FileList
       @selected_index = 0
     end
     @selected_index = @selected_index.clamp(0, {entries.size - 1, 0}.max)
-    note_mouse_movement
     handle_keyboard(entries)
-    LibImGui.begin_child("##file_list", LibImGui::ImVec2.new(x: 0_f32, y: 0_f32), 0, 0)
+    LibImGui.begin_child("##file_list", LibImGui::ImVec2.new(x: 0_f32, y: -@space_below), 0, 0)
     draw_entries(entries)
     if entries.empty? && !query.empty?
       LibImGui.text_colored(HINT_COLOR, Gui::Strings::Browser::NO_MATCHES.to_unsafe)
     end
     LibImGui.end_child
-  end
-
-  # The keys hand the list over to the keyboard; moving the mouse takes it back.
-  private def note_mouse_movement : Nil
-    mouse = LibImGui.get_mouse_pos
-    return if mouse.x == @last_mouse.x && mouse.y == @last_mouse.y
-    @last_mouse = mouse
-    @keyboard_selection = false
   end
 
   private def query : String
@@ -155,10 +139,8 @@ class Gui::FileList
       LibImGui.pop_style_color(1) if playing
       if clicked
         @selected_index = index
-        @keyboard_selection = false
         activate(entry) if LibImGui.is_mouse_double_clicked(LibImGui::ImGuiMouseButton_Left)
       end
-      @on_hovered_row.try(&.call(entry)) if LibImGui.is_item_hovered(0) && !@keyboard_selection
       if selected
         if @scroll_to_selected
           LibImGui.set_scroll_here_y(0.5_f32)
@@ -194,11 +176,9 @@ class Gui::FileList
     if LibImGui.is_key_pressed(LibImGui::ImGuiKey_DownArrow, true)
       @selected_index = (@selected_index + 1).clamp(0, last)
       @keep_selected_visible = true
-      @keyboard_selection = true
     elsif LibImGui.is_key_pressed(LibImGui::ImGuiKey_UpArrow, true)
       @selected_index = (@selected_index - 1).clamp(0, last)
       @keep_selected_visible = true
-      @keyboard_selection = true
     end
     if !LibImGui.is_any_item_active && LibImGui.is_key_pressed(LibImGui::ImGuiKey_Enter, false)
       if entry = entries[@selected_index]?

@@ -1,25 +1,38 @@
-# One scope for each channel of each chip, three to a row, with buttons to mute a
-# channel (M) or to hear only that channel (S). Each trace is what the channel
-# plays, as it is being heard.
+# One scope for each channel of each chip, three to a row, when the song writes to
+# the AY, and one scope the full width for the beeper when the song has beeper
+# changes. A checkbox lets a channel be heard, and a slider puts it between the
+# speakers (Tunes::Player::PAN_GAINS). Each trace is what the channel plays, as it
+# is being heard.
 class TunesGui::Scopes
   SHOWN_SAMPLES  =   1024
   SEARCH_SAMPLES =    512
   CELL_HEIGHT    = 64_f32
   GAP            =  8_f32
   LABELS         = {"A", "B", "C"}
+  PAN_SLIDER_W   = 140_f32
 
   # The loudest a channel gets, so a full-volume channel fills the scope.
   FULL_SCALE = Spectrum::Audio::AY::CHANNEL_VOLUME
 
-  getter history : Tunes::ScopeHistory
-  @chips : Int32
+  # The beeper swings between these, before its high-pass filter.
+  BEEPER_SCALE = Tunes::Player::BEEPER_VOLUME
 
-  def initialize(@chips : Int32)
-    @history = Tunes::ScopeHistory.new(@chips * 3)
+  getter history : Tunes::ScopeHistory
+  # Chips of the song: the beeper's samples come after theirs in the history.
+  @chips : Int32
+  # Rows of AY scopes shown: none when the song never writes to the AY.
+  @ay_rows : Int32
+  @beeper : Bool
+
+  def initialize(song : Tunes::Song)
+    @chips = song.chip_count
+    @ay_rows = song.writes.empty? ? 0 : song.chip_count
+    @beeper = !song.beeper.empty?
+    @history = Tunes::ScopeHistory.new(@chips * 3 + (@beeper ? 1 : 0))
   end
 
   def height : Float32
-    @chips * (CELL_HEIGHT + GAP)
+    (@ay_rows + (@beeper ? 1 : 0)) * (CELL_HEIGHT + GAP)
   end
 
   # *behind* is how many samples the speakers are behind what was last rendered.
@@ -29,50 +42,84 @@ class TunesGui::Scopes
     start_y = LibImGui.get_cursor_pos_y
     list = LibImGui.get_window_draw_list
     cell_w = (width - 2 * GAP) / 3
-    @chips.times do |chip|
+    @ay_rows.times do |chip|
       3.times do |channel|
         dx = channel * (cell_w + GAP)
         dy = chip * (CELL_HEIGHT + GAP)
         LibImGui.set_cursor_pos_x(start_x + dx)
         LibImGui.set_cursor_pos_y(start_y + dy)
-        draw_controls(player, chip, channel)
+        draw_controls(player, chip, channel, start_x + dx + cell_w)
         draw_trace(list, player, chip, channel, behind, origin.x + dx, origin.y + dy + 24_f32, cell_w,
           CELL_HEIGHT - 24_f32)
       end
+    end
+    if @beeper
+      dy = @ay_rows * (CELL_HEIGHT + GAP)
+      LibImGui.set_cursor_pos_x(start_x)
+      LibImGui.set_cursor_pos_y(start_y + dy)
+      draw_beeper_controls(player, start_x + width)
+      draw_beeper_trace(list, player, behind, origin.x, origin.y + dy + 24_f32, width, CELL_HEIGHT - 24_f32)
     end
     LibImGui.set_cursor_pos_x(start_x)
     LibImGui.set_cursor_pos_y(start_y + height)
   end
 
-  private def draw_controls(player : Tunes::Player, chip : Int32, channel : Int32) : Nil
-    size = LibImGui::ImVec2.new(x: 0_f32, y: 0_f32)
-    audible = player.channel_enabled?(chip, channel)
-    LibImGui.text("#{chip + 1}#{LABELS[channel]}".to_unsafe, nil)
-    LibImGui.same_line(0_f32, 8_f32)
-    if LibImGui.button("#{audible ? "M" : "m"}##mute#{chip}#{channel}".to_unsafe, size)
-      player.set_channel(chip, channel, !audible)
-    end
-    LibImGui.same_line(0_f32, 4_f32)
-    if LibImGui.button("S##solo#{chip}#{channel}".to_unsafe, size)
-      player.solo(chip, channel)
-    end
+  private def draw_controls(player : Tunes::Player, chip : Int32, channel : Int32, right : Float32) : Nil
+    heard, position = controls("#{chip + 1}#{LABELS[channel]}", "#{chip}#{channel}",
+      player.channel_enabled?(chip, channel), player.pan(chip, channel), right)
+    player.set_channel(chip, channel, heard)
+    player.set_pan(chip, channel, position)
   end
 
   private def draw_trace(list : Void*, player : Tunes::Player, chip : Int32, channel : Int32, behind : Int32,
                          left : Float32, top : Float32, width : Float32, height : Float32) : Nil
-    audible = player.channel_enabled?(chip, channel)
+    red, green, blue = TunesGui::PianoRoll::CHANNEL_COLORS[(chip * 3 + channel) % 6]
+    color = player.channel_enabled?(chip, channel) ? pack(red, green, blue, 255) : pack(100, 100, 100, 255)
+    samples = @history.triggered(chip * 3 + channel, behind, SHOWN_SAMPLES, SEARCH_SAMPLES)
+    plot(list, samples, color, left, top, width, height) { |sample| sample / FULL_SCALE }
+  end
+
+  private def draw_beeper_controls(player : Tunes::Player, right : Float32) : Nil
+    heard, position = controls("Beeper", "beeper", player.beeper_enabled?, player.beeper_pan, right)
+    player.beeper_enabled = heard
+    player.beeper_pan = position
+  end
+
+  # A label, a checkbox (checked: heard) and a slider of the position between the speakers, up to
+  # *right* (window x). Returns the checkbox and the slider as they are after this frame.
+  private def controls(label : String, id : String, heard : Bool, position : Int32, right : Float32) : {Bool, Int32}
+    LibImGui.text(label.to_unsafe, nil)
+    LibImGui.same_line(0_f32, 8_f32)
+    LibImGui.checkbox("##heard#{id}".to_unsafe, pointerof(heard))
+    LibImGui.same_line(0_f32, 8_f32)
+    LibImGui.set_next_item_width({right - LibImGui.get_cursor_pos_x, PAN_SLIDER_W}.min)
+    left_gain, right_gain = Tunes::Player::PAN_GAINS[position - 1]
+    text = "L #{(left_gain * 100).to_i}  R #{(right_gain * 100).to_i}"
+    positions = Tunes::Player::PAN_GAINS.size
+    LibImGui.slider_int("##pan#{id}".to_unsafe, pointerof(position), 1, positions, text.to_unsafe, 0)
+    {heard, position}
+  end
+
+  private def draw_beeper_trace(list : Void*, player : Tunes::Player, behind : Int32, left : Float32, top : Float32,
+                                width : Float32, height : Float32) : Nil
+    red, green, blue = TunesGui::PianoRoll::BEEPER_COLOR
+    color = player.beeper_enabled? ? pack(red, green, blue, 255) : pack(100, 100, 100, 255)
+    samples = @history.triggered(@chips * 3, behind, SHOWN_SAMPLES, SEARCH_SAMPLES)
+    plot(list, samples, color, left, top, width, height) { |sample| (sample + BEEPER_SCALE) / (2 * BEEPER_SCALE) }
+  end
+
+  # Draws *samples* on a dark cell; the block gives each sample's height, from 0.0 (bottom) to 1.0 (top).
+  private def plot(list : Void*, samples : Slice(Float32), color : UInt32, left : Float32, top : Float32,
+                   width : Float32, height : Float32, & : Float32 -> Float32) : Nil
     LibImGui.draw_list_add_rect_filled(list, LibImGui::ImVec2.new(x: left, y: top),
       LibImGui::ImVec2.new(x: left + width, y: top + height), 0xFF18141A_u32, 2_f32, 0)
-    red, green, blue = TunesGui::PianoRoll::CHANNEL_COLORS[(chip * 3 + channel) % 6]
-    color = audible ? pack(red, green, blue, 255) : pack(100, 100, 100, 255)
-    samples = @history.triggered(chip * 3 + channel, behind, SHOWN_SAMPLES, SEARCH_SAMPLES)
     bottom = top + height - 2_f32
     span = height - 4_f32
     previous = nil
     samples.size.times do |index|
       next unless index % 2 == 0
-      point = LibImGui::ImVec2.new(x: left + index.to_f32 / (samples.size - 1) * width,
-        y: bottom - (samples[index] / FULL_SCALE).clamp(0.0_f32, 1.0_f32) * span)
+      level = (yield samples[index]).clamp(0.0_f32, 1.0_f32)
+      point = LibImGui::ImVec2.new(x: left + index.to_f32 / (samples.size - 1) * width, y: bottom - level * span)
       LibImGui.draw_list_add_line(list, previous, point, color, 1_f32, 0) if previous
       previous = point
     end

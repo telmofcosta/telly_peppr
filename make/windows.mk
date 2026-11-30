@@ -31,7 +31,12 @@ RUNTIME_LIBS = $(BIN_DIR)/libcimgui.dll $(BIN_DIR)/libminiaudio.dll
 # opengl32.dll exports only OpenGL 1.1; vendor/gl_loader_win.c looks up the
 # newer functions from the driver. Linked statically, before opengl32
 # (src/gui/bindings/gl.cr).
-GL_LIBS = vendor/lib/libglloader.a
+# -mwindows marks the GUI programs as Windows programs, so Explorer opens no
+# console window for them; vendor/console_win.c attaches them to the console
+# they were started from, if any. It is linked as an object file because
+# nothing calls it, and the linker would leave it out of a library.
+GUI_LIBS = vendor/lib/libglloader.a vendor/lib/console_win.o
+GUI_LINK_FLAGS = $(VENDOR_LIB_DIR)/console_win.o -mwindows
 
 WINDOWS_ARCH := $(shell uname -m)
 WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-windows-$(WINDOWS_ARCH)
@@ -46,6 +51,10 @@ vendor/lib/libglloader.a: vendor/gl_loader_win.c
 	$(AR) rcs $@ vendor/lib/gl_loader_win.o
 	@rm -f vendor/lib/gl_loader_win.o
 
+vendor/lib/console_win.o: vendor/console_win.c
+	@mkdir -p vendor/lib
+	$(CC) -O2 -c vendor/console_win.c -o $@
+
 $(BIN_DIR)/%.dll: vendor/lib/%.dll
 	@mkdir -p $(BIN_DIR)
 	cp $< $@
@@ -53,14 +62,14 @@ $(BIN_DIR)/%.dll: vendor/lib/%.dll
 dist: deps
 	$(MAKE) bundle-windows
 
-bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GL_LIBS)
+bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS)
 	@echo "Creating the Windows bundle..."
 	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
 	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets
 	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable \
-		--link-flags "-L$(VENDOR_LIB_DIR)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS)"
 	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable \
-		--link-flags "-L$(VENDOR_LIB_DIR)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS)"
 	@cp $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(WINDOWS_TREE)/bin/
 	@for DLL in $$(ldd $(WINDOWS_TREE)/bin/*$(EXE) $(WINDOWS_TREE)/bin/*.dll \
 			| awk '{ print $$3 }' | grep -i '^$(MSYSTEM_PREFIX)/' | sort -u); do \

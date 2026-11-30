@@ -29,7 +29,7 @@ file_path : String? = nil
 parser = OptionParser.new do |options|
   options.banner = "Usage: telly-tunes [options] FILE"
   options.on("--info", "Print what the file says about itself") { info_only = true }
-  options.on("--render PATH", "Render the music to a mono 16-bit WAV file") { |v| render_path = v }
+  options.on("--render PATH", "Render the music to a stereo 16-bit WAV file") { |v| render_path = v }
   options.on("--seconds N", "Length to render (default: the length of the music)") { |v| seconds = v.to_f64 }
   options.on("--sample-rate HZ", "Sample rate of the WAV file (default 44100)") { |v| sample_rate = v.to_i }
   options.on("--song N", "Song to play in a file that holds several, from 1 (AY files)") { |v| song_number = v.to_i }
@@ -74,7 +74,7 @@ begin
     player = Tunes::Player.new(song, sample_rate)
     limit = seconds
     count = limit ? (limit * sample_rate).round.to_i : player.total_samples.to_i
-    File.open(wav_path, "w") { |file| Tunes::WAV.write(file, player.render(count), sample_rate) }
+    File.open(wav_path, "w") { |file| Tunes::WAV.write(file, player.render_stereo(count), sample_rate, 2) }
     STDERR.puts "#{wav_path}: #{count} samples at #{sample_rate} Hz"
   end
 rescue ex : Tunes::FormatError | File::Error

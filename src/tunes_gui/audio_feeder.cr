@@ -90,8 +90,8 @@ class TunesGui::AudioFeeder
       need = {need.to_i64, player.total_samples - player.position_samples}.min.to_i
     end
     if need > 0
-      taps = Array.new(player.song.chip_count * 3) { Slice(Float32).new(need) }
-      samples = player.render(need, taps)
+      taps = Array.new(player.tap_count) { Slice(Float32).new(need) }
+      samples = player.render_stereo(need, taps)
       @scopes.try(&.history.push(taps, need))
       gain = (@volume / 100.0_f32) ** 2
       samples.map! { |sample| sample * gain }

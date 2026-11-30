@@ -14,12 +14,17 @@ module TunesGui::InfoTable
   # Values the file does not store are drawn in a different colour; the tooltip says why.
   def self.draw(id : String, items : Array(Tunes::InfoItem)) : Nil
     table_flags = LibImGui::ImGuiTableFlags_RowBg | LibImGui::ImGuiTableFlags_BordersInner |
-                  LibImGui::ImGuiTableFlags_NoBordersInBody | LibImGui::ImGuiTableFlags_ScrollX
+                  LibImGui::ImGuiTableFlags_NoBordersInBody
     label_width = label_width(items)
+    # Only a table too narrow for its values scrolls sideways. A scrolling table fills the height left and
+    # scrolls up and down on its own, and its vertical scrollbar would then need a horizontal one; a plain
+    # table is as high as its rows, and the window around it scrolls.
+    needed = label_width + VALUE_MIN_WIDTH
+    sideways = LibImGui.get_content_region_avail.x < needed
+    table_flags |= LibImGui::ImGuiTableFlags_ScrollX if sideways
     # ImGui keeps a column's width after the first frame, so a new width needs a new table id.
-    inner_width = {LibImGui.get_content_region_avail.x, label_width + VALUE_MIN_WIDTH}.max
-    return unless LibImGui.begin_table("#{id}#{label_width.to_i}", 2, table_flags,
-                    LibImGui::ImVec2.new(x: 0_f32, y: 0_f32), inner_width)
+    return unless LibImGui.begin_table("#{id}#{label_width.to_i}#{sideways ? "x" : ""}", 2, table_flags,
+                    LibImGui::ImVec2.new(x: 0_f32, y: 0_f32), sideways ? needed : 0_f32)
     LibImGui.table_setup_column("Item".to_unsafe, LibImGui::ImGuiTableColumnFlags_WidthFixed, label_width, 0_u32)
     LibImGui.table_setup_column("Value".to_unsafe, LibImGui::ImGuiTableColumnFlags_WidthStretch, 0_f32, 0_u32)
     items.each do |item|

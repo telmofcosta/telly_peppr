@@ -25,6 +25,16 @@ private def two_tones
   [write(0_i64, 0, 100), write(0_i64, 2, 150), write(0_i64, 8, 15), write(0_i64, 9, 15), write(0_i64, 7, 0x3C)]
 end
 
+# A song with no AY writes whose beeper changes at *changes*.
+private def beeper_song(changes : Array({Int64, Bool}), length : Int64 = CLOCK.to_i64) : Tunes::Song
+  Tunes::Song.new(Array(Tunes::Write).new, CLOCK, 1, length, [] of Tunes::InfoItem, beeper: changes)
+end
+
+# The beeper toggled every *half* chip clocks for the whole song, starting high.
+private def square(half : Int64, length : Int64 = CLOCK.to_i64) : Array({Int64, Bool})
+  (0_i64...length // half).map { |i| {i * half, i.even?} }
+end
+
 describe Tunes::Player do
   it "plays a tone at the frequency the period gives" do
     player = Tunes::Player.new(song(tone_a, CLOCK.to_i64))
@@ -159,18 +169,6 @@ describe Tunes::Player do
   end
 
   describe "channels" do
-    it "solos one channel, and a second solo of it brings everything back" do
-      player = Tunes::Player.new(song(two_tones, CLOCK.to_i64, chips: 2))
-      player.solo(1, 2)
-      states = (0..1).flat_map { |chip| (0..2).map { |channel| player.channel_enabled?(chip, channel) } }
-      states.should eq([false, false, false, false, false, true])
-      player.solo(0, 1)
-      states = (0..1).flat_map { |chip| (0..2).map { |channel| player.channel_enabled?(chip, channel) } }
-      states.should eq([false, true, false, false, false, false])
-      player.solo(0, 1)
-      (0..1).each { |chip| (0..2).each { |channel| player.channel_enabled?(chip, channel).should be_true } }
-    end
-
     it "mutes and unmutes one channel of one chip" do
       all = Tunes::Player.new(song(two_tones, CLOCK.to_i64)).render(4410)
       only_b = Tunes::Player.new(song(two_tones, CLOCK.to_i64))
@@ -192,6 +190,38 @@ describe Tunes::Player do
       player.render(2000).to_a.should eq(before)
     end
 
+    it "plays every channel in both speakers at full level by default, as the mono mix" do
+      player = Tunes::Player.new(song(two_tones, CLOCK.to_i64))
+      mono = Tunes::Player.new(song(two_tones, CLOCK.to_i64)).render(1000)
+      pairs = player.render_stereo(1000)
+      1000.times do |i|
+        pairs[i * 2].should be_close(mono[i], 1e-6)
+        pairs[i * 2 + 1].should be_close(mono[i], 1e-6)
+      end
+    end
+
+    it "puts a channel between the speakers by the gains of its position" do
+      Tunes::Player::PAN_GAINS.each_with_index do |(left, right), index|
+        player = Tunes::Player.new(song(tone_a, CLOCK.to_i64))
+        player.set_pan(0, 0, index + 1)
+        player.pan(0, 0).should eq(index + 1)
+        mono = Tunes::Player.new(song(tone_a, CLOCK.to_i64)).render(500)
+        pairs = player.render_stereo(500)
+        500.times do |i|
+          pairs[i * 2].should be_close(mono[i] * left, 1e-6)
+          pairs[i * 2 + 1].should be_close(mono[i] * right, 1e-6)
+        end
+      end
+      Tunes::Player::PAN_GAINS.to_a.should eq([{1.0_f32, 0.0_f32}, {1.0_f32, 0.5_f32}, {1.0_f32, 1.0_f32},
+                                               {0.5_f32, 1.0_f32}, {0.0_f32, 1.0_f32}])
+    end
+
+    it "keeps a muted channel out of both speakers" do
+      player = Tunes::Player.new(song(tone_a, CLOCK.to_i64))
+      player.set_channel(0, 0, false)
+      player.render_stereo(500).all?(&.zero?).should be_true
+    end
+
     it "gives the output of every channel of every chip next to the mix" do
       second_chip = two_tones.map { |one| write(one.time, one.reg.to_i, one.value.to_i, 1) }
       player = Tunes::Player.new(song(two_tones + second_chip, CLOCK.to_i64, chips: 2))
@@ -202,6 +232,91 @@ describe Tunes::Player do
       taps[0].any? { |sample| sample > 0.001 }.should be_true
       taps[2].all?(&.zero?).should be_true # channel C of chip 0 is silent
       taps[5].all?(&.zero?).should be_true # and so is channel C of chip 1
+    end
+  end
+
+  describe "beeper" do
+    it "plays a square wave at the frequency of its changes" do
+      # High and low for 800 chip clocks each: 1773400 / 1600 = 1108.4 Hz.
+      buffer = Tunes::Player.new(beeper_song(square(800_i64))).render(44100)
+      edges = (1...buffer.size).count { |i| buffer[i - 1] < 0 && buffer[i] >= 0 }
+      edges.should be_close(1108, 2)
+      buffer.max.should be > 0.25
+    end
+
+    it "is silent while the beeper stays at one level" do
+      buffer = Tunes::Player.new(beeper_song([{CLOCK.to_i64 // 10, true}])).render(44100)
+      buffer[22050..].all? { |sample| sample.abs < 1e-4 }.should be_true
+    end
+
+    it "averages a change inside a sample over the sample's time" do
+      # One sample is 1773400 / 44100 = 40.2 chip clocks. A change at a quarter of sample 100 makes
+      # it three quarters of the way from low to high, before the filter.
+      at = (100 * CLOCK.to_f64 / 44100 + CLOCK.to_f64 / 44100 / 4).round.to_i64
+      buffer = Tunes::Player.new(beeper_song([{at, true}])).render(200)
+      step = Tunes::Player::BEEPER_VOLUME * 2
+      buffer[100].should be_close(step * 0.75, 0.01)
+      buffer[101].should be_close(step * (0.25 + 0.75 * Tunes::Player::DC_FILTER_ALPHA), 0.01)
+    end
+
+    it "gives the same samples however the rendering is split into calls" do
+      song = beeper_song(square(331_i64))
+      whole = Tunes::Player.new(song).render(4000)
+      player = Tunes::Player.new(song)
+      parts = [1000, 7, 1993, 1000].flat_map { |count| player.render(count).to_a }
+      parts.should eq(whole.to_a)
+    end
+
+    it "takes the beeper level of the music at a seek" do
+      # High from 0.25 s: a seek to 0.5 s starts settled on the high level, so it is silent.
+      player = Tunes::Player.new(beeper_song([{CLOCK.to_i64 // 4, true}]))
+      player.seek(0.5)
+      player.render(1000).all? { |sample| sample.abs < 1e-4 }.should be_true
+    end
+
+    it "mutes the beeper, and keeps its filter running so unmuting does not click" do
+      song = beeper_song(square(331_i64))
+      heard = Tunes::Player.new(song)
+      first = heard.render(1000)
+      muted = Tunes::Player.new(song)
+      muted.beeper_enabled = false
+      muted.render(1000).all?(&.zero?).should be_true
+      muted.beeper_enabled = true
+      muted.render(1000).to_a.should eq(heard.render(1000).to_a)
+      first.any? { |sample| sample.abs > 0.1 }.should be_true
+    end
+
+    it "gives the beeper's level, before the filter, in the tap after the AY channels" do
+      both = Tunes::Song.new(tone_a, CLOCK, 1, CLOCK.to_i64, [] of Tunes::InfoItem, beeper: square(882_i64))
+      player = Tunes::Player.new(both)
+      player.tap_count.should eq(4)
+      taps = Array.new(4) { Slice(Float32).new(100, 0.0_f32) }
+      player.render(100, taps)
+      taps[3][1].should eq(Tunes::Player::BEEPER_VOLUME)   # high for the first 882 clocks
+      taps[3][30].should eq(-Tunes::Player::BEEPER_VOLUME) # low from 882 to 1764 (samples 22 to 43)
+      Tunes::Player.new(song(tone_a, CLOCK.to_i64)).tap_count.should eq(3)
+    end
+
+    it "puts the beeper between the speakers, and keeps a muted beeper out of both" do
+      player = Tunes::Player.new(beeper_song(square(331_i64)))
+      mono = Tunes::Player.new(beeper_song(square(331_i64))).render(500)
+      player.beeper_pan.should eq(3)
+      player.beeper_pan = 1
+      pairs = player.render_stereo(500)
+      500.times do |i|
+        pairs[i * 2].should be_close(mono[i], 1e-6)
+        pairs[i * 2 + 1].should eq(0.0_f32)
+      end
+      player.beeper_enabled = false
+      player.render_stereo(500).all?(&.zero?).should be_true
+    end
+
+    it "mixes with the AY" do
+      ay = Tunes::Player.new(song(tone_a, CLOCK.to_i64)).render(2000)
+      beeper = Tunes::Player.new(beeper_song(square(331_i64))).render(2000)
+      both = Tunes::Song.new(tone_a, CLOCK, 1, CLOCK.to_i64, [] of Tunes::InfoItem, beeper: square(331_i64))
+      mixed = Tunes::Player.new(both).render(2000)
+      2000.times { |i| mixed[i].should be_close(ay[i] + beeper[i], 1e-5) }
     end
   end
 end

@@ -5,6 +5,10 @@
 # changes. A change of volume inside a note only raises the note's volume to the
 # loudest it reached. Fast arpeggios therefore give many short notes; the
 # display decides how long to show them.
+#
+# The beeper has no pitch register: a tune makes a pitch by timing its changes.
+# Its notes are worked out from those times (`beeper_notes`), so they are an
+# estimate.
 module Tunes::Notes
   enum Kind
     # The tone generator of the channel.
@@ -14,6 +18,9 @@ module Tunes::Notes
     Buzzer
     # The noise generator.
     Noise
+    # The Spectrum beeper (chip 0, channel 0), with the pitch worked out from the time between
+    # its rising edges.
+    Beeper
   end
 
   class Note
@@ -24,7 +31,8 @@ module Tunes::Notes
     getter start : Int64
     property stop : Int64
     # Divisor of the chip clock that gives the frequency: 16·TP for a tone,
-    # 16·NP for noise, 4096·EP (sawtooth) or 8192·EP (triangle) for a buzzer.
+    # 16·NP for noise, 4096·EP (sawtooth) or 8192·EP (triangle) for a buzzer,
+    # the average period in chip clocks for the beeper.
     getter divisor : Int64
     # 0.0 to 1.0, from the AY volume table; 1.0 under an envelope.
     property volume : Float32
@@ -62,6 +70,14 @@ module Tunes::Notes
     end
   end
 
+  # A beeper period within a quarter tone of a note's first period belongs to the note. A choice
+  # for the display.
+  BEEPER_TOLERANCE = 2.0 ** (1.0 / 24) - 1.0
+
+  # Periods a run of rising edges needs to be shown as a note: one period alone is a click, as in
+  # the drums of beeper tunes. A choice for the display.
+  MIN_BEEPER_PERIODS = 2
+
   private record Source, kind : Kind, divisor : Int64, volume : Float32
 
   def self.extract(song : Tunes::Song) : Array(Note)
@@ -79,8 +95,42 @@ module Tunes::Notes
       end
       update(song, registers, open, notes, {time, song.length_clocks}.min)
     end
+    notes.concat(beeper_notes(song))
     notes.reject! { |note| note.stop <= note.start }
+    notes.sort_by!(&.start)
+  end
+
+  # Notes of the beeper: runs of rising edges at a steady period. The period from one rising edge to
+  # the next is the pitch of one voice whatever its pulse width. Tunes that fake two or more voices
+  # by switching between them quickly do not have one steady period, and give short or wrong notes.
+  # A period slower than MIN_BUZZER_HZ ends a note.
+  def self.beeper_notes(song : Tunes::Song) : Array(Note)
+    rises = song.beeper.compact_map { |time, high| time if high && time < song.length_clocks }
+    longest = (song.chip_clock_hz / MIN_BUZZER_HZ).to_i64
+    notes = Array(Note).new
+    first = 0 # the rising edge the current run starts at
+    (1...rises.size).each do |index|
+      period = rises[index] - rises[index - 1]
+      reference = rises[first + 1] - rises[first] # the first period of the run
+      if period > longest
+        add_beeper_note(notes, rises, first, index - 1, song.chip_clock_hz)
+        first = index
+      elsif (period - reference).abs > reference * BEEPER_TOLERANCE
+        add_beeper_note(notes, rises, first, index - 1, song.chip_clock_hz)
+        first = index - 1
+      end
+    end
+    add_beeper_note(notes, rises, first, rises.size - 1, song.chip_clock_hz) unless rises.empty?
     notes
+  end
+
+  # A note from rising edge *first* to rising edge *last*, if it has enough periods.
+  private def self.add_beeper_note(notes : Array(Note), rises : Array(Int64), first : Int32, last : Int32,
+                                   clock_hz : Int32) : Nil
+    periods = last - first
+    return if periods < MIN_BEEPER_PERIODS
+    notes << Note.new(0, 0, Kind::Beeper, rises[first], rises[last], (rises[last] - rises[first]) // periods, 1.0_f32,
+      clock_hz)
   end
 
   # Keeps the bits the chip keeps.

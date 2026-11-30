@@ -68,3 +68,17 @@ not with the upstream library.
 
 A function added to `gl.cr` that is newer than OpenGL 1.1 needs a matching
 line in this file, or the Windows build fails to link.
+
+---
+
+## console_win.c (project file, Windows only)
+
+- **What**: the standard handles of the two GUI programs, which are linked with
+  `-mwindows` so that Explorer opens no console window for them. Started from a
+  console, a program attaches to it and prints there; started without one, its
+  missing handles go to the `NUL` device, because the Crystal runtime raises an
+  error when it writes to a handle that does not exist. Handles the parent set,
+  such as a redirection to a file, are kept. It runs as a constructor, before
+  the Crystal runtime reads the handles.
+- **Output**: `vendor/lib/console_win.o`, linked as an object file (built by
+  `make/windows.mk`)

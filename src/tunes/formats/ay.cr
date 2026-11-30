@@ -31,8 +31,8 @@ module Tunes::Formats::AY
   private record Header, file_version : UInt8, player_version : UInt8, author : String, misc : String,
     songs : Int32, first_song : Int32, songs_at : Int32
 
-  # The result of running the Z80: AY writes in T-states, and what happened.
-  private record Run, writes : Array({Int64, UInt8, UInt8}), cpc : Bool?, beeper_toggles : Int32
+  # The result of running the Z80: AY writes and beeper changes in T-states, and what happened.
+  private record Run, writes : Array({Int64, UInt8, UInt8}), cpc : Bool?, beeper : Array({Int64, Bool})
 
   # Number of songs in the file.
   def self.song_count(data : Bytes) : Int32
@@ -64,8 +64,9 @@ module Tunes::Formats::AY
     ratio = (cpc ? CPC_CLOCK_HZ : ZX_CLOCK_HZ) // chip_clock
     frame = cpc ? CPC_FRAME : ZX_FRAME
     writes = run.writes.map { |time, reg, value| Tunes::Write.new((time + ratio // 2) // ratio, 0_u8, reg, value) }
+    beeper = run.beeper.map { |time, high| {(time + ratio // 2) // ratio, high} }
     length = frames.to_i64 * frame // ratio
-    Tunes::Song.new(writes, chip_clock, 1, length, info_items(header, tune, index, run, frames))
+    Tunes::Song.new(writes, chip_clock, 1, length, info_items(header, tune, index, run, frames), beeper: beeper)
   end
 
   private def self.read_header(data : Bytes) : Header
@@ -173,7 +174,7 @@ module Tunes::Formats::AY
     cpu.pc = 0_u16
     cpu.im = 0_u8
     drive(cpu, ports, frames, (cpc ? CPC_FRAME : ZX_FRAME).to_i64, watch)
-    Run.new(ports.writes, ports.cpc, ports.beeper_toggles)
+    Run.new(ports.writes, ports.cpc, ports.beeper)
   end
 
   # Runs the Z80 for *frames* frames, raising the interrupt at the end of each.
@@ -198,11 +199,11 @@ module Tunes::Formats::AY
   private class Ports < Z80::IOBus
     getter writes = Array({Int64, UInt8, UInt8}).new
     getter cpc : Bool? = nil
-    getter beeper_toggles = 0
+    # Changes of port 0xFE bit 4: the T-state and whether it goes high. It starts low.
+    getter beeper = Array({Int64, Bool}).new
     property! cpu : Z80::CPU
     @selected = 0_u8
     @latch = 0_u8
-    @beeper = 0_u8
 
     def read(port : UInt16) : UInt8
       0xFF_u8
@@ -214,7 +215,7 @@ module Tunes::Formats::AY
         zx_ay(high, value)
       elsif (port & 0xFF) == 0xFE && @cpc != true
         @cpc = false
-        beeper(value)
+        beeper_port(value)
       elsif high == 0xF4 && @cpc != false
         @cpc = true
         @latch = value
@@ -247,10 +248,9 @@ module Tunes::Formats::AY
       @writes << {cpu.tstates, @selected, value}
     end
 
-    private def beeper(value : UInt8) : Nil
-      level = value & 0x10
-      @beeper_toggles += 1 unless level == @beeper
-      @beeper = level
+    private def beeper_port(value : UInt8) : Nil
+      high = value & 0x10 != 0
+      @beeper << {cpu.tstates, high} unless high == (@beeper.last?.try(&.[1]) || false)
     end
   end
 
@@ -286,9 +286,7 @@ module Tunes::Formats::AY
       items << Tunes::InfoItem.new("Chip clock", "#{run.cpc ? CPC_AY_CLOCK_HZ : ZX_AY_CLOCK_HZ} Hz", true)
       items << Tunes::InfoItem.new("Interrupt rate", "50 Hz")
     end
-    unless run.beeper_toggles == 0
-      items << Tunes::InfoItem.new("Beeper", "#{run.beeper_toggles} changes of the output (not played)")
-    end
+    items << Tunes::InfoItem.new("Beeper", "#{run.beeper.size} changes of the output") unless run.beeper.empty?
     items
   end
 

@@ -23,4 +23,15 @@ describe Tunes::WAV do
     ]
     io.to_slice.should eq(expected)
   end
+
+  it "writes a stereo file with the channels in turn, and the sizes of two channels" do
+    io = IO::Memory.new
+    Tunes::WAV.write(io, Slice[1.0_f32, 0.0_f32], 44100, 2)
+    bytes = io.to_slice
+    bytes[22, 2].should eq(Bytes[2, 0])                # stereo
+    bytes[28, 4].should eq(Bytes[0x10, 0xB1, 0x02, 0]) # 176400 bytes per second
+    bytes[32, 2].should eq(Bytes[4, 0])                # bytes per frame
+    bytes[40, 4].should eq(Bytes[4, 0, 0, 0])          # 4 data bytes
+    bytes[44, 4].should eq(Bytes[0xFF, 0x7F, 0, 0])    # left 1.0, right 0.0
+  end
 end

@@ -17,9 +17,13 @@ class Tunes::Song
   getter loop_clocks : Int64?
   # Everything the file says, in the order to show it.
   getter info : Array(Tunes::InfoItem)
+  # Changes of the Spectrum beeper, in time order: the chip clock of the change and whether the
+  # output goes high. The output is low before the first change. Only AY files have them.
+  getter beeper : Array({Int64, Bool})
 
   def initialize(@writes : Array(Tunes::Write), @chip_clock_hz : Int32, @chip_count : Int32,
-                 @length_clocks : Int64, @info : Array(Tunes::InfoItem), @loop_clocks : Int64? = nil)
+                 @length_clocks : Int64, @info : Array(Tunes::InfoItem), @loop_clocks : Int64? = nil,
+                 @beeper : Array({Int64, Bool}) = [] of {Int64, Bool})
   end
 
   def length_seconds : Float64

@@ -135,6 +135,12 @@ The package puts both programs in `bin\` with every DLL they load from MSYS2 (GL
 runtime, the MinGW runtime) and the resources in `assets\resources`, so it runs outside MSYS2:
 unzip it and run `bin\telly-peppr.exe`.
 
+Both programs are Windows GUI programs, so Explorer opens no console window for them. Started from
+a console, they print their output there. At an interactive `cmd` or PowerShell prompt the shell
+does not wait for a GUI program, so the prompt comes back at once and the output appears after it;
+`start /wait bin\telly-peppr.exe ...` in `cmd` waits for the program to end. The MSYS2 shell waits
+as usual.
+
 ---
 
 ## 🎮 Running Specific Machines and Tapes

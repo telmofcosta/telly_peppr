@@ -92,12 +92,9 @@ class TunesGui::App
     Dir.mkdir_p(TunesGui::Settings.dir)
     start_dir = @settings.dir.try { |saved| saved if Dir.exists?(saved) } || default_start_dir
     @files = Gui::FileList.new(start_dir, Tunes::Loader::EXTENSIONS)
-    @files.on_hovered_row = ->(entry : Gui::FileListing::Entry) { @preview.hovered(entry, @files.right_edge) }
-    @files.on_selected_row = ->(entry : Gui::FileListing::Entry) {
-      @preview.selected(entry, @files.right_edge, @files.selected_index)
-    }
+    @files.on_selected_row = ->(entry : Gui::FileListing::Entry) { @preview.selected(entry) }
     init_imgui
-    @audio = Gui::Audio.new(SAMPLE_RATE)
+    @audio = Gui::Audio.new(SAMPLE_RATE, 2)
     @feeder = TunesGui::AudioFeeder.new(@audio, SAMPLE_RATE, BUFFER_SECONDS)
     @feeder.start
     @loader.start
@@ -109,9 +106,20 @@ class TunesGui::App
     draw_frame
   end
 
+  # A file the OS opened with the app (Finder double-click or "Open With", Dock drop) is
+  # loaded like a dropped one.
+  private def poll_os_open_file : Nil
+    {% if flag?(:darwin) %}
+      if opened = LibMacOpen.take
+        App.dropped_path = String.new(opened)
+      end
+    {% end %}
+  end
+
   def run : Nil
     while LibGLFW.window_should_close(@window) == 0
       LibGLFW.poll_events
+      poll_os_open_file
       if dropped = App.consume_dropped_path
         load(dropped, reveal: true)
       end
@@ -180,7 +188,7 @@ class TunesGui::App
   private def install(request : TunesGui::SongLoader::Request, loaded : TunesGui::SongLoader::Loaded) : Nil
     player = Tunes::Player.new(loaded.song, SAMPLE_RATE)
     player.looping = @looping
-    scopes = TunesGui::Scopes.new(loaded.song.chip_count)
+    scopes = TunesGui::Scopes.new(loaded.song)
     @song = loaded.song
     @details = loaded.details
     @player = player
@@ -267,7 +275,6 @@ class TunesGui::App
     draw_player_window
     draw_files_window
     draw_details_window
-    @preview.draw
   end
 
   # Opens the Files window if it is closed, and puts the list on the playing file.
@@ -282,6 +289,9 @@ class TunesGui::App
     if LibImGui.begin_menu("View", true)
       @settings.files_open = !@settings.files_open? if LibImGui.menu_item("Files", nil, @settings.files_open?, true)
       show_playing_in_list if LibImGui.menu_item("Show playing file", nil, false, !@path.nil?)
+      if LibImGui.menu_item("File preview", nil, @settings.preview_open?, true)
+        @settings.preview_open = !@settings.preview_open?
+      end
       if LibImGui.menu_item(DETAILS_TITLE, nil, @settings.details_open?, true)
         @settings.details_open = !@settings.details_open?
       end
@@ -331,7 +341,10 @@ class TunesGui::App
     return unless @settings.files_open?
     open = true
     if LibImGui.begin_window(FILES_TITLE, pointerof(open), 0)
+      preview = @settings.preview_open?
+      @files.space_below = preview ? @preview.height_in(LibImGui.get_content_region_avail.y) : 0_f32
       @files.draw
+      @preview.draw if preview
     end
     LibImGui.end_window
     @settings.files_open = open

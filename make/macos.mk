@@ -89,14 +89,14 @@ bundle-mac: deps cimgui miniaudio macopen
 # it reads a protected folder (Downloads, Documents, Desktop), with the texts of the plist.
 # The program and libcimgui both use GLFW; both must use the copy in the bundle, or two copies are
 # loaded and the one ImGui asks does not know the window.
-bundle-tunes: $(CIMGUI_LIB) $(MINIAUDIO_LIB)
+bundle-tunes: $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(MACOPEN_DYLIB)
 	@echo "Creating the Telly Tunes macOS bundle..."
 	@rm -rf $(TUNES_APP_BUNDLE)
 	@mkdir -p $(TUNES_APP_BUNDLE)/Contents/MacOS $(TUNES_APP_BUNDLE)/Contents/Frameworks \
 	          $(TUNES_APP_BUNDLE)/Contents/Resources/fonts
 	$(CRYSTAL) build telly-tunes.cr -o $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY) --release -D mac_bundle \
 		--link-flags "-L$(CURDIR)/vendor/lib -rpath @loader_path/../vendor/lib -Wl,-headerpad_max_install_names"
-	@cp $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(TUNES_APP_BUNDLE)/Contents/Frameworks/
+	@cp $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(MACOPEN_DYLIB) $(TUNES_APP_BUNDLE)/Contents/Frameworks/
 	@rm -f $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY).dwarf
 	@cp -R assets/resources/fonts/. $(TUNES_APP_BUNDLE)/Contents/Resources/fonts/
 	@cp assets/icons/telly_tunes_icon.icns $(TUNES_APP_BUNDLE)/Contents/Resources/
@@ -110,8 +110,10 @@ bundle-tunes: $(CIMGUI_LIB) $(MINIAUDIO_LIB)
 	fi
 	@install_name_tool -id "@executable_path/../Frameworks/libcimgui.dylib" $(TUNES_APP_BUNDLE)/Contents/Frameworks/libcimgui.dylib
 	@install_name_tool -id "@executable_path/../Frameworks/libminiaudio.dylib" $(TUNES_APP_BUNDLE)/Contents/Frameworks/libminiaudio.dylib
+	@install_name_tool -id "@executable_path/../Frameworks/libmacopen.dylib" $(TUNES_APP_BUNDLE)/Contents/Frameworks/libmacopen.dylib
 	@install_name_tool -change "@rpath/libcimgui.dylib" "@executable_path/../Frameworks/libcimgui.dylib" $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY)
 	@install_name_tool -change "@rpath/libminiaudio.dylib" "@executable_path/../Frameworks/libminiaudio.dylib" $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY)
+	@install_name_tool -change "@rpath/libmacopen.dylib" "@executable_path/../Frameworks/libmacopen.dylib" $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY)
 	@install_name_tool -add_rpath "@executable_path/../Frameworks" $(TUNES_APP_BUNDLE)/Contents/MacOS/$(TUNES_BINARY) 2>/dev/null || true
 	@sed -e 's/@BINARY@/$(TUNES_BINARY)/g' -e 's/@APP_NAME@/Telly Tunes/g' \
 		assets/MacOS/TellyTunes.Info.plist.in > $(TUNES_APP_BUNDLE)/Contents/Info.plist
