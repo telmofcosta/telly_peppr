@@ -128,10 +128,20 @@ jobs:
             "TellyPeppr-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.AppImage" \
             "TellyTunes-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.AppImage"
 
-  # Built with MinGW-w64 in an MSYS2 UCRT64 shell (make/windows.mk).
+  # Built with MinGW-w64 in an MSYS2 UCRT64 shell (make/windows.mk): the
+  # Windows 10 build, and the Windows 7 build with WIN7=1.
   windows:
     needs: release
     runs-on: windows-2022
+    # A failed Windows 7 build must not cancel the Windows 10 one.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            win7: ""
+          - name: windows7
+            win7: "1"
     defaults:
       run:
         shell: msys2 {0}
@@ -159,11 +169,11 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
 
       - name: Build the bundle
-        run: make bundle-windows
+        run: make bundle-windows WIN7=${{ matrix.win7 }}
 
       - name: Package
         run: |
-          mv dist/telly-peppr-windows-x86_64.zip "TellyPeppr-$GITHUB_REF_NAME-windows-x86_64.zip"
+          mv dist/telly-peppr-${{ matrix.name }}-x86_64.zip "TellyPeppr-$GITHUB_REF_NAME-${{ matrix.name }}-x86_64.zip"
 
       # gh is on the Windows PATH, not in the MSYS2 shell.
       - name: Attach to the release
@@ -171,4 +181,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$env:GITHUB_REF_NAME" --clobber "TellyPeppr-$env:GITHUB_REF_NAME-windows-x86_64.zip"
+          gh release upload "$env:GITHUB_REF_NAME" --clobber "TellyPeppr-$env:GITHUB_REF_NAME-${{ matrix.name }}-x86_64.zip"

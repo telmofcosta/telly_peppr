@@ -129,6 +129,7 @@ bin/telly-peppr --machine 48k
 
 ```bash
 make bundle-windows                # dist/telly-peppr-windows-<arch>/ and its .zip
+make bundle-windows WIN7=1         # dist/telly-peppr-windows7-<arch>/ and its .zip
 ```
 
 The package puts both programs in `bin\` with every DLL they load from MSYS2 (GLFW, the Crystal
@@ -143,6 +144,18 @@ a console, they print their output there. At an interactive `cmd` or PowerShell 
 does not wait for a GUI program, so the prompt comes back at once and the output appears after it;
 `start /wait bin\telly-peppr.exe ...` in `cmd` waits for the program to end. The MSYS2 shell waits
 as usual.
+
+The default package needs Windows 10 or later. `WIN7=1` builds the package for Windows 7. It
+compiles both programs with `-D win7`, which keeps Crystal's standard library off functions that
+Windows 7 does not have. It also asks Windows for a 1 ms timer while a program runs
+(`src/config/win7_timer.cr`), because Windows 7 rounds the program's sleeps to ~15.6 ms
+otherwise. On Windows 7 the programs need:
+
+* the Universal C Runtime, from Windows Update KB2999226;
+* a graphics driver with OpenGL 3.2.
+
+The Windows 7 package copies the same MSYS2 DLLs as the default one. MSYS2 no longer supports
+Windows 7, so whether every DLL loads there is not yet checked.
 
 ---
 

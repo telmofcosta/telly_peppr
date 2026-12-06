@@ -17,6 +17,7 @@ require "./src/gui/app/app"
 require "./src/escript"
 require "./src/config/settings"
 require "./src/config/crash_log"
+require "./src/config/win7_timer"
 
 EXAMPLES = <<-EXAMPLES
 

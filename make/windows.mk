@@ -7,6 +7,11 @@
 #   bundle-windows  dist/telly-peppr-windows-<arch>/ with both programs, and the
 #                   same tree as dist/telly-peppr-windows-<arch>.zip
 #
+# WIN7=1 makes the Windows 7 build instead, in dist/telly-peppr-windows7-<arch>/:
+# -D win7 keeps Crystal's standard library off Windows 8 and 10 functions, and
+# src/config/win7_timer.cr asks Windows for a 1 ms timer. The default build
+# targets Windows 10. WIN7 applies to bundle-windows only, not to make build.
+#
 # The tree holds bin/ (both programs, the vendored DLLs, and the DLLs they load
 # from the MSYS2 environment: GLFW, the Crystal runtime, the MinGW runtime),
 # assets/resources, which -D portable finds at <exe>/../assets/resources, and
@@ -47,8 +52,10 @@ PEPPR_LINK_FLAGS = $(VENDOR_LIB_DIR)/telly_peppr_icon.o
 TUNES_LIBS = vendor/lib/telly_tunes_icon.o
 TUNES_LINK_FLAGS = $(VENDOR_LIB_DIR)/telly_tunes_icon.o
 
+WIN7_FLAGS = $(if $(WIN7),-D win7)
+WINDOWS_NAME = $(if $(WIN7),windows7,windows)
 WINDOWS_ARCH := $(shell uname -m)
-WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-windows-$(WINDOWS_ARCH)
+WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-$(WINDOWS_NAME)-$(WINDOWS_ARCH)
 # The MSYS2 environment's own folder (/ucrt64); its DLLs are the ones to copy.
 MSYSTEM_PREFIX ?= /ucrt64
 
@@ -79,9 +86,9 @@ bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS) $(PEPPR_LIBS) $(
 	@echo "Creating the Windows bundle..."
 	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
 	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets
-	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable $(CRASH_LOG_FLAGS) \
+	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable $(WIN7_FLAGS) $(CRASH_LOG_FLAGS) \
 		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(PEPPR_LINK_FLAGS)"
-	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable \
+	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable $(WIN7_FLAGS) \
 		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS)"
 	$(CC) -O2 -mwindows '-DTARGET=L"$(BINARY)$(EXE)"' vendor/launcher_win.c $(PEPPR_LIBS) \
 		-luser32 -o $(WINDOWS_TREE)/TellyPeppr$(EXE)

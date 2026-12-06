@@ -8,6 +8,7 @@
 
 require "option_parser"
 require "./src/tunes_gui"
+require "./src/config/win7_timer"
 
 USAGE = <<-USAGE
 
