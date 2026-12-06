@@ -53,6 +53,10 @@ TUNES_LIBS = vendor/lib/telly_tunes_icon.o
 TUNES_LINK_FLAGS = $(VENDOR_LIB_DIR)/telly_tunes_icon.o
 
 WIN7_FLAGS = $(if $(WIN7),-D win7)
+# Crystal's -D win7 code needs NtCurrentTeb, which MinGW-w64 has only as an
+# inline function (vendor/nt_current_teb_win7.c).
+WIN7_LIBS = $(if $(WIN7),vendor/lib/nt_current_teb_win7.o)
+WIN7_LINK_FLAGS = $(if $(WIN7),$(VENDOR_LIB_DIR)/nt_current_teb_win7.o)
 WINDOWS_NAME = $(if $(WIN7),windows7,windows)
 WINDOWS_ARCH := $(shell uname -m)
 WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-$(WINDOWS_NAME)-$(WINDOWS_ARCH)
@@ -71,6 +75,10 @@ vendor/lib/console_win.o: vendor/console_win.c
 	@mkdir -p vendor/lib
 	$(CC) -O2 -c vendor/console_win.c -o $@
 
+vendor/lib/nt_current_teb_win7.o: vendor/nt_current_teb_win7.c
+	@mkdir -p vendor/lib
+	$(CC) -O2 -c vendor/nt_current_teb_win7.c -o $@
+
 vendor/lib/%_icon.o: vendor/%_win.rc assets/icons/%_icon.ico
 	@mkdir -p vendor/lib
 	$(WINDRES) $< -O coff -o $@
@@ -82,14 +90,14 @@ $(BIN_DIR)/%.dll: vendor/lib/%.dll
 dist: deps
 	$(MAKE) bundle-windows
 
-bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS) $(PEPPR_LIBS) $(TUNES_LIBS)
+bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS) $(PEPPR_LIBS) $(TUNES_LIBS) $(WIN7_LIBS)
 	@echo "Creating the Windows bundle..."
 	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
 	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets
 	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable $(WIN7_FLAGS) $(CRASH_LOG_FLAGS) \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(PEPPR_LINK_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(PEPPR_LINK_FLAGS) $(WIN7_LINK_FLAGS)"
 	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable $(WIN7_FLAGS) \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS) $(WIN7_LINK_FLAGS)"
 	$(CC) -O2 -mwindows '-DTARGET=L"$(BINARY)$(EXE)"' vendor/launcher_win.c $(PEPPR_LIBS) \
 		-luser32 -o $(WINDOWS_TREE)/TellyPeppr$(EXE)
 	$(CC) -O2 -mwindows '-DTARGET=L"$(TUNES_BINARY)$(EXE)"' vendor/launcher_win.c $(TUNES_LIBS) \

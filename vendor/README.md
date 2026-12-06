@@ -111,6 +111,18 @@ line in this file, or the Windows build fails to link.
 
 ---
 
+## nt_current_teb_win7.c (project file, Windows 7 build only)
+
+- **What**: `NtCurrentTeb`, which Crystal's standard library calls with
+  `-D win7` to find a thread's stack, and which MinGW-w64 has only as an inline
+  function in `winnt.h`, so the Windows 7 build would not link without it. It
+  reads the thread's TEB address from `GS:0x30` (`NT_TIB.Self`), as
+  MinGW-w64's `winnt.h` does on x86_64.
+- **Output**: `vendor/lib/nt_current_teb_win7.o`, linked as an object file into
+  both programs only by `make bundle-windows WIN7=1` (`make/windows.mk`)
+
+---
+
 ## telly_peppr_win.rc, telly_tunes_win.rc (project files, Windows only)
 
 - **What**: the icon of each program, from `assets/icons/<program>_icon.ico`.
