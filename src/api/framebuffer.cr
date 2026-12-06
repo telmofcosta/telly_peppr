@@ -201,6 +201,27 @@ module Api::Framebuffer
   end
 
   # Writes an RGB24 picture of `width` x `height`, each pixel `scale` times.
+  # Export the 640x480 ZX-Poly picture. It is the 320x240 composite at twice the size, so the
+  # border modes crop the same areas at twice the size: Full 640x480, Half 576x432, None the
+  # 512x384 paper.
+  def self.export_zxpoly(picture : Bytes, path : String, scale : Int32,
+                         border_mode : Config::BorderMode) : Nil
+    k = Spectrum::ULA::ULAZxPoly::SCALE
+    w = Spectrum::ULA::ULAZxPoly::PICTURE_W
+    paper = Spectrum::ULA::ULAZxPoly::PICTURE_PAPER
+    x0, y0, cw, ch = case border_mode
+                     in Config::BorderMode::Full then {0, 0, w, Spectrum::ULA::ULAZxPoly::PICTURE_H}
+                     in Config::BorderMode::Half
+                       {paper[:x] - HALF_BORDER_X * k, paper[:y] - HALF_BORDER_Y * k, HALF_W * k, HALF_H * k}
+                     in Config::BorderMode::None then {paper[:x], paper[:y], SCREEN_W * k, SCREEN_H * k}
+                     end
+    crop = Bytes.new(cw * ch * 3)
+    ch.times do |y|
+      picture[((y0 + y) * w + x0) * 3, cw * 3].copy_to(crop[y * cw * 3, cw * 3])
+    end
+    export_rgb(crop, cw, ch, path, scale)
+  end
+
   def self.export_rgb(rgb : Bytes, width : Int32, height : Int32, path : String, scale : Int32 = 1) : Nil
     canvas = StumpyPNG::Canvas.new(width * scale, height * scale)
     height.times do |y|

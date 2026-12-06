@@ -21,7 +21,7 @@ class Gui::ImGuiPanels
       LibImGui.checkbox(Gui::Strings::Checkboxes::PAUSED, pointerof(paused))
       paused = true if was_paused && !paused && emu.rzx_at_end?
       @paused = paused
-      LibImGui.same_line(0, 16)
+      LibImGui.same_line(0, px(16))
       turbo = @turbo
       LibImGui.checkbox(Gui::Strings::Checkboxes::TURBO, pointerof(turbo))
       @turbo = turbo
@@ -39,7 +39,7 @@ class Gui::ImGuiPanels
 
       LibImGui.spacing
       avail_w = LibImGui.get_content_region_avail.x
-      slider_w = Math.min(avail_w, SPEED_ROW_MAX_W)
+      slider_w = Math.min(avail_w, px(SPEED_ROW_MAX_W))
       LibImGui.set_next_item_width(slider_w)
       if LibImGui.slider_float("##speed", pointerof(target),
            Spectrum::Audio::SpeedStrategy::MIN_SPEED_PCT, 1000_f32, Gui::Strings::Speed::SLIDER_PCT_FMT,
@@ -50,12 +50,12 @@ class Gui::ImGuiPanels
 
       LibImGui.spacing
       n = SPEED_PRESETS.size
-      total_w = Math.min(avail_w, SPEED_ROW_MAX_W)
-      raw_btn_w = (total_w - (n - 1) * SPEED_BUTTON_GAP) / n
-      btn_w = raw_btn_w.clamp(SPEED_BUTTON_MIN_W, SPEED_BUTTON_MAX_W)
+      total_w = Math.min(avail_w, px(SPEED_ROW_MAX_W))
+      raw_btn_w = (total_w - (n - 1) * px(SPEED_BUTTON_GAP)) / n
+      btn_w = raw_btn_w.clamp(px(SPEED_BUTTON_MIN_W), px(SPEED_BUTTON_MAX_W))
       preset_size = LibImGui::ImVec2.new(x: btn_w, y: 0_f32)
       SPEED_PRESETS.each_with_index do |preset, i|
-        LibImGui.same_line(0, SPEED_BUTTON_GAP) if i > 0
+        LibImGui.same_line(0, px(SPEED_BUTTON_GAP)) if i > 0
         if LibImGui.button(Gui::Strings::Speed::PRESET_FMT % preset.to_i, preset_size)
           self.target_speed_pct = preset
           leave_pause_and_turbo

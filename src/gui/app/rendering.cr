@@ -58,6 +58,10 @@ class Gui::App
       @renderer.upload_composite(picture.to_unsafe)
       return
     end
+    if picture = @emu.zxpoly_picture
+      @renderer.upload_composite(picture.to_unsafe)
+      return
+    end
     paper = @emu.spec256_paper
     if comp = ula.composite_framebuffer
       comp = apply_gigascreen(ula, comp)
@@ -248,6 +252,7 @@ class Gui::App
     render_spectrum_to_composite(ula, ula.frame_start_tstates)
 
     # 2. ImGui frame: status bar, dockspace, all dockable windows.
+    Gui::UiScale.update(@window, @panels.text_size)
     LibImGui.impl_opengl3_new_frame
     LibImGui.impl_glfw_new_frame
     LibImGui.new_frame
@@ -261,7 +266,7 @@ class Gui::App
     LibImGui.draw_list_add_callback(LibImGui.get_background_draw_list(viewport),
       SAMPLER_RESET_CB, Pointer(Void).null, LibC::SizeT.new(0))
     @panels.draw_main_menu_bar(@emu)
-    @panels.draw_status_bar(@emu, viewport, STATUS_BAR_PX_H.to_f32) unless @panels.full_display?
+    @panels.draw_status_bar(@emu, viewport, Gui::UiScale.px(STATUS_BAR_PX_H.to_f32)) unless @panels.full_display?
     dockspace_id = LibImGui.get_id("MainDockSpace".to_unsafe)
     dock_flags = LibImGui::ImGuiDockNodeFlags_PassthruCentralNode
     dock_flags |= LibImGui::ImGuiDockNodeFlags_NoTabBar if @panels.full_display?

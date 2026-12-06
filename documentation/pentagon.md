@@ -203,8 +203,15 @@ breaks every disk-loaded title.
 | Direction | Condition                                                                                     | Action                                                        |
 | --------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Page-in   | M1 fetch where `0x3D00 ≤ PC ≤ 0x3DFF` **AND** ROM 1 (48K BASIC) is the currently-selected ROM | Slot 0 ← TR-DOS ROM; set `trdos_active = true`                |
+| Page-in   | The CPU takes an NMI (with either ROM selected)                                               | Slot 0 ← TR-DOS ROM; set `trdos_active = true`                |
 | Page-out  | M1 fetch where `PC ≥ 0x4000` (i.e. execution leaves the ROM area)                             | Slot 0 ← ROM selected by 0x7FFD bit 4; `trdos_active = false` |
 | Page-out  | Write to 0x7FFD selects ROM 0 (bit 4 = 0)                                                     | Slot 0 ← ROM 0; `trdos_active = false`                        |
+
+The NMI row follows Fuse (`z80_nmi` calls `beta_page` after it pushes PC),
+so the NMI button in the Machine window runs TR-DOS's NMI handler at
+`0x0066`. Fuse pages TR-DOS in whichever ROM port 0x7FFD selects. What a
+real Pentagon maps at `0x0000` for an NMI taken while ROM 0 is selected is
+unknown.
 
 TR-DOS publishes **two** entry points, both inside the trap range, and
 both rely on the same M1-fetch mechanism (TR-DOS manual §2, §3.2):
@@ -389,7 +396,8 @@ status-bit semantics.
 
 For TR-DOS read access the flag bits are mostly irrelevant - software
 always uses defaults. Our implementation ignores the head-load and step-
-rate flags and completes commands instantly. It honours the update flag
+rate flags and completes Type I commands instantly; Read Sector and Read
+Address run in disk time (see below). It honours the update flag
 of Step, Step-in and Step-out, the verify flag of Type I commands, the
 multiple-sector flag of Read Sector and the condition bits of Force
 Interrupt.
@@ -509,25 +517,38 @@ model never has.
 The most software-visible behavior is the DRQ/INTRQ handshake during
 Read Sector. The contract:
 
-1. Software writes 0x80 (Read Sector) to port 0x1F.
-2. FDC loads sector buffer; sets BUSY and DRQ; INTRQ stays clear.
-3. Software polls port 0xFF; once bit 6 is set, it reads a byte from
-   port 0x7F. The act of reading pulls a byte and decrements the
-   internal buffer counter.
-4. Steps 2-3 repeat 256 times.
-5. On the read that consumes the last byte, FDC clears DRQ and BUSY,
-   sets INTRQ.
-6. Software polls port 0xFF until bit 7 is set, then reads port 0x1F to
+1. Software writes 0x80 (Read Sector) to port 0x1F. BUSY rises; INTRQ
+   stays clear.
+2. The controller waits for the sector to pass under the head.
+3. Each byte of the data field reaches the Data register one byte time
+   after the previous one: 32 µs at 250 kb/s MFM, 114.688 T-states at
+   the Pentagon clock. DRQ rises with each byte.
+4. Software polls port 0xFF; once bit 6 is set, it reads the byte from
+   port 0x7F, which clears DRQ until the next byte.
+5. A byte not read before the next one arrives is lost: the Lost Data
+   status bit is set and the transfer goes on (FD179X-01 p10).
+6. One byte time after the last byte (the CRC follows), BUSY clears and
+   INTRQ rises. With the multiple-sector flag the controller goes on with
+   the next sector instead.
+7. Software polls port 0xFF until bit 7 is set, then reads port 0x1F to
    acknowledge (status read clears INTRQ).
 
-A real WD1793 paces this at the floppy's bit rate (≈ 31 µs per byte at
-250 kb/s MFM). Our emulator completes the entire transfer at zero CPU
-T-states - software can drain the buffer as fast as it wants. TR-DOS's
-loaders do not check for inter-byte timing, so this is invisible.
+A sector that is not on the track (wrong track register, no such sector,
+or a multiple-sector read past sector 16) gives Record Not Found at the
+fifth index pulse (FD179X-02 p11).
+
+A `.trd` image holds no physical layout, so the model places the 16
+sectors of a track evenly round the rotation in number order: the data
+field of sector *s* starts (*s* − 1) / 16 of a rotation after the index
+pulse. Read Address returns its 6 ID bytes from the moment it is issued,
+at the byte rate.
+
+Time comes from the CPU's T-state count, at the clock the controller is
+built with: the Pentagon's 3,584,000 Hz, or the 128's 3,546,900 Hz on the
+ZX-Poly.
 
 ### What's intentionally missing
 
-- **Bit-rate timing**: zero T-states per byte (see above).
 - **Step rate timing**: Type I commands carry an r1:r0 field selecting
   one of four rates. At a 1 MHz controller clock with TEST=1 (the
   Spectrum/Beta wiring), the rates are 6 / 12 / 20 / 30 ms per step
@@ -545,17 +566,18 @@ loaders do not check for inter-byte timing, so this is invisible.
   When no disk is inserted, INDEX stays low - we deviate from Fuse here
   (which reports INDEX=1 with no disk to model a photo-sensor with no
   media blocking the LED) to keep TR-DOS's NOT_READY detection
-  unambiguous. The pulse-counting timeouts the datasheet attaches to
-  index edges (Restore "5 index holes → seek error" p10; Type II "5
-  index pulses → RNF" p11/p13; Read Address "6 index holes → RNF" p15;
-  Force Interrupt I₂ "every index pulse" p16; Read/Write Track edge-
-  gated p13) are *not* implemented yet - they only become observable
-  once commands run in real time instead of completing instantly.
+  unambiguous. Of the pulse-counting timeouts the datasheet attaches to
+  index edges, Type II "5 index pulses → RNF" (p11/p13) is implemented.
+  The others (Restore "5 index holes → seek error" p10; Read Address "6
+  index holes → RNF" p15; Force Interrupt I₂ "every index pulse" p16;
+  Read/Write Track edge-gated p13) are not: those commands still
+  complete instantly.
 - **Head-load timing**: HLD/HLT inputs are ignored; head is "always loaded".
 - **Deleted-data address marks**: not generated.
 - **CRC errors**: reads never report them; only Read Address computes a CRC.
-- **Sector order on a track**: Read Address returns the sectors in number
-  order, not in the interleave of a real disk.
+- **Sector order on a track**: sectors sit round the track in number
+  order, and Read Address returns them in that order from the moment it
+  is issued, not in the interleave of a real disk.
 - **Drive ready**: the Beta Disk's ready line is the head-load output; the
   model reports NOT READY only when the drive is empty or another drive is
   selected.

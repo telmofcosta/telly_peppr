@@ -23,8 +23,10 @@
       real machine.
     </p>
     <p class="actions">
-      <a class="button" href="https://github.com/telmofcosta/telly_peppr/releases/latest">Download the latest
-        release</a>
+      <a class="button" href="https://github.com/telmofcosta/telly_peppr/releases/latest">
+        Download the latest release
+      </a>
+      <a href="#download">Opening it the first time</a>
     </p>
   </header>
 
@@ -150,6 +152,50 @@
         <img src="images/telly-tunes.webp" width="800" height="576" loading="lazy"
           alt="Telly Tunes playing a file: the player, three channel scopes, the piano roll and the music details">
       </figure>
+    </section>
+
+    <section id="download">
+      <p class="report">R Tape loading error</p><br />
+      <h2>Opening it the first time</h2>
+      <p>
+        The programs are not signed: the macOS apps have no Apple Developer ID, and the Windows
+        programs have no code signing certificate. The first time you open one, the system warns
+        you about it.
+      </p>
+      <dl class="downloads">
+        <dt>macOS: Open Anyway</dt>
+        <dd>
+          <p>Unzip the app, move it to Applications and open it once. Close the warning.</p>
+          <p>
+          <ul>
+            <li>Open System Settings,</li>
+            <li>then Privacy &amp; Security.</li>
+            <li>Near the bottom, a line names the app, with an <strong>Open Anyway</strong> button.</li>
+            <li>Click it and confirm with your password.</li>
+          </ul>
+          </p>
+          <p>From then on the app opens as usual. Do this once for <b>Telly Peppr</b> and once for
+            <b>Telly Tunes</b>.
+          </p>
+        </dd>
+        <dt>macOS: from Terminal</dt>
+        <dd>
+          <p>If macOS says the app is damaged, or you prefer the command line, remove the
+            download mark from the app:</p>
+          <pre><code>xattr -dr com.apple.quarantine /Applications/TellyPeppr.app</code></pre>
+          <p>And for Telly Tunes:
+          <pre><code>xattr -dr com.apple.quarantine /Applications/TellyTunes.app</code></pre>
+          </p>
+        </dd>
+        <dt>Windows</dt>
+        <dd>
+          <p>Unzip the package and open <code>TellyPeppr.exe</code> or <code>TellyTunes.exe</code>.<br />
+            If Windows says:
+          <pre><code>Windows protected your PC</code></pre>
+          click <strong>More info</strong>,
+          then <strong>Run anyway</strong>.</p>
+        </dd>
+      </dl>
     </section>
   </main>
 

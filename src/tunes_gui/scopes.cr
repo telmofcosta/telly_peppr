@@ -10,6 +10,8 @@ class TunesGui::Scopes
   GAP            =  8_f32
   LABELS         = {"A", "B", "C"}
   PAN_SLIDER_W   = 140_f32
+  # The row of a cell with the label, the checkbox and the slider, above the trace.
+  CONTROLS_H = 24_f32
 
   # The loudest a channel gets, so a full-volume channel fills the scope.
   FULL_SCALE = Spectrum::Audio::AY::CHANNEL_VOLUME
@@ -32,7 +34,7 @@ class TunesGui::Scopes
   end
 
   def height : Float32
-    (@ay_rows + (@beeper ? 1 : 0)) * (CELL_HEIGHT + GAP)
+    (@ay_rows + (@beeper ? 1 : 0)) * (px(CELL_HEIGHT) + px(GAP))
   end
 
   # *behind* is how many samples the speakers are behind what was last rendered.
@@ -41,24 +43,27 @@ class TunesGui::Scopes
     start_x = LibImGui.get_cursor_pos_x
     start_y = LibImGui.get_cursor_pos_y
     list = LibImGui.get_window_draw_list
-    cell_w = (width - 2 * GAP) / 3
+    gap = px(GAP)
+    cell_h = px(CELL_HEIGHT)
+    controls_h = px(CONTROLS_H)
+    cell_w = (width - 2 * gap) / 3
     @ay_rows.times do |chip|
       3.times do |channel|
-        dx = channel * (cell_w + GAP)
-        dy = chip * (CELL_HEIGHT + GAP)
+        dx = channel * (cell_w + gap)
+        dy = chip * (cell_h + gap)
         LibImGui.set_cursor_pos_x(start_x + dx)
         LibImGui.set_cursor_pos_y(start_y + dy)
         draw_controls(player, chip, channel, start_x + dx + cell_w)
-        draw_trace(list, player, chip, channel, behind, origin.x + dx, origin.y + dy + 24_f32, cell_w,
-          CELL_HEIGHT - 24_f32)
+        draw_trace(list, player, chip, channel, behind, origin.x + dx, origin.y + dy + controls_h, cell_w,
+          cell_h - controls_h)
       end
     end
     if @beeper
-      dy = @ay_rows * (CELL_HEIGHT + GAP)
+      dy = @ay_rows * (cell_h + gap)
       LibImGui.set_cursor_pos_x(start_x)
       LibImGui.set_cursor_pos_y(start_y + dy)
       draw_beeper_controls(player, start_x + width)
-      draw_beeper_trace(list, player, behind, origin.x, origin.y + dy + 24_f32, width, CELL_HEIGHT - 24_f32)
+      draw_beeper_trace(list, player, behind, origin.x, origin.y + dy + controls_h, width, cell_h - controls_h)
     end
     LibImGui.set_cursor_pos_x(start_x)
     LibImGui.set_cursor_pos_y(start_y + height)
@@ -89,10 +94,10 @@ class TunesGui::Scopes
   # *right* (window x). Returns the checkbox and the slider as they are after this frame.
   private def controls(label : String, id : String, heard : Bool, position : Int32, right : Float32) : {Bool, Int32}
     LibImGui.text(label.to_unsafe, nil)
-    LibImGui.same_line(0_f32, 8_f32)
+    LibImGui.same_line(0_f32, px(8_f32))
     LibImGui.checkbox("##heard#{id}".to_unsafe, pointerof(heard))
-    LibImGui.same_line(0_f32, 8_f32)
-    LibImGui.set_next_item_width({right - LibImGui.get_cursor_pos_x, PAN_SLIDER_W}.min)
+    LibImGui.same_line(0_f32, px(8_f32))
+    LibImGui.set_next_item_width({right - LibImGui.get_cursor_pos_x, px(PAN_SLIDER_W)}.min)
     left_gain, right_gain = Tunes::Player::PAN_GAINS[position - 1]
     text = "L #{(left_gain * 100).to_i}  R #{(right_gain * 100).to_i}"
     positions = Tunes::Player::PAN_GAINS.size
@@ -112,9 +117,9 @@ class TunesGui::Scopes
   private def plot(list : Void*, samples : Slice(Float32), color : UInt32, left : Float32, top : Float32,
                    width : Float32, height : Float32, & : Float32 -> Float32) : Nil
     LibImGui.draw_list_add_rect_filled(list, LibImGui::ImVec2.new(x: left, y: top),
-      LibImGui::ImVec2.new(x: left + width, y: top + height), 0xFF18141A_u32, 2_f32, 0)
-    bottom = top + height - 2_f32
-    span = height - 4_f32
+      LibImGui::ImVec2.new(x: left + width, y: top + height), 0xFF18141A_u32, px(2_f32), 0)
+    bottom = top + height - px(2_f32)
+    span = height - px(4_f32)
     previous = nil
     samples.size.times do |index|
       next unless index % 2 == 0
@@ -123,6 +128,10 @@ class TunesGui::Scopes
       LibImGui.draw_list_add_line(list, previous, point, color, 1_f32, 0) if previous
       previous = point
     end
+  end
+
+  private def px(size : Float32) : Float32
+    Gui::UiScale.px(size)
   end
 
   private def pack(red : Int32, green : Int32, blue : Int32, alpha : Int32) : UInt32

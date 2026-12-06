@@ -55,7 +55,7 @@ bundle-mac: deps cimgui miniaudio macopen
 	@echo "Creating macOS bundle..."
 	@rm -rf $(APP_BUNDLE)
 	@mkdir -p $(APP_MACOS) $(APP_FRAMEWORKS) $(APP_RESOURCES)
-	$(CRYSTAL) build telly-peppr.cr -o $(APP_MACOS)/$(BINARY) --release -D mac_bundle \
+	$(CRYSTAL) build telly-peppr.cr -o $(APP_MACOS)/$(BINARY) --release -D mac_bundle $(CRASH_LOG_FLAGS) \
 		--link-flags "-L$(CURDIR)/vendor/lib -rpath @loader_path/../vendor/lib -Wl,-headerpad_max_install_names"
 	@cp $(CIMGUI_LIB) $(APP_FRAMEWORKS)/
 	@cp $(MINIAUDIO_LIB) $(APP_FRAMEWORKS)/

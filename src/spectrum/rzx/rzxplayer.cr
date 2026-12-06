@@ -21,7 +21,7 @@ module Spectrum::Rzx
     # this at the next frame boundary and calls `detach_rzx_player`, so
     # playback ends gracefully and live emulation resumes from whatever
     # state the divergence left us in (matching Fuse's behaviour, see
-    # `~/mywork/fuse-1.7.0/periph.c:320-337`).
+    # `~/mywork/external/fuse-1.7.0/periph.c:320-337`).
     @desync : Bool = false
 
     def initialize(@recording : RzxFile::Recording)

@@ -14,6 +14,12 @@ abstract class Z80::MemoryBus
   def on_m1_fetch(address : UInt16) : Nil
   end
 
+  # Called by the CPU when it takes an NMI, after PC is pushed and before the jump to 0x0066. The
+  # Beta Disk Interface on the Pentagon pages TR-DOS in here, as Fuse's `z80_nmi` does with
+  # `beta_page`. The default does nothing.
+  def on_nmi : Nil
+  end
+
   # Applies contention for an address on the bus without any data transfer. Called by the CPU during
   # internal processing cycles where the address bus holds a register value (IR, HL, SP, etc.) and
   # the ULA may stall the clock. Override in machine-specific subclasses; defaults to no-op.

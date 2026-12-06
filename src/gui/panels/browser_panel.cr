@@ -3,7 +3,7 @@
 class Gui::ImGuiPanels
   def draw_browser_window : Nil
     return unless @browser_open
-    default_size = LibImGui::ImVec2.new(x: 460_f32, y: 480_f32)
+    default_size = LibImGui::ImVec2.new(x: px(460), y: px(480))
     LibImGui.set_next_window_size(default_size, LibImGui::ImGuiCond_FirstUseEver)
 
     if browser_dir != @browser_thumb_cache_dir
@@ -79,7 +79,8 @@ class Gui::ImGuiPanels
 
   # ImGui default style metrics we size the window against so padding stays
   # symmetric: WindowPadding (8 on each side) and ScrollbarSize (the horizontal
-  # scrollbar's thickness, only reserved when the strip overflows).
+  # scrollbar's thickness, only reserved when the strip overflows). They scale
+  # with the interface (`px`); the thumbnails keep their native size.
   PREVIEW_WIN_PAD     =  8_f32
   PREVIEW_SCROLLBAR_H = 14_f32
 
@@ -97,10 +98,10 @@ class Gui::ImGuiPanels
     # Width to show the whole strip; cap it and add a scrollbar only when the
     # strip actually overflows, so the extra height isn't slack at the bottom.
     strip_w = textures.size * PREVIEW_THUMB_W + (textures.size - 1) * PREVIEW_GAP
-    full_w = strip_w + 2 * PREVIEW_WIN_PAD
+    full_w = strip_w + 2 * px(PREVIEW_WIN_PAD)
     needs_scroll = full_w > PREVIEW_MAX_W
     preview_w = needs_scroll ? PREVIEW_MAX_W : full_w
-    preview_h = PREVIEW_THUMB_H + 2 * PREVIEW_WIN_PAD + (needs_scroll ? PREVIEW_SCROLLBAR_H : 0_f32)
+    preview_h = PREVIEW_THUMB_H + 2 * px(PREVIEW_WIN_PAD) + (needs_scroll ? px(PREVIEW_SCROLLBAR_H) : 0_f32)
 
     pos = browser_preview_pos(preview_w, preview_h)
     LibImGui.set_next_window_pos(pos, LibImGui::ImGuiCond_Always,
@@ -160,7 +161,7 @@ class Gui::ImGuiPanels
   end
 
   private def draw_browser_save_controls : Nil
-    LibImGui.set_next_item_width(-90_f32)
+    LibImGui.set_next_item_width(-px(90))
     flags = LibImGui::ImGuiInputTextFlags_EnterReturnsTrue
     submitted = LibImGui.input_text("##save_filename",
       @browser_save_filename_buf.to_unsafe,
@@ -168,8 +169,8 @@ class Gui::ImGuiPanels
       flags, Pointer(Void).null, Pointer(Void).null)
 
     unless @browser_save_kind == :recording
-      LibImGui.same_line(0, 8)
-      LibImGui.set_next_item_width(74_f32)
+      LibImGui.same_line(0, px(8))
+      LibImGui.set_next_item_width(px(74))
       items = SAVE_FORMATS.map { |(_, _, label)| label }.join('\u{0}') + "\u{0}"
       if LibImGui.combo("##save_format", pointerof(@save_format_index), items, -1)
         rewrite_save_extension
@@ -177,9 +178,9 @@ class Gui::ImGuiPanels
     end
 
     LibImGui.spacing
-    save_btn = LibImGui.button(Gui::Strings::Buttons::SAVE, LibImGui::ImVec2.new(x: 70_f32, y: 0_f32))
-    LibImGui.same_line(0, 4)
-    if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: 70_f32, y: 0_f32))
+    save_btn = LibImGui.button(Gui::Strings::Buttons::SAVE, LibImGui::ImVec2.new(x: px(70), y: 0_f32))
+    LibImGui.same_line(0, px(4))
+    if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: px(70), y: 0_f32))
       @browser_open = false
     end
     LibImGui.separator
@@ -256,13 +257,13 @@ class Gui::ImGuiPanels
       ig_text(File.join(browser_dir, resolved_save_filename))
       LibImGui.spacing
 
-      if LibImGui.button(Gui::Strings::Buttons::OVERWRITE, LibImGui::ImVec2.new(x: 100_f32, y: 0_f32))
+      if LibImGui.button(Gui::Strings::Buttons::OVERWRITE, LibImGui::ImVec2.new(x: px(100), y: 0_f32))
         emit_save_request(File.join(browser_dir, resolved_save_filename))
         @browser_overwrite_pending = false
         LibImGui.close_current_popup
       end
-      LibImGui.same_line(0, 8)
-      if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: 80_f32, y: 0_f32))
+      LibImGui.same_line(0, px(8))
+      if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: px(80), y: 0_f32))
         @browser_overwrite_pending = false
         LibImGui.close_current_popup
       end

@@ -12,10 +12,10 @@ class Gui::ImGuiPanels
       LibImGui.spacing
 
       table_flags = LibImGui::ImGuiTableFlags_RowBg
-      outer = LibImGui::ImVec2.new(x: 380_f32, y: 0_f32)
+      outer = LibImGui::ImVec2.new(x: px(380), y: 0_f32)
       if LibImGui.begin_table("##help_table", 2, table_flags, outer, 0_f32)
         LibImGui.table_setup_column(Gui::Strings::Tables::HELP_KEY,
-          LibImGui::ImGuiTableColumnFlags_WidthFixed, 80_f32, 0_u32)
+          LibImGui::ImGuiTableColumnFlags_WidthFixed, px(80), 0_u32)
         LibImGui.table_setup_column(Gui::Strings::Tables::HELP_ACTION,
           LibImGui::ImGuiTableColumnFlags_WidthStretch, 0_f32, 0_u32)
         Gui::Strings::Help::SHORTCUTS.each do |(key, action)|

@@ -38,7 +38,7 @@ bundle-linux: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB)
 	@echo "Creating the Linux bundle..."
 	@rm -rf $(LINUX_TREE) $(LINUX_TREE).tar.gz
 	@mkdir -p $(LINUX_TREE)/bin $(LINUX_TREE)/lib $(LINUX_TREE)/assets
-	$(CRYSTAL) build telly-peppr.cr -o $(LINUX_TREE)/bin/$(BINARY) --release -D portable \
+	$(CRYSTAL) build telly-peppr.cr -o $(LINUX_TREE)/bin/$(BINARY) --release -D portable $(CRASH_LOG_FLAGS) \
 		--link-flags "-L$(CURDIR)/vendor/lib"
 	$(CRYSTAL) build telly-tunes.cr -o $(LINUX_TREE)/bin/$(TUNES_BINARY) --release -D portable \
 		--link-flags "-L$(CURDIR)/vendor/lib"

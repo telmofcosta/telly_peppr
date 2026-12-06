@@ -1,4 +1,4 @@
-# ZX Spectrum hardware emulation (48K and 128K models).
+# ZX Spectrum hardware emulation (48K and 128K models, and the ZX-Poly).
 module Spectrum
 end
 
@@ -32,6 +32,11 @@ require "./spectrum/ula/ula48k"
 require "./spectrum/ula/ula128k"
 require "./spectrum/ula/ulaplus3"
 require "./spectrum/ula/ulapentagon"
+require "./spectrum/ula/ulazxpoly"
+require "./spectrum/zxpoly/module"
+require "./spectrum/zxpoly/module_memory"
+require "./spectrum/zxpoly/module_io"
+require "./spectrum/zxpoly/board"
 require "./spectrum/ula/screen_renderer"
 require "./spectrum/disk/beta/betadisk"
 require "./spectrum/disk/beta/betafdc"
@@ -45,6 +50,7 @@ require "./spectrum/snapshot/z80file"
 require "./spectrum/snapshot/szxfile"
 require "./spectrum/snapshot/gfxfile"
 require "./spectrum/snapshot/ezxfile"
+require "./spectrum/snapshot/zxpfile"
 require "./spectrum/spec256/palette"
 require "./spectrum/spec256/plane"
 require "./spectrum/spec256/colour_memory"

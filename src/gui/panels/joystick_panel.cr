@@ -27,7 +27,7 @@ class Gui::ImGuiPanels
       draw_gamepad_combo
 
       LibImGui.spacing
-      LibImGui.set_next_item_width(180_f32)
+      LibImGui.set_next_item_width(px(180))
       LibImGui.slider_float(Gui::Strings::Joystick::DEADZONE, pointerof(@joystick_deadzone),
         0_f32, 0.5_f32, "%.2f", 0)
 
@@ -48,7 +48,7 @@ class Gui::ImGuiPanels
   private def draw_joystick_type_checkbox(name : String, value_ptr : Pointer(Bool)) : Nil
     LibImGui.checkbox(name, value_ptr)
     if desc = Gui::Strings::Joystick::TYPE_DESCRIPTIONS[name]?
-      LibImGui.same_line(0, 12)
+      LibImGui.same_line(0, px(12))
       push_text_color(HINT_TEXT_GRAY)
       ig_text(desc)
       LibImGui.pop_style_color(1)
@@ -78,7 +78,7 @@ class Gui::ImGuiPanels
         io << '\u{0}'
       end
     end
-    LibImGui.set_next_item_width(280_f32)
+    LibImGui.set_next_item_width(px(280))
     if LibImGui.combo("##gamepad", pointerof(@gamepad_combo_idx),
          items.to_unsafe, -1)
       @joystick_gamepad_index = entries[@gamepad_combo_idx][0]
@@ -89,7 +89,7 @@ class Gui::ImGuiPanels
     host = emu.joystick.host
     held = {host.left?, host.right?, host.up?, host.down?, host.fire?}
     Gui::Strings::Joystick::STATUS_GLYPHS.each_with_index do |glyph, i|
-      LibImGui.same_line(0, 8) if i > 0
+      LibImGui.same_line(0, px(8)) if i > 0
       push_text_color(held[i] ? STATUS_ON : STATUS_OFF)
       ig_text(glyph)
       LibImGui.pop_style_color(1)

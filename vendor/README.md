@@ -82,3 +82,39 @@ line in this file, or the Windows build fails to link.
   the Crystal runtime reads the handles.
 - **Output**: `vendor/lib/console_win.o`, linked as an object file (built by
   `make/windows.mk`)
+
+---
+
+## imgui_style_scale.cpp (project file)
+
+- **What**: `telly_style_scale(scale)`, which sets the interface size of both
+  programs (`src/gui/core/ui_scale.cr`): Dear ImGui's dark style with every
+  size times the scale, and the text at the scale through
+  `style.FontScaleMain`. It starts from a fresh style each time, because
+  `ImGuiStyle::ScaleAllSizes` rounds sizes down and would drift if applied to
+  the current style again and again.
+- **Output**: compiled into `libcimgui` with the cimgui sources
+  (`make/vendor.mk`) and exported with C linkage
+
+---
+
+## launcher_win.c (project file, Windows only)
+
+- **What**: the launchers at the root of the Windows package, `TellyPeppr.exe`
+  and `TellyTunes.exe`. Each finds `bin\` next to itself, starts the program
+  there with the same arguments and exits. Started from a console, or with its
+  standard handles redirected, it passes the handles on and waits for the
+  program, so the program can attach to that console; it then returns the
+  program's exit code. The program's file name comes from `-DTARGET`.
+- **Output**: `TellyPeppr.exe` and `TellyTunes.exe` in the package (built by
+  `make bundle-windows`)
+
+---
+
+## telly_peppr_win.rc, telly_tunes_win.rc (project files, Windows only)
+
+- **What**: the icon of each program, from `assets/icons/<program>_icon.ico`.
+  The program and its launcher link the same resource object.
+- **Output**: `vendor/lib/telly_peppr_icon.o` and
+  `vendor/lib/telly_tunes_icon.o`, compiled by `windres` (built by
+  `make/windows.mk`)

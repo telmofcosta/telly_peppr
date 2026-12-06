@@ -1,7 +1,7 @@
 # Telly Peppr -- Technical Manual
 
 A complete reference for building a cycle-accurate ZX Spectrum emulator
-(48K, 128K, +2, +2A, +3, and Pentagon 128) with Z80A CPU. Covers the
+(48K, 128K, +2, +2A, +3, Pentagon 128, and the four-CPU ZX-Poly) with Z80A CPU. Covers the
 CPU architecture, instruction set, Spectrum hardware, snapshot/tape/disk
 file formats, and the Beta Disk Interface + TR-DOS.
 
@@ -23,7 +23,7 @@ file formats, and the Beta Disk Interface + TR-DOS.
   border generation, and Pentagon clone differences.
 - [File Formats](file-formats.md) -- Index of all supported formats, each with
   a link to its dedicated reference page under `documentation/file_formats/`:
-  `.z80`, `.sna`, `.szx`, `.tap`, `.tzx`, `.dux`, `.dsk`, `.trd`, `.scl`.
+  `.z80`, `.sna`, `.szx`, `.tap`, `.tzx`, `.dux`, `.dsk`, `.trd`, `.scl`, `.zxp`.
 - [Custom Tape Loaders](custom-loaders.md) -- Notebook of custom loaders we've
   encountered (Bleepload, Speedlock, Paul Owens / POk), their pulse-stream
   fingerprints, and the current emulator state for each.
@@ -40,6 +40,9 @@ file formats, and the Beta Disk Interface + TR-DOS.
   contention-free timing, Beta Disk Interface, WD1793 floppy controller,
   TR-DOS ROM auto-paging via the M1 fetch trap, and `.trd` / `.scl` disk
   image formats.
+- [ZX-Poly](zxpoly.md) -- Four Spectrum 128 modules on one clock, combined
+  into a 16-colour picture: what is emulated, what is not yet, and the
+  choices made where the specification is silent.
 - [Across the Edge - rendering fixes](across-the-edge-fix.md) -- Post-mortem
   of the F3500 stripe and F4900 HIP HOP KING misalignment bugs and the
   fixes (deterministic painter anchor + beam-following painter default).

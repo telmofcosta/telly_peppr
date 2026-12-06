@@ -122,6 +122,21 @@ class Z80::CPU
   # Exposed for RZX rewind snapshots (paired with `int_active`).
   property int_expire_t : Int64 = 0_i64
 
+  # While set, an active /INT is not accepted, but its pulse still expires on time. A machine
+  # whose interrupt line is gated by a level of its own (the ZX-Poly's #7FFD bit 7, or a module
+  # being fed its reset bytes) sets this before each instruction boundary.
+  property? int_blocked : Bool = false
+
+  # A non-maskable interrupt request. /NMI is edge-triggered: the edge is remembered until the
+  # CPU takes it at an instruction boundary, ahead of a maskable interrupt.
+  property? nmi_pending : Bool = false
+
+  # True at the boundary right after DI or EI. "Directly after an EI or DI instruction,
+  # interrupts aren't accepted" (The Undocumented Z80 Documented, section 5.5): an NMI waits for
+  # the next boundary too. MAME and Fuse accept an NMI there; this core follows the document.
+  getter? after_ei_di : Bool = false
+  @ei_di_done : Bool = false
+
   # Pre-instruction callback fired at the top of `step`, before any tick. Used by the Spectrum layer
   # to install a `LD-BYTES` tape trap that short-circuits ROM loading by reading the next standard
   # block out of `Spectrum::Tape::Cassette` and `RET`ing to the caller. The hook may mutate any CPU state (PC,
@@ -293,14 +308,32 @@ class Z80::CPU
     (@tstates - before).to_i32
   end
 
+  # True between instructions: the next tick starts an opcode fetch. A driver that calls `tick`
+  # itself (several CPUs advanced one T-state at a time) uses this to find the boundaries `step`
+  # stops at.
+  def instruction_boundary? : Bool
+    @mcycle.m1_fetch? && @mcycle_t == 0 && @prefix == 0
+  end
+
+  # What `step` does at the end of an instruction: sample /INT. For drivers that call `tick`
+  # themselves; call it once each time `instruction_boundary?` turns true.
+  def end_instruction : Nil
+    sample_int
+  end
+
   # Sample the /INT line at an instruction boundary. If the pulse has expired, clear it silently.
   # Otherwise, if iff1 is set and EI's one-instruction suppression isn't active, accept the
   # interrupt (synchronously via `interrupt`). Called from `step`.
   private def sample_int : Nil
+    if @nmi_pending && !@after_ei_di
+      @nmi_pending = false
+      nmi
+      return
+    end
     return unless @int_active
     if @tstates >= @int_expire_t
       @int_active = false
-    elsif @iff1 && !@ei_pending
+    elsif @iff1 && !@ei_pending && !@int_blocked
       @int_active = false
       interrupt
     end
@@ -336,6 +369,53 @@ class Z80::CPU
     @ei_pending = false
     @int_active = false
     @int_expire_t = 0_i64
+    @int_blocked = false
+    @nmi_pending = false
+    @after_ei_di = @ei_di_done = false
+  end
+
+  # The /RESET signal on a running machine: what Fuse's `z80_reset` does on a soft reset
+  # (fuse-1.7.0/z80/z80.c). AF, AF' and SP become 0xFFFF; I, R and PC 0; IFF1, IFF2 and IM 0; HALT
+  # ends. BC, DE, HL, their shadows, IX and IY keep their values. The instruction in progress is
+  # abandoned and the next tick starts an opcode fetch at 0. The T-state counter and a pending NMI
+  # edge are kept.
+  def soft_reset : Nil
+    @a = @f = @a_shadow = @f_shadow = 0xFF_u8
+    @sp = 0xFFFF_u16
+    @pc = 0x0000_u16
+    @i = @r = 0x00_u8
+    @iff1 = @iff2 = false
+    @im = 0_u8
+    @halted = false
+    @q = @last_q = 0_u8
+    @mcycle = MCycle::M1Fetch
+    @mcycle_t = 0
+    @prefix = 0_u8
+    @step = 0
+    @ei_pending = false
+    @after_ei_di = @ei_di_done = false
+  end
+
+  # Takes a non-maskable interrupt, as Fuse's `z80_nmi` does: leaves HALT, clears IFF1 (IFF2 keeps
+  # the old IFF1 for RETN), increments R, spends 5 T-states, pushes PC (3 + 3), lets the memory page
+  # a ROM in (`MemoryBus#on_nmi`) and jumps to 0x0066.
+  # Returns the 11 T-states consumed.
+  def nmi : Int32
+    if @halted
+      @halted = false
+      @pc &+= 1
+    end
+    @iff1 = false
+    @r = (@r &+ 1) & 0x7F | (@r & 0x80)
+    @tstates += 5
+    push_word(@pc)
+    @memory.on_nmi
+    @q = 0_u8
+    @pc = 0x0066_u16
+    @mcycle = MCycle::M1Fetch
+    @mcycle_t = 0
+    @prefix = 0_u8
+    11
   end
 
   # --- Interrupt ---
@@ -594,6 +674,8 @@ class Z80::CPU
     # EI's one-instruction INT suppression expires after the NEXT non-EI instruction completes.
     # (Back-to-back EIs each re-arm it, so the suppression extends until the first non-EI follows.)
     @ei_pending = false if @ei_pending && @opcode != 0xFB
+    @after_ei_di = @ei_di_done
+    @ei_di_done = false
 
     @mcycle = MCycle::M1Fetch
     @mcycle_t = 0
@@ -1240,6 +1322,7 @@ class Z80::CPU
     when 0xF3
       @iff1 = false
       @iff2 = false
+      @ei_di_done = true
       finish_instruction
 
       # ---- EI (0xFB) - 4T ----Enables maskable interrupts but suppresses INT acceptance until the
@@ -1248,6 +1331,7 @@ class Z80::CPU
       @iff1 = true
       @iff2 = true
       @ei_pending = true
+      @ei_di_done = true
       finish_instruction
 
       # ---- OUT (n), A (0xD3) - 11T ----

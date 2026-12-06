@@ -12,7 +12,7 @@ class Gui::ImGuiPanels
 
       state = emu.fdc_state
       has_floppy = !state.nil? && emu.model == "+3"
-      has_betadisk = !state.nil? && emu.model == "pentagon"
+      has_betadisk = !state.nil? && !emu.beta_fdc.nil?
 
       if LibImGui.begin_tab_bar("##storage_tabs", 0)
         draw_storage_tab(Gui::Strings::Storage::TAB_TAPE, :tape, true) { draw_tape_contents(emu) }
@@ -46,10 +46,10 @@ class Gui::ImGuiPanels
     tape = emu.tape
     if tape.nil?
       LibImGui.push_font(Pointer(Void).null, TRANSPORT_ICON_FONT_SIZE)
-      tbtn = LibImGui::ImVec2.new(x: TRANSPORT_ICON_FONT_SIZE + 12_f32, y: 0_f32)
+      tbtn = LibImGui::ImVec2.new(x: px(TRANSPORT_ICON_FONT_SIZE + 12), y: 0_f32)
       open_load_browser if LibImGui.button(Gui::Strings::Icons::BROWSER_FILE, tbtn)
       LibImGui.pop_font
-      LibImGui.same_line(0, 8)
+      LibImGui.same_line(0, px(8))
       ig_text(Gui::Strings::Storage::NO_TAPE)
     else
       draw_tape_transport(emu, tape)
@@ -65,20 +65,20 @@ class Gui::ImGuiPanels
     at_start = tape.pulse_index == 0
     at_end = tape.finished?
     LibImGui.push_font(Pointer(Void).null, TRANSPORT_ICON_FONT_SIZE)
-    tbtn = LibImGui::ImVec2.new(x: TRANSPORT_ICON_FONT_SIZE + 12_f32, y: 0_f32)
+    tbtn = LibImGui::ImVec2.new(x: px(TRANSPORT_ICON_FONT_SIZE + 12), y: 0_f32)
 
     LibImGui.begin_disabled(at_start)
     tape.rewind if LibImGui.button(Gui::Strings::Icons::TRANSPORT_SKIP_PREV, tbtn)
     LibImGui.end_disabled
 
-    LibImGui.same_line(0, 4)
+    LibImGui.same_line(0, px(4))
     LibImGui.begin_disabled(current <= 0)
     if LibImGui.button(Gui::Strings::Icons::TRANSPORT_STEP_BACK, tbtn)
       tape.seek_to_segment(current - 1, emu.cpu.tstates)
     end
     LibImGui.end_disabled
 
-    LibImGui.same_line(0, 4)
+    LibImGui.same_line(0, px(4))
     if tape.playing?
       tape.playing = false if LibImGui.button(Gui::Strings::Icons::TRANSPORT_STOP, tbtn)
     else
@@ -90,16 +90,16 @@ class Gui::ImGuiPanels
       LibImGui.end_disabled
     end
 
-    LibImGui.same_line(0, 4)
+    LibImGui.same_line(0, px(4))
     LibImGui.begin_disabled(at_end || current >= tape.segments.size - 1)
     tape.advance_to_next_segment(emu.cpu.tstates) if LibImGui.button(Gui::Strings::Icons::TRANSPORT_STEP_FWD, tbtn)
     LibImGui.end_disabled
 
-    LibImGui.same_line(0, 12)
+    LibImGui.same_line(0, px(12))
     open_load_browser if LibImGui.button(Gui::Strings::Icons::TRANSPORT_EJECT, tbtn)
     LibImGui.pop_font
 
-    LibImGui.same_line(0, 8)
+    LibImGui.same_line(0, px(8))
     status = if tape.playing?
                Gui::Strings::Storage::TAPE_PLAYING
              elsif at_end
@@ -123,7 +123,7 @@ class Gui::ImGuiPanels
     return if events.empty?
 
     LibImGui.checkbox(Gui::Strings::Checkboxes::SHOW_METADATA, pointerof(@tape_show_metadata))
-    LibImGui.same_line(0_f32, 12_f32)
+    LibImGui.same_line(0_f32, px(12))
     prev_follow = @tape_follow_current
     LibImGui.checkbox(Gui::Strings::Checkboxes::FOLLOW, pointerof(@tape_follow_current))
     @tape_last_followed_current = -1 if !prev_follow && @tape_follow_current
@@ -143,10 +143,10 @@ class Gui::ImGuiPanels
 
     fixed = LibImGui::ImGuiTableColumnFlags_WidthFixed
     stretch = LibImGui::ImGuiTableColumnFlags_WidthStretch
-    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_NUMBER, fixed, 50_f32, 0_u32)
+    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_NUMBER, fixed, px(50), 0_u32)
     LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_CONTENT, stretch, 0_f32, 0_u32)
-    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_SIZE, fixed, 70_f32, 0_u32)
-    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_LENGTH, fixed, 90_f32, 0_u32)
+    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_SIZE, fixed, px(70), 0_u32)
+    LibImGui.table_setup_column(Gui::Strings::Tables::TAPE_LENGTH, fixed, px(90), 0_u32)
     LibImGui.table_setup_scroll_freeze(0, 1)
     LibImGui.table_headers_row
 
@@ -168,7 +168,7 @@ class Gui::ImGuiPanels
       loaders << name if name && !loaders.includes?(name)
     end
     return if loaders.empty?
-    LibImGui.same_line(0_f32, 8_f32)
+    LibImGui.same_line(0_f32, px(8))
     push_text_color(TAPE_LOADER_COLOR)
     ig_text(loaders.join(", "))
     LibImGui.pop_style_color(1)
@@ -425,21 +425,21 @@ class Gui::ImGuiPanels
                                  state : NamedTuple(motor: Bool, current_cyl: UInt8,
                                    write_protected: Bool, file_name: String?)) : Nil
     LibImGui.push_font(Pointer(Void).null, TRANSPORT_ICON_FONT_SIZE)
-    tbtn = LibImGui::ImVec2.new(x: TRANSPORT_ICON_FONT_SIZE + 12_f32, y: 0_f32)
+    tbtn = LibImGui::ImVec2.new(x: px(TRANSPORT_ICON_FONT_SIZE + 12), y: 0_f32)
 
     if state[:file_name].nil?
       open_load_browser if LibImGui.button(Gui::Strings::Icons::BROWSER_FILE, tbtn)
       LibImGui.pop_font
-      LibImGui.same_line(0, 8)
+      LibImGui.same_line(0, px(8))
       ig_text(Gui::Strings::Storage::NO_DISK)
     else
       if LibImGui.button(Gui::Strings::Icons::TRANSPORT_EJECT, tbtn)
         emu.disk_eject
       end
-      LibImGui.same_line(0, 4)
+      LibImGui.same_line(0, px(4))
       open_load_browser if LibImGui.button(Gui::Strings::Icons::BROWSER_FILE, tbtn)
       LibImGui.pop_font
-      LibImGui.same_line(0, 8)
+      LibImGui.same_line(0, px(8))
       ig_text(state[:motor] ? Gui::Strings::Storage::MOTOR_ON : Gui::Strings::Storage::IDLE)
     end
   end
@@ -496,7 +496,7 @@ class Gui::ImGuiPanels
     cells_per_row = disk.tracks.each_value.max_of?(&.sectors.size) || 0
     return if cells_per_row == 0
 
-    stride = HEATMAP_CELL + HEATMAP_GAP
+    stride = px(HEATMAP_CELL) + HEATMAP_GAP
     canvas_w = cells_per_row * stride
     canvas_h = disk.cylinders.to_f32 * stride
 
@@ -512,7 +512,7 @@ class Gui::ImGuiPanels
         x0 = origin.x
         LibImGui.draw_list_add_rect_filled(draw_list,
           LibImGui::ImVec2.new(x: x0, y: y0),
-          LibImGui::ImVec2.new(x: x0 + HEATMAP_CELL, y: y0 + HEATMAP_CELL),
+          LibImGui::ImVec2.new(x: x0 + px(HEATMAP_CELL), y: y0 + px(HEATMAP_CELL)),
           HEATMAP_COLOR_ABSENT, 0_f32, 0)
         next
       end
@@ -539,7 +539,7 @@ class Gui::ImGuiPanels
                                       x0 : Float32, y0 : Float32, color : UInt32) : Nil
     LibImGui.draw_list_add_rect_filled(draw_list,
       LibImGui::ImVec2.new(x: x0, y: y0),
-      LibImGui::ImVec2.new(x: x0 + HEATMAP_CELL, y: y0 + HEATMAP_CELL),
+      LibImGui::ImVec2.new(x: x0 + px(HEATMAP_CELL), y: y0 + px(HEATMAP_CELL)),
       color, 0_f32, 0)
   end
 
@@ -572,11 +572,11 @@ class Gui::ImGuiPanels
     return if disk.nil?
 
     ig_text(Gui::Strings::Storage::SIDE_0)
-    LibImGui.same_line(0, 4)
+    LibImGui.same_line(0, px(4))
     draw_color_swatch(HEATMAP_COLOR_HOT)
-    LibImGui.same_line(0, 16)
+    LibImGui.same_line(0, px(16))
     ig_text(Gui::Strings::Storage::SIDE_1)
-    LibImGui.same_line(0, 4)
+    LibImGui.same_line(0, px(4))
     draw_color_swatch(HEATMAP_COLOR_HOT_SIDE1)
 
     draw_betadisk_position_label(drive)
@@ -585,7 +585,7 @@ class Gui::ImGuiPanels
     cyls = disk.cylinders
     sectors = Spectrum::Disk::Beta::BetaDisk::SECTORS_PER_TRK
     sides = disk.sides
-    stride = BETADISK_HEATMAP_CELL + BETADISK_HEATMAP_GAP
+    stride = px(BETADISK_HEATMAP_CELL) + BETADISK_HEATMAP_GAP
     cols = sectors * sides
     canvas_w = cols * stride
     canvas_h = cyls * stride
@@ -626,7 +626,7 @@ class Gui::ImGuiPanels
                                 x0 : Float32, y0 : Float32, color : UInt32) : Nil
     LibImGui.draw_list_add_rect_filled(draw_list,
       LibImGui::ImVec2.new(x: x0, y: y0),
-      LibImGui::ImVec2.new(x: x0 + BETADISK_HEATMAP_CELL, y: y0 + BETADISK_HEATMAP_CELL),
+      LibImGui::ImVec2.new(x: x0 + px(BETADISK_HEATMAP_CELL), y: y0 + px(BETADISK_HEATMAP_CELL)),
       color, 0_f32, 0)
   end
 

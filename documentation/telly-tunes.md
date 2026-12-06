@@ -62,8 +62,10 @@ known about it are on its page under
   When a song ends, the next file in the folder starts.
 
 The **View** menu opens and closes the Files and Music details windows, and
-shows or hides the file preview. You
-can also drop a file on the window to play it.
+shows or hides the file preview. **View > Text size** follows the display's
+scaling setting, or sets the size by hand from 100% to 200%. On macOS the
+display's setting is 100%, as the system already draws the window at the
+display's scale. You can also drop a file on the window to play it.
 
 Keys: **Space** plays or pauses, **Left** and **Right** move back or forward
 5 seconds.

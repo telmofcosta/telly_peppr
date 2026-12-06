@@ -454,6 +454,25 @@ describe Escript::Parser do
       s.betadisk_path.should eq("game.trd")
     end
 
+    it "accepts a .zxp snapshot on zxpoly, with the 128K frame length" do
+      s = parse <<-ESC
+        machine zxpoly
+        snapshot game.zxp
+        @F2 stop
+        ESC
+      s.snapshot_path.should eq("game.zxp")
+      s.events.last.tstates.should eq(2 * 70908)
+    end
+
+    it "accepts betadisk on zxpoly" do
+      s = parse <<-ESC
+        machine zxpoly
+        betadisk game.trd
+        @F1 stop
+        ESC
+      s.betadisk_path.should eq("game.trd")
+    end
+
     it "rejects betadisk on non-pentagon machines" do
       expect_parse_error <<-ESC
         machine 48k

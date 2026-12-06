@@ -20,6 +20,21 @@ private def make_test_disk : Spectrum::Disk::Beta::BetaDisk
   Spectrum::Disk::Beta::BetaDisk.new(image)
 end
 
+# Where the data field of sector `s` starts in the first rotation: (s - 1) / 16 of it.
+private def slot(fdc : Spectrum::Disk::Beta::BetaFdc, s : Int32) : Int64
+  (s - 1).to_i64 * fdc.rotation_tstates // 16
+end
+
+# `n` byte times (32 us each) in T-states.
+private def byte_t(fdc : Spectrum::Disk::Beta::BetaFdc, n : Int32) : Int64
+  n.to_i64 * fdc.clock_hz * 32 // 1_000_000
+end
+
+# Reads `n` bytes of the field that starts at `t0`, each as soon as it arrives.
+private def read_field(fdc : Spectrum::Disk::Beta::BetaFdc, t0 : Int64, n : Int32) : Array(UInt8)
+  Array(UInt8).new(n) { |i| fdc.read_data(t0 + byte_t(fdc, i) + 1) }
+end
+
 describe Spectrum::Disk::Beta::BetaFdc do
   it "reports Track 0 status after Restore" do
     fdc = Spectrum::Disk::Beta::BetaFdc.new
@@ -60,11 +75,11 @@ describe Spectrum::Disk::Beta::BetaFdc do
     fdc = Spectrum::Disk::Beta::BetaFdc.new
     fdc.disk = make_test_disk
     fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
-    fdc.write_command(0x80_u8) # Read Sector
-    fdc.write_command(0x00_u8) # Restore: ignored
+    fdc.write_command(0x80_u8, 0_i64)  # Read Sector 1: its data field starts at the index pulse
+    fdc.write_command(0x00_u8, 10_i64) # Restore: ignored
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data)
-    fdc.read_data.should eq(0) # still the first byte of the sector
-    fdc.write_command(0xD0_u8)
+    fdc.read_data(10_i64).should eq(0) # the first byte of the sector
+    fdc.write_command(0xD0_u8, 20_i64)
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
   end
 
@@ -73,8 +88,10 @@ describe Spectrum::Disk::Beta::BetaFdc do
     fdc.disk = make_test_disk
     fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
     fdc.write_command(0x40_u8) # Step-in without update: head on 1, register 0
-    fdc.write_command(0x80_u8)
-    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+    fdc.write_command(0x80_u8, 0_i64)
+    rnf_at = 5 * fdc.rotation_tstates # the fifth index pulse
+    (fdc.read_status(rnf_at - 1) & Spectrum::Disk::Beta::BetaFdc::STATUS_BUSY).should_not eq(0)
+    (fdc.read_status(rnf_at) & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
   end
 
@@ -95,19 +112,82 @@ describe Spectrum::Disk::Beta::BetaFdc do
       fdc.disk = make_test_disk
       fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
       fdc.write_sector_reg(15_u8)
-      fdc.write_command(0x90_u8) # Read Sector, m = 1
-      fdc.read_data.should eq(0)
-      fdc.read_data.should eq(0)
-      fdc.read_data.should eq(15) # sector 15
-      253.times { fdc.read_data }
-      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data) # on to sector 16
-      fdc.read_data.should eq(0)
-      fdc.read_data.should eq(0)
-      fdc.read_data.should eq(16)
-      253.times { fdc.read_data }
-      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
-      (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+      fdc.write_command(0x90_u8, 0_i64) # Read Sector, m = 1
+      t15 = slot(fdc, 15)
+      read_field(fdc, t15, 256)[0, 3].should eq([0_u8, 0_u8, 15_u8])
+      fdc.read_status(t15 + byte_t(fdc, 256))                           # past the end of sector 15
+      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Search) # on to sector 16
+      t16 = slot(fdc, 16)
+      read_field(fdc, t16, 256)[0, 3].should eq([0_u8, 0_u8, 16_u8])
+      fdc.sector.should eq(16)
+      end16 = t16 + byte_t(fdc, 256)
+      (fdc.read_status(end16) & Spectrum::Disk::Beta::BetaFdc::STATUS_BUSY).should_not eq(0)
       fdc.sector.should eq(17)
+      # Sector 17 is not on the track: record not found at the fifth index pulse.
+      (fdc.read_status(5 * fdc.rotation_tstates) & Spectrum::Disk::Beta::BetaFdc::STATUS_RNF).should_not eq(0)
+      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
+    end
+  end
+
+  describe "Read Sector timing" do
+    it "waits for the sector to come round: sector s starts (s - 1) / 16 of a rotation after the index" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_sector_reg(5_u8)
+      now = slot(fdc, 7) # just past sector 5: wait for the next rotation
+      fdc.write_command(0x80_u8, now)
+      t0 = fdc.rotation_tstates + slot(fdc, 5)
+      (fdc.read_system(t0 - 1) & 0x40).should eq(0) # no DRQ yet
+      fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Search)
+      (fdc.read_system(t0) & 0x40).should_not eq(0)
+    end
+
+    it "raises DRQ once per byte time (32 us) and clears it when the byte is read" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_command(0x80_u8, 0_i64)
+      byte_t(fdc, 1).should eq(114) # 32 us at 3,584,000 Hz
+      fdc.read_data(0_i64)
+      (fdc.read_system(1_i64) & 0x40).should eq(0)
+      (fdc.read_system(byte_t(fdc, 1) - 1) & 0x40).should eq(0)
+      (fdc.read_system(byte_t(fdc, 1) + 1) & 0x40).should_not eq(0)
+    end
+
+    it "sets Lost Data when a byte is not read before the next one arrives, and goes on" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_sector_reg(4_u8)
+      fdc.write_command(0x80_u8, 0_i64)
+      t0 = slot(fdc, 4)
+      fdc.read_data(t0).should eq(0)                      # byte 0 (cylinder)
+      fdc.read_data(t0 + byte_t(fdc, 2) + 1).should eq(4) # byte 1 was missed; byte 2 is the sector
+      lost = Spectrum::Disk::Beta::BetaFdc::STATUS_LOST
+      (fdc.read_status(t0 + byte_t(fdc, 2) + 2) & lost).should_not eq(0)
+      done = fdc.read_status(t0 + byte_t(fdc, 256))
+      (done & Spectrum::Disk::Beta::BetaFdc::STATUS_BUSY).should eq(0)
+      (done & lost).should_not eq(0)
+    end
+
+    it "ends one byte time after the last byte, clean when every byte was read" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new
+      fdc.disk = make_test_disk
+      fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
+      fdc.write_command(0x80_u8, 0_i64)
+      read_field(fdc, 0_i64, 256)
+      t_end = byte_t(fdc, 256)
+      (fdc.read_system(t_end - 1) & 0x80).should eq(0)
+      fdc.read_system(t_end).should eq(0x80) # INTRQ, no DRQ
+      fdc.read_status(t_end).should eq(0)
+    end
+
+    it "takes its rotation and byte timing from the CPU clock it is given" do
+      fdc = Spectrum::Disk::Beta::BetaFdc.new(3_546_900)
+      fdc.rotation_tstates.should eq(709_380)
+      fdc.index_pulse_tstates.should eq(35_469)
+      byte_t(fdc, 1).should eq(113)
     end
   end
 
@@ -119,9 +199,10 @@ describe Spectrum::Disk::Beta::BetaFdc do
       fdc.write_data(7_u8)
       fdc.write_command(0x10_u8) # Seek to 7
       ids = [] of Array(UInt8)
-      2.times do
-        fdc.write_command(0xC0_u8)
-        ids << Array(UInt8).new(6) { fdc.read_data }
+      2.times do |pass|
+        t = pass.to_i64 * 10_000
+        fdc.write_command(0xC0_u8, t)
+        ids << read_field(fdc, t, 6)
       end
       ids[0][0, 4].should eq([7_u8, 0_u8, 1_u8, 1_u8])
       ids[1][0, 4].should eq([7_u8, 0_u8, 2_u8, 1_u8])
@@ -156,8 +237,8 @@ describe Spectrum::Disk::Beta::BetaFdc do
 
     it "raises INTRQ at the next index pulse for the index condition" do
       fdc = Spectrum::Disk::Beta::BetaFdc.new
-      rot = Spectrum::Disk::Beta::BetaFdc::INDEX_ROTATION_TSTATES
-      pulse = Spectrum::Disk::Beta::BetaFdc::INDEX_PULSE_TSTATES
+      rot = fdc.rotation_tstates
+      pulse = fdc.index_pulse_tstates
       fdc.write_command(0xD4_u8)
       (fdc.read_system(pulse + 10).to_i & 0x80).should eq(0)
       (fdc.read_system(rot + 1).to_i & 0x80).should_not eq(0)
@@ -176,27 +257,25 @@ describe Spectrum::Disk::Beta::BetaFdc do
     # Side A (bit 4 set in Beta convention => head 0).
     fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
     fdc.write_data(5_u8)
-    fdc.write_command(0x10_u8) # Seek to track 5
-    fdc.write_sector_reg(3_u8) # sector 3
-    fdc.write_command(0x80_u8) # Read Sector
-
-    fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data)
-    fdc.read_data.should eq(5) # cyl
-    fdc.read_data.should eq(0) # side A => head 0
-    fdc.read_data.should eq(3) # sector
-    # Drain the remaining 253 bytes; the last read should clear BUSY/DRQ.
-    253.times { fdc.read_data }
+    fdc.write_command(0x10_u8)        # Seek to track 5
+    fdc.write_sector_reg(3_u8)        # sector 3
+    fdc.write_command(0x80_u8, 0_i64) # Read Sector
+    t0 = slot(fdc, 3)
+    bytes = read_field(fdc, t0, 256)
+    bytes[0, 3].should eq([5_u8, 0_u8, 3_u8]) # cyl, side A => head 0, sector
+    status = fdc.read_status(t0 + byte_t(fdc, 256))
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
-    (fdc.read_status & Spectrum::Disk::Beta::BetaFdc::STATUS_BUSY).should eq(0)
+    (status & Spectrum::Disk::Beta::BetaFdc::STATUS_BUSY).should eq(0)
   end
 
   it "Force Interrupt aborts an in-flight transfer" do
     fdc = Spectrum::Disk::Beta::BetaFdc.new
     fdc.disk = make_test_disk
     fdc.write_system(Spectrum::Disk::Beta::BetaFdc::SYS_SIDE | Spectrum::Disk::Beta::BetaFdc::SYS_MR_RESET)
-    fdc.write_command(0x80_u8) # Read Sector
+    fdc.write_command(0x80_u8, 0_i64) # Read Sector
+    fdc.read_data(10_i64)
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Data)
-    fdc.write_command(0xD0_u8) # Force Interrupt
+    fdc.write_command(0xD0_u8, 20_i64) # Force Interrupt
     fdc.phase.should eq(Spectrum::Disk::Beta::BetaFdc::Phase::Idle)
   end
 
@@ -214,8 +293,10 @@ describe Spectrum::Disk::Beta::BetaFdc do
     fdc.disk = make_test_disk
     fdc.write_command(0x00_u8) # Restore -> Type I idle, disk loaded
 
-    rot = Spectrum::Disk::Beta::BetaFdc::INDEX_ROTATION_TSTATES
-    pulse = Spectrum::Disk::Beta::BetaFdc::INDEX_PULSE_TSTATES
+    rot = fdc.rotation_tstates
+    pulse = fdc.index_pulse_tstates
+    rot.should eq(716_800)  # 200 ms at the Pentagon clock
+    pulse.should eq(35_840) # 10 ms
     idx = Spectrum::Disk::Beta::BetaFdc::STATUS_INDEX
 
     # Start of rotation: pulse high.
@@ -316,8 +397,8 @@ describe Spectrum::Disk::Beta::BetaFdc do
     fdc.write_command(0x00_u8) # Restore -> Type I idle, no disk
     idx = Spectrum::Disk::Beta::BetaFdc::STATUS_INDEX
     (fdc.read_status(0_i64) & idx).should eq(0)
-    (fdc.read_status(Spectrum::Disk::Beta::BetaFdc::INDEX_PULSE_TSTATES // 2) & idx).should eq(0)
-    (fdc.read_status(Spectrum::Disk::Beta::BetaFdc::INDEX_ROTATION_TSTATES) & idx).should eq(0)
+    (fdc.read_status(fdc.index_pulse_tstates // 2) & idx).should eq(0)
+    (fdc.read_status(fdc.rotation_tstates) & idx).should eq(0)
   end
 end
 

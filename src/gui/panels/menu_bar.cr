@@ -104,6 +104,8 @@ class Gui::ImGuiPanels
     if LibImGui.menu_item(Gui::Strings::Menus::FULL_DISPLAY, "F5", @full_display, true)
       toggle_full_display
     end
+    LibImGui.separator
+    @text_size = Gui::UiScale.menu(@text_size)
     LibImGui.end_menu
   end
 

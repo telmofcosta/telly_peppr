@@ -18,6 +18,8 @@
   --cyan: #00d7d7;
   --yellow: #d7d700;
   --blue: #0000d7;
+  --bright-white: #ffffff;
+  --black: #000000;
   --mono: "Telly Mono", ui-monospace, Menlo, Consolas, monospace;
   --text: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --measure: 42rem;
@@ -121,6 +123,16 @@ code {
   font-family: var(--mono);
   font-size: 0.92em;
   overflow-wrap: anywhere;
+}
+
+/* A code block in black on the Spectrum's bright white paper, in light and
+   dark mode alike. A long line scrolls sideways when the screen is narrower. */
+pre {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--bright-white);
+  color: var(--black);
+  overflow-x: auto;
 }
 
 img {

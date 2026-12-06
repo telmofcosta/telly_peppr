@@ -251,6 +251,7 @@ class TunesGui::App
 
   private def draw_frame : Nil
     return unless TunesGui::GLContext.make_current(@window, "start of the frame", @window_thread)
+    Gui::UiScale.update(@window, @settings.text_size)
     LibImGui.impl_opengl3_new_frame
     LibImGui.impl_glfw_new_frame
     LibImGui.new_frame
@@ -292,6 +293,8 @@ class TunesGui::App
       if LibImGui.menu_item("File preview", nil, @settings.preview_open?, true)
         @settings.preview_open = !@settings.preview_open?
       end
+      LibImGui.separator
+      @settings.text_size = Gui::UiScale.menu(@settings.text_size)
       if LibImGui.menu_item(DETAILS_TITLE, nil, @settings.details_open?, true)
         @settings.details_open = !@settings.details_open?
       end
@@ -357,10 +360,11 @@ class TunesGui::App
     return unless details
     viewport = LibImGui.get_main_viewport.as(LibImGui::ImGuiViewport*).value
     LibImGui.set_next_window_pos(
-      LibImGui::ImVec2.new(x: viewport.work_pos.x + viewport.work_size.x - DETAILS_WIDTH - 16_f32,
-        y: viewport.work_pos.y + 16_f32),
+      LibImGui::ImVec2.new(x: viewport.work_pos.x + viewport.work_size.x - Gui::UiScale.px(DETAILS_WIDTH + 16_f32),
+        y: viewport.work_pos.y + Gui::UiScale.px(16_f32)),
       LibImGui::ImGuiCond_FirstUseEver, LibImGui::ImVec2.new(x: 0_f32, y: 0_f32))
-    LibImGui.set_next_window_size(LibImGui::ImVec2.new(x: DETAILS_WIDTH, y: 0_f32), LibImGui::ImGuiCond_FirstUseEver)
+    LibImGui.set_next_window_size(LibImGui::ImVec2.new(x: Gui::UiScale.px(DETAILS_WIDTH), y: 0_f32),
+      LibImGui::ImGuiCond_FirstUseEver)
     open = true
     if LibImGui.begin_window(DETAILS_TITLE, pointerof(open), 0)
       LibImGui.text(@name.to_unsafe, nil)
@@ -419,7 +423,7 @@ class TunesGui::App
       @feeder.synchronize { player.looping = @looping }
     end
     LibImGui.same_line(0_f32, -1_f32)
-    LibImGui.set_next_item_width(160_f32)
+    LibImGui.set_next_item_width(Gui::UiScale.px(160_f32))
     LibImGui.slider_int("Volume".to_unsafe, pointerof(@volume), 0, 100, "%d%%".to_unsafe, 0)
     draw_seek_bar(player, song)
   end

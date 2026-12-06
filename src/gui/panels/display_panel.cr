@@ -14,10 +14,11 @@ class Gui::ImGuiPanels
                             border_x: Int32, border_top: Int32, border_bottom: Int32,
                             left_border_lead_t: Int32, visible_window_t: Int32)) : Nil
     mode = @border_mode
+    k = picture_scale(dims)
     unit_w, unit_h = case mode
                      in Config::BorderMode::Full then {dims[:width], dims[:height]}
-                     in Config::BorderMode::Half then {HALF_W, HALF_H}
-                     in Config::BorderMode::None then {Gui::App::INNER_W, Gui::App::INNER_H}
+                     in Config::BorderMode::Half then {HALF_W * k, HALF_H * k}
+                     in Config::BorderMode::None then {Gui::App::INNER_W * k, Gui::App::INNER_H * k}
                      end
 
     LibImGui.set_next_window_dock_id(dockspace_id, LibImGui::ImGuiCond_FirstUseEver)
@@ -31,7 +32,7 @@ class Gui::ImGuiPanels
     # Live rewind also attaches a player, but it's a transient scrub of the
     # in-progress recording - not RZX playback - so the scrubber stays hidden.
     rzx_active = !emu.rzx_player.nil? && !emu.rewinding?
-    scrub_strip_h = (rzx_active && !@full_display) ? RZX_SCRUB_STRIP_H : 0_f32
+    scrub_strip_h = (rzx_active && !@full_display) ? px(RZX_SCRUB_STRIP_H) : 0_f32
 
     if LibImGui.begin_window(Gui::Strings::Windows::DISPLAY, nil, flags)
       draw_fit_context_menu
@@ -74,20 +75,20 @@ class Gui::ImGuiPanels
   end
 
   private def draw_rzx_scrubber_strip(emu : Api::TellyPeppr, avail : LibImGui::ImVec2) : Nil
-    LibImGui.set_cursor_pos_x(4_f32)
-    LibImGui.set_cursor_pos_y(LibImGui.get_cursor_pos_y + 2_f32)
-    draw_rzx_scrubber_widget(emu, avail.x - 8_f32)
+    LibImGui.set_cursor_pos_x(px(4))
+    LibImGui.set_cursor_pos_y(LibImGui.get_cursor_pos_y + px(2))
+    draw_rzx_scrubber_widget(emu, avail.x - px(8))
   end
 
   private def draw_rzx_scrubber_overlay(emu : Api::TellyPeppr, avail : LibImGui::ImVec2) : Nil
     alpha = @rzx_scrub_overlay_hovered ? 1.0_f32 : 0.18_f32
     LibImGui.push_style_var_float(LibImGui::ImGuiStyleVar_Alpha, alpha)
-    LibImGui.set_cursor_pos_x(8_f32)
-    LibImGui.set_cursor_pos_y(avail.y - RZX_SCRUB_STRIP_H + 2_f32)
+    LibImGui.set_cursor_pos_x(px(8))
+    LibImGui.set_cursor_pos_y(avail.y - px(RZX_SCRUB_STRIP_H) + px(2))
     # Hover state covers the whole widget (slider + button), so pointing at
     # the bar itself - not just the Take Control button - brings it to full
     # opacity, matching the windowed strip's appearance.
-    @rzx_scrub_overlay_hovered = draw_rzx_scrubber_widget(emu, avail.x - 16_f32)
+    @rzx_scrub_overlay_hovered = draw_rzx_scrubber_widget(emu, avail.x - px(16))
     LibImGui.pop_style_var(1)
   end
 
@@ -109,8 +110,8 @@ class Gui::ImGuiPanels
     total = player.recording.frame_count
     return false if total <= 0
 
-    slider_w = width - RZX_TAKE_CONTROL_BTN_W - RZX_TAKE_CONTROL_GAP
-    slider_w = 32_f32 if slider_w < 32_f32
+    slider_w = width - px(RZX_TAKE_CONTROL_BTN_W) - px(RZX_TAKE_CONTROL_GAP)
+    slider_w = px(32) if slider_w < px(32)
 
     draw_rzx_buffered_progress(emu, total, slider_w)
 
@@ -154,8 +155,8 @@ class Gui::ImGuiPanels
     end
     @rzx_scrub_active = active_now
 
-    LibImGui.same_line(0, RZX_TAKE_CONTROL_GAP)
-    btn_size = LibImGui::ImVec2.new(x: RZX_TAKE_CONTROL_BTN_W, y: 0_f32)
+    LibImGui.same_line(0, px(RZX_TAKE_CONTROL_GAP))
+    btn_size = LibImGui::ImVec2.new(x: px(RZX_TAKE_CONTROL_BTN_W), y: 0_f32)
     if LibImGui.button(Gui::Strings::Buttons::RZX_TAKE_CONTROL, btn_size)
       emu.take_rzx_control(branch: @record_on_take_control)
       @paused = false
@@ -181,7 +182,7 @@ class Gui::ImGuiPanels
   end
 
   private def draw_rzx_buffered_progress(emu : Api::TellyPeppr, total : Int32, width : Float32) : Nil
-    size = LibImGui::ImVec2.new(x: width, y: RZX_SCRUB_PROGRESS_H)
+    size = LibImGui::ImVec2.new(x: width, y: px(RZX_SCRUB_PROGRESS_H))
     buffer = emu.rzx_rewind
     last = buffer.try(&.snapshots.last?)
     if last && total > 1
@@ -190,6 +191,14 @@ class Gui::ImGuiPanels
     else
       LibImGui.dummy(size)
     end
+  end
+
+  # How many picture pixels one Spectrum pixel takes: 1, or 2 on the ZX-Poly,
+  # whose 640x480 picture scans the paper as 512x384.
+  private def picture_scale(dims : NamedTuple(width: Int32, height: Int32,
+                              border_x: Int32, border_top: Int32, border_bottom: Int32,
+                              left_border_lead_t: Int32, visible_window_t: Int32)) : Int32
+    {(dims[:width] - 2 * dims[:border_x]) // Gui::App::INNER_W, 1}.max
   end
 
   private def display_uv_rect(mode : Config::BorderMode,
@@ -202,21 +211,23 @@ class Gui::ImGuiPanels
       {LibImGui::ImVec2.new(x: 0_f32, y: 1_f32),
        LibImGui::ImVec2.new(x: 1_f32, y: 0_f32)}
     in Config::BorderMode::Half
+      k = picture_scale(dims)
       sw = dims[:width].to_f32
       sh = dims[:height].to_f32
-      bx = (dims[:border_x] - HALF_BORDER_X).to_f32
-      by = (dims[:border_top] - HALF_BORDER_Y).to_f32
-      w = HALF_W.to_f32
-      h = HALF_H.to_f32
+      bx = (dims[:border_x] - HALF_BORDER_X * k).to_f32
+      by = (dims[:border_top] - HALF_BORDER_Y * k).to_f32
+      w = (HALF_W * k).to_f32
+      h = (HALF_H * k).to_f32
       {LibImGui::ImVec2.new(x: bx / sw, y: (sh - by) / sh),
        LibImGui::ImVec2.new(x: (bx + w) / sw, y: (sh - by - h) / sh)}
     in Config::BorderMode::None
       sw = dims[:width].to_f32
       sh = dims[:height].to_f32
+      k = picture_scale(dims)
       bx = dims[:border_x].to_f32
       by = dims[:border_top].to_f32
-      iw = Gui::App::INNER_W.to_f32
-      ih = Gui::App::INNER_H.to_f32
+      iw = (Gui::App::INNER_W * k).to_f32
+      ih = (Gui::App::INNER_H * k).to_f32
       {LibImGui::ImVec2.new(x: bx / sw, y: (sh - by) / sh),
        LibImGui::ImVec2.new(x: (bx + iw) / sw, y: (sh - by - ih) / sh)}
     end

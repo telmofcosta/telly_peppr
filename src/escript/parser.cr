@@ -135,7 +135,7 @@ module Escript
     # `.rzx` joins the snapshot bucket because loading one boots the
     # embedded snapshot before starting playback - from a script writer's
     # perspective it's the same affordance as `.z80` etc.
-    SNAPSHOT_EXTS = {".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx"}
+    SNAPSHOT_EXTS = {".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx", ".zxp"}
     TAPE_EXTS     = {".tap", ".tzx"}
     FLOPPY_EXTS   = {".dsk"}
     BETADISK_EXTS = {".trd", ".scl"}
@@ -144,6 +144,7 @@ module Escript
       case machine
       when "48k"                     then FRAME_TSTATES_48K
       when "128k", "+2", "+2A", "+3" then FRAME_TSTATES_128K
+      when "zxpoly"                  then FRAME_TSTATES_128K
       when "pentagon"                then FRAME_TSTATES_PENTAGON
       else                                raise "unknown machine: #{machine}"
       end
@@ -458,9 +459,9 @@ module Escript
       private def parse_machine(line : Lexer::Line) : Nil
         require_positional_count(line, 1)
         v = line.args[0].value
-        unless v == "48k" || v == "128k" || v == "+2" || v == "+2A" || v == "+3" || v == "pentagon"
+        unless v == "48k" || v == "128k" || v == "+2" || v == "+2A" || v == "+3" || v == "pentagon" || v == "zxpoly"
           raise ParseError.new(@source, line.number,
-            "'machine' must be '48k', '128k', '+2', '+2A', '+3', or 'pentagon', got #{v.inspect}")
+            "'machine' must be '48k', '128k', '+2', '+2A', '+3', 'pentagon', or 'zxpoly', got #{v.inspect}")
         end
         if @machine
           raise ParseError.new(@source, line.number, "'machine' already set on an earlier line")
@@ -497,20 +498,20 @@ module Escript
         require_positional_count(line, 1)
         path = line.args[0].value
         require_extension(line, path, BETADISK_EXTS, "betadisk")
-        require_machine(line, "betadisk", "pentagon")
+        require_machine(line, "betadisk", "pentagon", "zxpoly")
         raise ParseError.new(@source, line.number, "'betadisk' already set on an earlier line") if @betadisk_path
         @betadisk_path = path
       end
 
-      private def require_machine(line : Lexer::Line, verb : String, expected : String) : Nil
+      private def require_machine(line : Lexer::Line, verb : String, *expected : String) : Nil
         machine = @machine
         if machine.nil?
           raise ParseError.new(@source, line.number,
             "'#{verb}' requires the 'machine' directive to appear earlier in the file")
         end
-        unless machine == expected
+        unless expected.includes?(machine)
           raise ParseError.new(@source, line.number,
-            "'#{verb}' requires machine '#{expected}'; current machine is '#{machine}'")
+            "'#{verb}' requires machine '#{expected.join("' or '")}'; current machine is '#{machine}'")
         end
       end
 

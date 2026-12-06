@@ -19,6 +19,7 @@ require "../core/renderer"
 require "../core/audio"
 require "../core/audio_pipeline"
 require "../core/strings"
+require "../core/ui_scale"
 require "../core/keyboard_map"
 require "../panels/panels"
 require "../imgui_settings_handler"
@@ -185,6 +186,9 @@ class Gui::App
 
   def initialize(@emu : Api::TellyPeppr, @config : Config::Settings = Config::Settings.load)
     @ini_path = Config::Settings.ini_path
+    {% if flag?(:crash_log) %}
+      Config::CrashLog.context = -> { "machine: #{@emu.model}\nlast file: #{@emu.last_loaded_path || "-"}" }
+    {% end %}
     Dir.mkdir_p(Config::Settings.config_dir)
     abort "GLFW init failed" if LibGLFW.init == 0
 
@@ -222,7 +226,7 @@ class Gui::App
     # user closed it last session.
     @panels.show_storage_window(:tape) if @emu.tape
     if @emu.disk
-      @panels.show_storage_window(@emu.model == "pentagon" ? :betadisk : :floppy)
+      @panels.show_storage_window(@emu.beta_fdc ? :betadisk : :floppy)
     end
 
     toggle_fullscreen if @config.fullscreen?
@@ -447,9 +451,10 @@ class Gui::App
         # `@emu.run_frame`, which already advances the ULA frame counter
         # internally).
         loop do
-          if @emu.rzx_player
-            # The emulator owns the frame start during playback: loading the
-            # recording and jumping inside it both set it.
+          if @emu.rzx_player || @emu.board
+            # The emulator owns the frame start during playback (loading the
+            # recording and jumping inside it both set it) and runs the four
+            # ZX-Poly CPUs itself.
             @emu.run_frame
             ula_frame_boundary = @emu.ula_frame_boundary
             @speed_frames += 1

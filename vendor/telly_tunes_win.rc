@@ -1,0 +1,4 @@
+// Icon of telly-tunes.exe and of its launcher; Explorer shows the first icon
+// in the file. Compiled by windres in make/windows.mk, from the repository
+// root.
+1 ICON "assets/icons/telly_tunes_icon.ico"

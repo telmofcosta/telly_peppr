@@ -61,10 +61,17 @@ class Gui::App
     @rec_tape_was_playing = playing
   end
 
-  # The composite geometry on screen: the machine's own, or the 352x256 ULAX
-  # raster (border included) while a ULAX picture is shown.
+  # The composite geometry on screen: the machine's own, the 640x480 ZX-Poly
+  # picture, or the 352x256 ULAX raster (border included) while a ULAX picture
+  # is shown.
   private def display_dims(ula : Spectrum::ULA::ULA48K)
     dims = ula.composite_dims
+    if ula.is_a?(Spectrum::ULA::ULAZxPoly)
+      k = Spectrum::ULA::ULAZxPoly::SCALE
+      return dims.merge(width: dims[:width] * k, height: dims[:height] * k,
+        border_x: dims[:border_x] * k, border_top: dims[:border_top] * k,
+        border_bottom: dims[:border_bottom] * k)
+    end
     return dims unless @ulax_display
     dims.merge(width: Spectrum::Ulax::Vram::RASTER_W, height: Spectrum::Ulax::Vram::RASTER_H,
       border_x: Spectrum::Ulax::Vram::PAPER_X, border_top: Spectrum::Ulax::Vram::PAPER_Y,

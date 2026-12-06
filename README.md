@@ -95,6 +95,8 @@ and a cheeky acronym for "Telmo's little pet project".
     with audio processing algorythm selector
   - **Joystick** — Kempston / Sinclair mapping configuration
   - **Help / About** — build info, key shortcuts, links
+  - **Text size** — View > Text size follows the display's scaling setting, or is
+    set by hand from 100% to 200%; the text, the spacing and the panels grow together
 - **Headless mode**
   - Run via `.escript` scripts for automated testing, screenshots, and batch processing
 - **Contention model**

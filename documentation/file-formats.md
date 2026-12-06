@@ -12,8 +12,9 @@ This page is an index. Each supported format has a dedicated reference in
 | [`.tzx`](file_formats/tzx.md)  | Tape - full pulse stream, turbo loaders                | all                    | load             |
 | [`.dux`](file_formats/ulax.md) | ULAX driver - per-pixel colour commands for a snapshot | 48K, 128K, +2          | load             |
 | [`.dsk`](file_formats/dsk.md)  | Disk image - CPC/+3 EDSK/Standard DSK                  | +3 only                | load (read-only) |
-| [`.trd`](file_formats/trd.md)  | Disk image - raw TR-DOS Beta floppy                    | Pentagon only          | load (read-only) |
-| [`.scl`](file_formats/scl.md)  | Disk archive - Sinclair file collection                | Pentagon only          | load (read-only) |
+| [`.trd`](file_formats/trd.md)  | Disk image - raw TR-DOS Beta floppy                    | Pentagon, ZX-Poly      | load (read-only) |
+| [`.scl`](file_formats/scl.md)  | Disk archive - Sinclair file collection                | Pentagon, ZX-Poly      | load (read-only) |
+| [`.zxp`](file_formats/zxp.md)  | Snapshot - four CPUs, their ports and RAM pages        | ZX-Poly only           | load             |
 
 The individual format pages cover the binary layout in full, what the emulator
 loads, and known limitations.

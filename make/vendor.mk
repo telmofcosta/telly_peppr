@@ -19,7 +19,8 @@ CIMGUI_SOURCES = \
 	$(CIMGUI_DIR)/imgui/imgui_tables.cpp \
 	$(CIMGUI_DIR)/imgui/imgui_widgets.cpp \
 	$(CIMGUI_DIR)/imgui/backends/imgui_impl_glfw.cpp \
-	$(CIMGUI_DIR)/imgui/backends/imgui_impl_opengl3.cpp
+	$(CIMGUI_DIR)/imgui/backends/imgui_impl_opengl3.cpp \
+	vendor/imgui_style_scale.cpp
 
 # IMGUI_USE_WCHAR32 widens ImWchar to 32-bit so PUA-A glyphs (e.g. Nerd
 # Font Material Design icons at U+F0000+) are loadable.

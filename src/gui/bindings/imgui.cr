@@ -240,6 +240,9 @@ lib LibImGui
 
   # --- Style ---
   fun style_colors_dark = igStyleColorsDark(style : Void*)
+  # vendor/imgui_style_scale.cpp: the dark style with every size and the text times *scale*.
+  fun telly_style_scale(scale : Float32) : Void
+  fun impl_glfw_get_content_scale_for_window = ImGui_ImplGlfw_GetContentScaleForWindow(window : Void*) : Float32
   fun push_style_color = igPushStyleColor_Vec4(idx : Int32, col : ImVec4)
   fun pop_style_color = igPopStyleColor(count : Int32)
   fun push_style_var = igPushStyleVar_Vec2(idx : Int32, val : ImVec2)

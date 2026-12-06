@@ -1,0 +1,4 @@
+// Icon of telly-peppr.exe and of its launcher; Explorer shows the first icon
+// in the file. Compiled by windres in make/windows.mk, from the repository
+// root.
+1 ICON "assets/icons/telly_peppr_icon.ico"

@@ -83,7 +83,11 @@ module Gui::Strings
     VIEW    = "View"
     HELP    = "Help"
     ABOUT   = "About"
-    BORDER  = "Border"
+
+    # View > Text size (Gui::UiScale)
+    TEXT_SIZE      = "Text size"
+    FOLLOW_DISPLAY = "Follow display"
+    BORDER         = "Border"
 
     # File
     OPEN_DOT       = "Open..."
@@ -141,6 +145,7 @@ module Gui::Strings
 
     # Machine panel
     HARD_RESET = "Hard Reset"
+    NMI        = "NMI"
 
     # Recording panel
     SAVE_RECORDING = "Save Recording..."
@@ -450,6 +455,7 @@ module Gui::Strings
       when "+2A"      then "ZX Spectrum +2A"
       when "+3"       then "ZX Spectrum +3"
       when "pentagon" then "Pentagon 128"
+      when "zxpoly"   then "ZX-Poly"
       else                 "ZX Spectrum"
       end
     end
@@ -462,12 +468,13 @@ module Gui::Strings
       {"+2A", "ZX Spectrum +2A"},
       {"+3", "ZX Spectrum +3"},
       {"pentagon", "Pentagon 128"},
+      {"zxpoly", "ZX-Poly"},
     ]
 
     # Machine-panel combo (igCombo_Str takes null-separated items).
     # NB: \0 followed by digits would be parsed as Crystal octal escape;
     # use \u{0} as the separator.
-    PANEL_COMBO = "48K\u{0}128K\u{0}+2\u{0}+2A\u{0}+3\u{0}Pentagon 128\u{0}"
+    PANEL_COMBO = "48K\u{0}128K\u{0}+2\u{0}+2A\u{0}+3\u{0}Pentagon 128\u{0}ZX-Poly\u{0}"
 
     # Border-mode combo (Settings panel).
     BORDER_COMBO     = "Full\u{0}Half (4:3)\u{0}None\u{0}"

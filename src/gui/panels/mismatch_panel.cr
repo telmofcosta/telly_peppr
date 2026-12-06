@@ -20,14 +20,14 @@ class Gui::ImGuiPanels
       ig_text(Gui::Strings::Modals::SWITCH_PROMPT)
       LibImGui.spacing
 
-      if LibImGui.button(Gui::Strings::Buttons::SWITCH_LOAD, LibImGui::ImVec2.new(x: 140_f32, y: 0_f32))
+      if LibImGui.button(Gui::Strings::Buttons::SWITCH_LOAD, LibImGui::ImVec2.new(x: px(140), y: 0_f32))
         @machine_switch_request = @mismatch_target
         @browser_load_request = path
         @mismatch_path = nil
         LibImGui.close_current_popup
       end
-      LibImGui.same_line(0, 8)
-      if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: 80_f32, y: 0_f32)) ||
+      LibImGui.same_line(0, px(8))
+      if LibImGui.button(Gui::Strings::Buttons::CANCEL, LibImGui::ImVec2.new(x: px(80), y: 0_f32)) ||
          LibImGui.is_key_pressed(LibImGui::ImGuiKey_Escape, false)
         @mismatch_path = nil
         LibImGui.close_current_popup

@@ -23,7 +23,7 @@ class Gui::ImGuiPanels
     tex = Gui::MachineImage.logo_texture
     return if tex.nil?
 
-    w = ABOUT_LOGO_W
+    w = px(ABOUT_LOGO_W)
     h = w * tex.height.to_f32 / tex.width.to_f32
     center_next_item(w)
     tex_ref = LibImGui::ImTextureRef.new(tex_data: Pointer(Void).null, tex_id: tex.id.to_u64)
@@ -37,7 +37,7 @@ class Gui::ImGuiPanels
   private def draw_about_github_link : Nil
     label = Gui::Strings::About::GITHUB_URL
     text_w = LibImGui.calc_text_size(label.to_unsafe, nil, false, -1_f32).x
-    button_w = text_w + 20_f32
+    button_w = text_w + px(20)
     center_next_item(button_w)
     if LibImGui.button(label, LibImGui::ImVec2.new(x: button_w, y: 0_f32))
       open_url(label)

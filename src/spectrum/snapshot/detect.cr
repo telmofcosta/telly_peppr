@@ -12,7 +12,8 @@
 #   .szx                     - machine_id byte identifies the machine.
 #   .ezx                     - paging locked: 48K; otherwise 128K / +2.
 #   .dsk                     - +3 / +2A class.
-#   .trd / .scl              - Pentagon.
+#   .trd / .scl              - Pentagon (default) or ZX-Poly.
+#   .zxp                     - ZX-Poly.
 #   .tap / .tzx              - no machine info (any machine accepted).
 #
 # Hardware-identical pairs (128K & +2; +2A & +3) are treated as
@@ -43,6 +44,9 @@ module Spectrum::Snapshot::Detect
   # FDC: present on +3, stubbed on +2A).
   MATCH_PLUS3_FAMILY = ["+2A", "+3"]
 
+  # Machines with a Beta Disk interface, for .trd and .scl.
+  MATCH_BETA_DISK = ["pentagon", "zxpoly"]
+
   # The 131103/147487-byte .sna variant cannot identify which 128K-family
   # machine it was taken on - all five accept it.
   MATCH_128K_AMBIGUOUS = ["128k", "+2", "+2A", "+3", "pentagon"]
@@ -58,8 +62,9 @@ module Spectrum::Snapshot::Detect
     when ext.ends_with?(".ezx") then detect_ezx(path)
     when ext.ends_with?(".rzx") then detect_rzx(path)
     when ext.ends_with?(".dsk") then MachineMatch.new(MATCH_PLUS3_FAMILY, "+3")
-    when ext.ends_with?(".trd") then MachineMatch.new(["pentagon"], "pentagon")
-    when ext.ends_with?(".scl") then MachineMatch.new(["pentagon"], "pentagon")
+    when ext.ends_with?(".trd") then MachineMatch.new(MATCH_BETA_DISK, "pentagon")
+    when ext.ends_with?(".scl") then MachineMatch.new(MATCH_BETA_DISK, "pentagon")
+    when ext.ends_with?(".zxp") then MachineMatch.new(["zxpoly"], "zxpoly")
     end # .tap, .tzx or an unknown extension: nil
   rescue File::NotFoundError
     nil

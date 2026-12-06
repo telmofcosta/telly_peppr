@@ -133,7 +133,10 @@ make bundle-windows                # dist/telly-peppr-windows-<arch>/ and its .z
 
 The package puts both programs in `bin\` with every DLL they load from MSYS2 (GLFW, the Crystal
 runtime, the MinGW runtime) and the resources in `assets\resources`, so it runs outside MSYS2:
-unzip it and run `bin\telly-peppr.exe`.
+unzip it and run `TellyPeppr.exe` or `TellyTunes.exe` at its root. These two launchers start
+`bin\telly-peppr.exe` and `bin\telly-tunes.exe` with the same arguments, so a file dropped on a
+launcher opens in the program. The programs and their launchers carry the program icons.
+Started from a console, a launcher waits for its program and returns its exit code.
 
 Both programs are Windows GUI programs, so Explorer opens no console window for them. Started from
 a console, they print their output there. At an interactive `cmd` or PowerShell prompt the shell

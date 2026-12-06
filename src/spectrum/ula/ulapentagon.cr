@@ -105,14 +105,14 @@ class Spectrum::ULA::ULAPentagon < Spectrum::ULA::ULA128K
     when 0x1F then @fdc.read_status(@cpu.try(&.tstates) || 0_i64)
     when 0x3F then @fdc.read_track
     when 0x5F then @fdc.read_sector_reg
-    when 0x7F then @fdc.read_data
+    when 0x7F then @fdc.read_data(@cpu.try(&.tstates) || 0_i64)
     else           @fdc.read_system(@cpu.try(&.tstates) || 0_i64) # 0xFF and any other odd A7=1 alias
     end
   end
 
   private def write_beta_port(port : UInt16, value : UInt8) : Nil
     case port & 0x00FF
-    when 0x1F then @fdc.write_command(value)
+    when 0x1F then @fdc.write_command(value, @cpu.try(&.tstates) || 0_i64)
     when 0x3F then @fdc.write_track(value)
     when 0x5F then @fdc.write_sector_reg(value)
     when 0x7F then @fdc.write_data(value)

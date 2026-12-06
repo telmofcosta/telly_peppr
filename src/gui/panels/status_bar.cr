@@ -17,7 +17,7 @@ class Gui::ImGuiPanels
 
   def draw_status_bar(emu : Api::TellyPeppr, viewport : Pointer(Void), bar_h : Float32) : Nil
     LibImGui.push_style_var(LibImGui::ImGuiStyleVar_WindowPadding,
-      LibImGui::ImVec2.new(x: 8_f32, y: 0_f32))
+      LibImGui::ImVec2.new(x: px(8), y: 0_f32))
 
     flags = LibImGui::ImGuiWindowFlags_NoDocking |
             LibImGui::ImGuiWindowFlags_NoTitleBar |
@@ -28,7 +28,7 @@ class Gui::ImGuiPanels
       bar_w = LibImGui.get_content_region_avail.x
       arch = Gui::Strings::Machine.display_name(emu.model)
       mhz = emu.ula.machine_clock_hz.to_f32 * @speed_multiplier / 1_000_000_f32
-      LibImGui.set_cursor_pos_y((bar_h - Gui::App::FONT_SIZE) / 2)
+      LibImGui.set_cursor_pos_y((bar_h - LibImGui.get_font_size) / 2)
       clock_fmt = if emu.ulax
                     Gui::Strings::Status::CLOCK_ULAX_FMT
                   elsif emu.spec256
@@ -52,8 +52,8 @@ class Gui::ImGuiPanels
       @status_flash = nil
       return
     end
-    LibImGui.same_line(0, 24)
-    LibImGui.set_cursor_pos_y((bar_h - Gui::App::FONT_SIZE) / 2)
+    LibImGui.same_line(0, px(24))
+    LibImGui.set_cursor_pos_y((bar_h - LibImGui.get_font_size) / 2)
     LibImGui.text_colored(STATUS_FLASH_COLOR, text.to_unsafe)
   end
 
@@ -81,16 +81,16 @@ class Gui::ImGuiPanels
     rec_word_w = LibImGui.calc_text_size(REC_WORD, Pointer(UInt8).null, false, -1_f32).x
     LibImGui.pop_font
 
-    button_w = glyph_w + 28_f32
-    rec_pill_w = REC_PILL_PAD * 2 + rec_dot_w + REC_PILL_GAP + rec_word_w
-    spacing = 4_f32
-    monitor_gap = 16_f32
-    margin = 16_f32
+    button_w = glyph_w + px(28)
+    rec_pill_w = px(REC_PILL_PAD) * 2 + rec_dot_w + px(REC_PILL_GAP) + rec_word_w
+    spacing = px(4)
+    monitor_gap = px(16)
+    margin = px(16)
     # All panel icons are button_w wide except the recording pill (rec_pill_w),
     # with a uniform gap between each.
     panel_total_w = button_w * (panel_icons.size - 1) + rec_pill_w + spacing * (panel_icons.size - 1)
     total_w = button_w + monitor_gap + panel_total_w + margin
-    button_h = ICON_FONT_SIZE + 6_f32
+    button_h = px(ICON_FONT_SIZE + 6)
     icon_y = (status_h - button_h) / 2
     first_x = status_w - total_w
     panel_first_x = first_x + button_w + monitor_gap
@@ -175,15 +175,15 @@ class Gui::ImGuiPanels
 
     # Dot overlay (REC_DOT_SIZE), vertically centered on the button.
     LibImGui.push_font(Pointer(Void).null, REC_DOT_SIZE)
-    LibImGui.set_cursor_pos_x(rec_x + REC_PILL_PAD)
-    LibImGui.set_cursor_pos_y(icon_y + (button_h - REC_DOT_SIZE) / 2)
+    LibImGui.set_cursor_pos_x(rec_x + px(REC_PILL_PAD))
+    LibImGui.set_cursor_pos_y(icon_y + (button_h - px(REC_DOT_SIZE)) / 2)
     LibImGui.text_colored(dot_color, Gui::Strings::Icons::RECORDING.to_unsafe)
     LibImGui.pop_font
 
     # REC overlay (REC_WORD_SIZE), vertically centered on the button.
     LibImGui.push_font(Pointer(Void).null, REC_WORD_SIZE)
-    LibImGui.set_cursor_pos_x(rec_x + REC_PILL_PAD + dot_w + REC_PILL_GAP)
-    LibImGui.set_cursor_pos_y(icon_y + (button_h - REC_WORD_SIZE) / 2)
+    LibImGui.set_cursor_pos_x(rec_x + px(REC_PILL_PAD) + dot_w + px(REC_PILL_GAP))
+    LibImGui.set_cursor_pos_y(icon_y + (button_h - px(REC_WORD_SIZE)) / 2)
     LibImGui.text_colored(default_color, REC_WORD.to_unsafe)
     LibImGui.pop_font
 
@@ -218,7 +218,7 @@ class Gui::ImGuiPanels
 
   private def with_active_border(active : Bool, &)
     if active
-      LibImGui.push_style_var_float(LibImGui::ImGuiStyleVar_FrameBorderSize, ACTIVE_BORDER_PX)
+      LibImGui.push_style_var_float(LibImGui::ImGuiStyleVar_FrameBorderSize, px(ACTIVE_BORDER_PX))
       LibImGui.push_style_color(LibImGui::ImGuiCol_Border, ACTIVE_BORDER_COLOR)
     end
     yield

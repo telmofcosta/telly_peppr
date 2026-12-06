@@ -19,7 +19,7 @@ module TunesGui::InfoTable
     # Only a table too narrow for its values scrolls sideways. A scrolling table fills the height left and
     # scrolls up and down on its own, and its vertical scrollbar would then need a horizontal one; a plain
     # table is as high as its rows, and the window around it scrolls.
-    needed = label_width + VALUE_MIN_WIDTH
+    needed = label_width + Gui::UiScale.px(VALUE_MIN_WIDTH)
     sideways = LibImGui.get_content_region_avail.x < needed
     table_flags |= LibImGui::ImGuiTableFlags_ScrollX if sideways
     # ImGui keeps a column's width after the first frame, so a new width needs a new table id.
@@ -51,6 +51,6 @@ module TunesGui::InfoTable
   private def self.label_width(items : Array(Tunes::InfoItem)) : Float32
     no_end = Pointer(UInt8).null
     longest = items.max_of? { |item| LibImGui.calc_text_size(item.label, no_end, false, -1_f32).x } || 0_f32
-    {longest + LABEL_PADDING, LibImGui.get_content_region_avail.x * LABEL_SHARE}.min
+    {longest + Gui::UiScale.px(LABEL_PADDING), LibImGui.get_content_region_avail.x * LABEL_SHARE}.min
   end
 end

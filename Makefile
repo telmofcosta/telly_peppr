@@ -1,6 +1,11 @@
 .PHONY: all build tunes tunes-debug test spec lint ameba clean deps-check vendor-check vendor-update vendor-update-miniaudio vendor-update-cimgui format cimgui miniaudio fonts dist
 
 CRYSTAL = crystal
+
+# CRASH_LOG=1 compiles the crash log (src/config/crash_log.cr) into telly-peppr. Off by default, so
+# release builds leave it out. make only rebuilds bin/telly-peppr when a source changes, so add -B
+# (or make clean) when switching the flag on or off.
+CRASH_LOG_FLAGS = $(if $(CRASH_LOG),-D crash_log)
 SHARDS  = shards
 BIN_DIR = bin
 BINARY  = telly-peppr
@@ -47,11 +52,16 @@ include make/vendor.mk
 # vendored libraries' folder as the compiler and linker see it, files the
 # GUI programs need next to them to run from bin/, files the GUI programs
 # link that are built first, and extra link flags for the GUI programs.
+# PEPPR_* and TUNES_* are the same for one program only (its icon on Windows).
 EXE ?=
 VENDOR_LIB_DIR ?= $(CURDIR)/vendor/lib
 RUNTIME_LIBS ?=
 GUI_LIBS ?=
 GUI_LINK_FLAGS ?=
+PEPPR_LIBS ?=
+PEPPR_LINK_FLAGS ?=
+TUNES_LIBS ?=
+TUNES_LINK_FLAGS ?=
 
 # --- Dependencies ---
 deps:
@@ -71,24 +81,24 @@ build: $(BIN_DIR)/$(BINARY)$(EXE) $(BIN_DIR)/fusetest$(EXE) $(BIN_DIR)/zexrunner
 
 tunes: $(BIN_DIR)/$(TUNES_BINARY)$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY)$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(TUNES_BINARY)$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(TUNES_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
 	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)$(EXE) --release \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS)"
 
 # The same program with full debug info, in its own file so `make tunes` stays as it was. A crash
 # trace names functions and offsets only; tools/crashline.sh turns a frame into a source line.
 tunes-debug: $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE)
 
-$(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE): telly-tunes.cr $(TUNES_SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(TUNES_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
 	$(CRYSTAL) build telly-tunes.cr -o $(BIN_DIR)/$(TUNES_BINARY)-debug$(EXE) --release -d \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS)"
 
-$(BIN_DIR)/$(BINARY)$(EXE): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(RUNTIME_LIBS)
+$(BIN_DIR)/$(BINARY)$(EXE): telly-peppr.cr $(SRC) $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(PLATFORM_LIBS) $(GUI_LIBS) $(PEPPR_LIBS) $(RUNTIME_LIBS)
 	@mkdir -p $(BIN_DIR)
-	$(CRYSTAL) build telly-peppr.cr -o $(BIN_DIR)/$(BINARY)$(EXE) --release \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS)"
+	$(CRYSTAL) build telly-peppr.cr -o $(BIN_DIR)/$(BINARY)$(EXE) --release $(CRASH_LOG_FLAGS) \
+		--link-flags "-L$(VENDOR_LIB_DIR) $(RPATH_FLAGS) $(GUI_LINK_FLAGS) $(PEPPR_LINK_FLAGS)"
 
 $(BIN_DIR)/fusetest$(EXE): tools/fusetest.cr src/z80.cr src/z80/*.cr
 	@mkdir -p $(BIN_DIR)

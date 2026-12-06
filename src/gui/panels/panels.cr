@@ -125,6 +125,9 @@ class Gui::ImGuiPanels
   @speed_window_open : Bool = false
   @joystick_window_open : Bool = false
 
+  # The size of the interface in percent, or nil to follow the display (Gui::UiScale).
+  getter text_size : Int32? = nil
+
   # Full-display-window mode state.
   @full_display : Bool = false
   @saved_panel_state : NamedTuple(settings: Bool, machine: Bool,
@@ -308,6 +311,7 @@ class Gui::ImGuiPanels
     io << "TapeFollowCurrent=" << (@tape_follow_current ? '1' : '0') << '\n'
     io << "AutoFastLoad=" << (@auto_fast_load ? '1' : '0') << '\n'
     io << "TapeTraps=" << (@tape_traps ? '1' : '0') << '\n'
+    io << "TextSize=" << (@text_size || "display") << '\n'
   end
 
   # Restores one Key=Value line from write_panel_state.
@@ -333,10 +337,16 @@ class Gui::ImGuiPanels
     when "TapeFollowCurrent" then @tape_follow_current = bool
     when "AutoFastLoad"      then @auto_fast_load = bool
     when "TapeTraps"         then @tape_traps = bool
+    when "TextSize"          then @text_size = Gui::UiScale.parse(value)
     end
   end
 
   # --- Shared helpers ---
+
+  # *size*, a size at 100%, at the interface scale in use (Gui::UiScale).
+  private def px(size : Number) : Float32
+    Gui::UiScale.px(size.to_f32)
+  end
 
   # F4 -> request the focused window to fit its content on the next frame.
   def request_fit_focused : Nil
@@ -675,9 +685,9 @@ class Gui::ImGuiPanels
     idx = @next_panel_offset_idx
     @next_panel_offset_idx = (idx + 1) % 4
     pos = LibImGui::ImVec2.new(
-      x: PANEL_DEFAULT_X + idx * PANEL_DEFAULT_OFFSET,
-      y: PANEL_DEFAULT_Y + idx * PANEL_DEFAULT_OFFSET)
-    size = LibImGui::ImVec2.new(x: PANEL_DEFAULT_W, y: PANEL_DEFAULT_H)
+      x: px(PANEL_DEFAULT_X + idx * PANEL_DEFAULT_OFFSET),
+      y: px(PANEL_DEFAULT_Y + idx * PANEL_DEFAULT_OFFSET))
+    size = LibImGui::ImVec2.new(x: px(PANEL_DEFAULT_W), y: px(PANEL_DEFAULT_H))
     LibImGui.set_next_window_pos(pos, LibImGui::ImGuiCond_FirstUseEver,
       LibImGui::ImVec2.new(x: 0_f32, y: 0_f32))
     LibImGui.set_next_window_size(size, LibImGui::ImGuiCond_FirstUseEver)
@@ -698,7 +708,7 @@ class Gui::ImGuiPanels
 
   # --- Browser extensions ---
 
-  BROWSER_EXTS = [".tap", ".tzx", ".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx", ".dsk", ".trd", ".scl"]
+  BROWSER_EXTS = [".tap", ".tzx", ".z80", ".sna", ".szx", ".ezx", ".dux", ".rzx", ".zxp", ".dsk", ".trd", ".scl"]
 
   TRANSPORT_ICON_FONT_SIZE = 24_f32
 end

@@ -19,6 +19,7 @@ class Gui::ImGuiPanels
                          when "+2A"      then 3
                          when "+3"       then 4
                          when "pentagon" then 5
+                         when "zxpoly"   then 6
                          else                 0
                          end
       end
@@ -30,13 +31,18 @@ class Gui::ImGuiPanels
                   when 3 then "+2A"
                   when 4 then "+3"
                   when 5 then "pentagon"
+                  when 6 then "zxpoly"
                   else        "48k"
                   end
         @machine_switch_request = desired if desired != emu.model
       end
-      LibImGui.same_line(0, 8)
+      LibImGui.same_line(0, px(8))
       reset_size = LibImGui::ImVec2.new(x: 0_f32, y: 0_f32)
       @machine_switch_request = emu.model if LibImGui.button(Gui::Strings::Buttons::HARD_RESET, reset_size)
+      LibImGui.same_line(0, px(8))
+      LibImGui.begin_disabled(!emu.nmi_available?)
+      emu.nmi if LibImGui.button(Gui::Strings::Buttons::NMI, reset_size)
+      LibImGui.end_disabled
 
       draw_machine_illustration(emu.model)
     end
@@ -49,7 +55,7 @@ class Gui::ImGuiPanels
 
     LibImGui.spacing
     avail_w = LibImGui.get_content_region_avail.x
-    w = avail_w < MACHINE_IMAGE_MAX_W ? avail_w : MACHINE_IMAGE_MAX_W
+    w = {avail_w, px(MACHINE_IMAGE_MAX_W)}.min
     return if w <= 0
     h = w * tex.height.to_f32 / tex.width.to_f32
 

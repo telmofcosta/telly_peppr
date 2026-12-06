@@ -143,7 +143,7 @@ investigations can skip them:
 
 ## Cross-emulator verification
 
-`~/mywork/zesarux/src` carries a small uncommitted patch that prints
+`~/mywork/external/zesarux/src` carries a small uncommitted patch that prints
 per-instruction CPU state plus BORDER OUT and paper PAINT/READ
 samples, activated by `ZE_TRACE_FRAMES=N` (optionally with
 `ZE_TRACE_SKIP=M`). Used to confirm our Z80 core executes

@@ -5,7 +5,7 @@
 # emits transport requests (consumed by App#service_recording_transport).
 
 class Gui::ImGuiPanels
-  REC_TRANSPORT_BTN = LibImGui::ImVec2.new(x: 72_f32, y: 0_f32)
+  REC_TRANSPORT_BTN_W = 72_f32
 
   def draw_recording_window(emu : Api::TellyPeppr, dockspace_id : UInt32) : Nil
     return unless @recording_window_open
@@ -58,7 +58,7 @@ class Gui::ImGuiPanels
       LibImGui.text_colored(STATUS_OFF, Gui::Strings::Recording::STATUS_PLAYBACK.to_unsafe)
     elsif recording
       LibImGui.text_colored(REC_DOT_COLOR, Gui::Strings::Recording::DOT.to_unsafe)
-      LibImGui.same_line(0, 6)
+      LibImGui.same_line(0, px(6))
       ig_text(Gui::Strings::Recording::STATUS_RECORDING)
     else
       LibImGui.text_colored(STATUS_OFF, Gui::Strings::Recording::STATUS_IDLE.to_unsafe)
@@ -67,17 +67,17 @@ class Gui::ImGuiPanels
 
   private def draw_recording_transport(recording : Bool, playback : Bool) : Nil
     LibImGui.begin_disabled(recording || playback)
-    request_recording_action(:start) if LibImGui.button(Gui::Strings::Recording::START, REC_TRANSPORT_BTN)
+    request_recording_action(:start) if LibImGui.button(Gui::Strings::Recording::START, rec_transport_btn)
     LibImGui.end_disabled
 
-    LibImGui.same_line(0, 6)
+    LibImGui.same_line(0, px(6))
     LibImGui.begin_disabled(!recording)
-    request_recording_action(:stop) if LibImGui.button(Gui::Strings::Recording::STOP, REC_TRANSPORT_BTN)
+    request_recording_action(:stop) if LibImGui.button(Gui::Strings::Recording::STOP, rec_transport_btn)
     LibImGui.end_disabled
 
-    LibImGui.same_line(0, 6)
+    LibImGui.same_line(0, px(6))
     LibImGui.begin_disabled(playback)
-    request_recording_action(:restart) if LibImGui.button(Gui::Strings::Recording::RESTART, REC_TRANSPORT_BTN)
+    request_recording_action(:restart) if LibImGui.button(Gui::Strings::Recording::RESTART, rec_transport_btn)
     LibImGui.end_disabled
   end
 
@@ -95,7 +95,7 @@ class Gui::ImGuiPanels
       ig_text(Gui::Strings::Recording::REWIND_CAPTURING)
     else
       ig_text(Gui::Strings::Recording::REWIND_KEY_FMT % rewind_key_label(@rewind_key))
-      LibImGui.same_line(0, 8)
+      LibImGui.same_line(0, px(8))
       if LibImGui.button(Gui::Strings::Recording::SET_KEY, LibImGui::ImVec2.new(x: 0_f32, y: 0_f32))
         @rewind_key_capturing = true
       end
@@ -142,5 +142,9 @@ class Gui::ImGuiPanels
     ptr = LibGLFW.get_key_name(code, 0)
     return String.new(ptr).upcase unless ptr.null?
     REWIND_KEY_NAMES[code]? || "Key #{code}"
+  end
+
+  private def rec_transport_btn : LibImGui::ImVec2
+    LibImGui::ImVec2.new(x: px(REC_TRANSPORT_BTN_W), y: 0_f32)
   end
 end

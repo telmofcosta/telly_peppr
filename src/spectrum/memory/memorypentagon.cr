@@ -13,6 +13,8 @@
 #                   `RANDOMIZE USR 15619` (=0x3D03) enters TR-DOS.
 #       * Page out: M1 fetch from any address >= 0x4000 (i.e., once
 #                   execution leaves the ROM area).
+#       * Page in:  an NMI, whichever ROM 0x7FFD selects (as Fuse's
+#                   `z80_nmi` calls `beta_page`).
 #       * Page-out also happens implicitly when the CPU selects ROM 0
 #         (128K editor) via port 0x7FFD - TR-DOS only overlays ROM 1.
 #
@@ -113,6 +115,16 @@ class Spectrum::Memory::MemoryPentagon < Spectrum::Memory::Memory128K
         @trdos_active = true
         @slot0 = rom_trdos
       end
+    end
+  end
+
+  # An NMI pages TR-DOS in, as Fuse's `z80_nmi` does with `beta_page`, so the CPU runs TR-DOS's NMI
+  # handler at 0x0066. Fuse does this whichever ROM port 0x7FFD selects, and so does this method.
+  # Unknown: what a real Pentagon maps at 0x0000 for an NMI taken while ROM 0 is selected.
+  def on_nmi : Nil
+    if rom = @trdos_rom
+      @trdos_active = true
+      @slot0 = rom
     end
   end
 

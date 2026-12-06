@@ -911,8 +911,8 @@ class Spectrum::ULA::ULA48K < Z80::IOBus
   end
 
   # Paint a single 2-pixel border slice at composite (x, y).
-  private def paint_border_pair(fb : Bytes, x : Int32, y : Int32, width : Int32,
-                                r : UInt8, g : UInt8, b : UInt8) : Nil
+  protected def paint_border_pair(fb : Bytes, x : Int32, y : Int32, width : Int32,
+                                  r : UInt8, g : UInt8, b : UInt8) : Nil
     o = (y * width + x) * 3
     fb[o] = r; fb[o + 1] = g; fb[o + 2] = b
     fb[o + 3] = r; fb[o + 4] = g; fb[o + 5] = b
@@ -922,8 +922,8 @@ class Spectrum::ULA::ULA48K < Z80::IOBus
   # `start_pair` (0..3). Reads bitmap + attribute byte once, then expands into 2 * (4 - start_pair)
   # pixels. Used by the default (cell-end-latched) painter path so the whole cell is rendered from
   # one consistent memory read - matching real ULA latch semantics.
-  private def paint_paper_cell(fb : Bytes, cell_n : Int32, y : Int32, start_pair : Int32,
-                               width : Int32, paper_x_start : Int32, paper_y_start : Int32) : Nil
+  protected def paint_paper_cell(fb : Bytes, cell_n : Int32, y : Int32, start_pair : Int32,
+                                 width : Int32, paper_x_start : Int32, paper_y_start : Int32) : Nil
     screen_y = y - paper_y_start
 
     pixels = read_pixel_byte(screen_y, cell_n)

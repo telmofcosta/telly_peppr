@@ -2,7 +2,7 @@
 #
 # Modes:
 #   GUI (default):
-#     telly-peppr [--machine 48k|128k|+2|+2A|+3]
+#     telly-peppr [--machine 48k|128k|+2|+2A|+3|pentagon|zxpoly]
 #              [--tape PATH] [--disk PATH] [snapshot]
 #
 #   Script (drives the emulator from a .escript file):
@@ -16,11 +16,12 @@ require "option_parser"
 require "./src/gui/app/app"
 require "./src/escript"
 require "./src/config/settings"
+require "./src/config/crash_log"
 
 EXAMPLES = <<-EXAMPLES
 
   Positional argument:
-    snapshot                         A snapshot to load at startup (.z80, .sna, .szx, .ezx, .dux).
+    snapshot                         A snapshot to load at startup (.z80, .sna, .szx, .ezx, .dux, .zxp).
                                      Tape and disk files must be passed via --tape/--disk.
 
   Examples:
@@ -50,7 +51,8 @@ option_parser = OptionParser.new do |opts|
     Options:
     BANNER
 
-  opts.on("--machine MODEL", "Machine model: 48k, 128k, +2, +2A, +3, or pentagon (default: 48k).") { |v| machine = v }
+  opts.on("--machine MODEL",
+    "Machine model: 48k, 128k, +2, +2A, +3, pentagon, or zxpoly (default: 48k).") { |v| machine = v }
   opts.on("--tape PATH", "Tape image (.tap or .tzx) to insert at startup.") { |v| tape_path = v }
   opts.on("--disk PATH", "Disk image (.dsk for +3, .trd/.scl for pentagon).") { |v| disk_path = v }
   opts.on("--script PATH", "Drive the emulator from a .escript file.") { |v| script_path = v }

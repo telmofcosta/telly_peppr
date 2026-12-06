@@ -68,13 +68,13 @@ parsed first. Frame length is 69888 T-states for `48k`, 70908 for `128k`, `+2`, 
 
 All required unless marked optional. Must appear before the first event.
 
-| Directive  | Args                                                   | Description                                                                                               |
-| ---------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `machine`  | `48k` \| `128k` \| `+2` \| `+2A` \| `+3` \| `pentagon` | **Required.** Sets the machine model.                                                                     |
-| `snapshot` | `path`                                                 | Optional. Loads a snapshot. Accepted extensions: `.z80`, `.sna`, `.szx`, `.ezx`, `.dux`.                  |
-| `tape`     | `path`                                                 | Optional. Attaches a tape. Accepted extensions: `.tap`, `.tzx`.                                           |
-| `floppy`   | `path`                                                 | Optional. Inserts a +3 floppy. Accepted extensions: `.dsk`. Requires `machine +3`.                        |
-| `betadisk` | `path`                                                 | Optional. Inserts a Pentagon Beta Disk. Accepted extensions: `.trd`, `.scl`. Requires `machine pentagon`. |
+| Directive  | Args                                                               | Description                                                                                                  |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `machine`  | `48k` \| `128k` \| `+2` \| `+2A` \| `+3` \| `pentagon` \| `zxpoly` | **Required.** Sets the machine model.                                                                        |
+| `snapshot` | `path`                                                             | Optional. Loads a snapshot. Accepted extensions: `.z80`, `.sna`, `.szx`, `.ezx`, `.dux`, `.rzx`, `.zxp`.     |
+| `tape`     | `path`                                                             | Optional. Attaches a tape. Accepted extensions: `.tap`, `.tzx`.                                              |
+| `floppy`   | `path`                                                             | Optional. Inserts a +3 floppy. Accepted extensions: `.dsk`. Requires `machine +3`.                           |
+| `betadisk` | `path`                                                             | Optional. Inserts a Beta Disk. Accepted extensions: `.trd`, `.scl`. Requires `machine pentagon` or `zxpoly`. |
 
 The four file-loading directives may be combined as long as the machine
 supports each one (e.g. `snapshot foo.z80` plus `tape bar.tzx` on 48K).
@@ -145,12 +145,12 @@ explicitly. See the worked examples below for 48K and 128K patterns.
 
 ### Dumps
 
-| Verb            | Args                                                   | Notes                                                                                                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `save-snapshot` | `path`                                                 | Writes a JSON snapshot (CPU regs, BASIC sysvars, tape state, paging state).                                                                                                                                                                                                                   |
-| `dump-mem`      | `addr:len` `path`                                      | Writes raw memory bytes.                                                                                                                                                                                                                                                                      |
-| `dump-screen`   | `path` `[scale=<n>]` `[border\|half-border]` `[blend]` | Exports framebuffer as PNG. `scale` defaults to 1. `border` includes the full per-machine border; `half-border` crops to 288x216 (16 px L/R, 12 px T/B - exactly 4:3); omit both for paper-only 256x192. Flags are mutually exclusive. `blend` averages with the previous frame (gigascreen). |
-| `disasm`        | `addr` `[count=<n>]` `path`                            | Writes `count` disassembled instructions starting at `addr`. `count` defaults to 32.                                                                                                                                                                                                          |
+| Verb            | Args                                                   | Notes                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `save-snapshot` | `path`                                                 | Writes a JSON snapshot (CPU regs, BASIC sysvars, tape state, paging state).                                                                                                                                                                                                                                                                                  |
+| `dump-mem`      | `addr:len` `path`                                      | Writes raw memory bytes.                                                                                                                                                                                                                                                                                                                                     |
+| `dump-screen`   | `path` `[scale=<n>]` `[border\|half-border]` `[blend]` | Exports framebuffer as PNG. `scale` defaults to 1. `border` includes the full per-machine border; `half-border` crops to 288x216 (16 px L/R, 12 px T/B - exactly 4:3); omit both for paper-only 256x192. On `zxpoly` every size is doubled (640x480, 576x432, 512x384). Flags are mutually exclusive. `blend` averages with the previous frame (gigascreen). |
+| `disasm`        | `addr` `[count=<n>]` `path`                            | Writes `count` disassembled instructions starting at `addr`. `count` defaults to 32.                                                                                                                                                                                                                                                                         |
 
 `addr:len` for `dump-mem` is two numbers separated by a colon (e.g.,
 `0x4000:0x1B00` or `16384:6912`).

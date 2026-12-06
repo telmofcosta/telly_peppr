@@ -184,9 +184,10 @@ class Api::TellyPeppr
     case model
     when "48k", "128k", "+2", "+2A", "+3" then "spectrum"
     when "pentagon"                       then "pentagon"
+    when "zxpoly"                         then "zxpoly"
     else
       raise ArgumentError.new("Unknown machine model: #{model}. " \
-                              "Use 48k, 128k, +2, +2A, +3, or pentagon.")
+                              "Use 48k, 128k, +2, +2A, +3, pentagon, or zxpoly.")
     end
   end
 
@@ -194,10 +195,14 @@ class Api::TellyPeppr
     self.class.family_for(@model)
   end
 
-  @memory : Spectrum::Memory::Memory48K | Spectrum::Memory::Memory128K
+  @memory : Spectrum::Memory::Memory48K | Spectrum::Memory::Memory128K | Spectrum::ZxPoly::ModuleMemory
   @mem128k : Spectrum::Memory::Memory128K?
   @ay : Spectrum::Audio::AY?
   @frame_tstates : Int64
+
+  # The four-CPU board on the ZX-Poly model; nil on every other model. `cpu`, `ula` and the
+  # debugger hooks are CPU0's.
+  getter board : Spectrum::ZxPoly::Board? = nil
   # The T-state at which the current ULA frame started. Owned by the outer driver loop (GUI app or
   # escript runner) when it drives frames itself; #run_frame / #run_frames_until_pc maintain it
   # internally. ula_state subtracts this from cpu.tstates to get frame offset, so it MUST stay
@@ -275,8 +280,21 @@ class Api::TellyPeppr
       memplus3.ula = @ula
       @ay = ulaplus3.ay
       @frame_tstates = FRAME_TSTATES_128K
+    when "zxpoly"
+      # Four Spectrum 128 modules (see Spectrum::ZxPoly::Board). The ROM device holds 128 BASIC,
+      # 48 BASIC and TR-DOS: the Sinclair 128 ROMs and the Pentagon set's TR-DOS ROM.
+      board = Spectrum::ZxPoly::Board.from_roms(
+        File.join(@roms_dir, "spectrum", "128-0.rom"),
+        File.join(@roms_dir, "spectrum", "128-1.rom"),
+        File.join(@roms_dir, "pentagon", "trdos.rom"))
+      @board = board
+      @memory = board.modules[0].memory
+      @ula = board.ula
+      @cpu = board.cpu(0)
+      @ay = board.ula.ay
+      @frame_tstates = Spectrum::ZxPoly::Board::FRAME_TSTATES
     else
-      raise ArgumentError.new("Unknown machine model: #{@model}. Use 48k, 128k, +2, +2A, +3, or pentagon.")
+      raise ArgumentError.new("Unknown machine model: #{@model}. Use 48k, 128k, +2, +2A, +3, pentagon, or zxpoly.")
     end
     @ula_frame_boundary = @cpu.tstates
 
@@ -351,12 +369,13 @@ class Api::TellyPeppr
       nil
     }
     @memory.on_write = ->(addr : UInt16, value : UInt8) { dbg.on_mem_write(addr, value); nil }
-    @ula.on_io_read = ->(port : UInt16) {
+    io_bus = @board ? @cpu.io : @ula
+    io_bus.on_io_read = ->(port : UInt16) {
       dbg.on_io_read(port)
       record_tape_ear_read(port, trace) if trace.enabled?
       nil
     }
-    @ula.on_io_write = ->(port : UInt16, value : UInt8) {
+    io_bus.on_io_write = ->(port : UInt16, value : UInt8) {
       dbg.on_io_write(port, value)
       record_tape_border_write(port, value, trace) if trace.enabled?
       nil
@@ -427,6 +446,11 @@ class Api::TellyPeppr
       return run_rzx_frame(player)
     end
     before = @cpu.tstates
+    if board = @board
+      board.run_frame(@ula_frame_boundary)
+      @ula_frame_boundary += @frame_tstates
+      return @cpu.tstates - before
+    end
     # Anchor the ULA's frame-start at the canonical boundary, not at `cpu.tstates`. The latter
     # varies by ±1T frame-to-frame depending on whether the last instruction of the previous frame
     # straddled the boundary; that 1T jitter shifts the painter's row_start by 1T and can land
@@ -476,6 +500,19 @@ class Api::TellyPeppr
         if player = @rzx_player
           hit = run_rzx_frame_until_pc(player)
           return hit if hit
+        elsif board = @board
+          hit = nil
+          finished = board.run_frame(@ula_frame_boundary, ->(pc : UInt16) {
+            if bp = @debugger.pc_break_at?(pc)
+              bp.hits += 1
+              hit = bp.addr
+              true
+            else
+              false
+            end
+          })
+          return hit unless finished
+          @ula_frame_boundary += @frame_tstates
         else
           next_frame_at = @ula_frame_boundary + @frame_tstates
           int_at = next_frame_at - @ula.int_assert_offset_t
@@ -610,6 +647,8 @@ class Api::TellyPeppr
   # emulation, not a replay) or when already recording.
   def start_recording : Nil
     return if @rzx_player || @rzx_recorder
+    # RZX holds one CPU's input and an SZX snapshot of one machine; neither fits the ZX-Poly.
+    return if @board
     mem48k = @memory.as?(Spectrum::Memory::Memory48K)
     snapshot = Spectrum::Snapshot::SzxFile.save_to_bytes(@cpu, @ula, @model,
       memory48k: mem48k, memory128k: @mem128k, ay: @ay)
@@ -797,7 +836,34 @@ class Api::TellyPeppr
   # (delta-compressed), so rewind can step back to it directly.
   def capture_recording_frame : Nil
     return unless @rzx_recorder
+    if @restart_recording_after_nmi && !@cpu.nmi_pending?
+      # RZX cannot hold an NMI: once the CPU has taken it, record on from here.
+      @restart_recording_after_nmi = false
+      restart_recording
+      return
+    end
     @rewind_ring.try(&.capture(capture_machine_state, ram_pages))
+  end
+
+  @restart_recording_after_nmi = false
+
+  # Whether `nmi` can act now: not while an RZX recording is played back, which holds only
+  # recorded input.
+  def nmi_available? : Bool
+    @rzx_player.nil?
+  end
+
+  # The NMI button: one edge on /NMI, which the CPU takes at its next instruction boundary. On
+  # the ZX-Poly it is the common NMI, which reaches all four CPUs. During a recording, the
+  # recording restarts once the NMI has been taken, because RZX cannot store it.
+  def nmi : Nil
+    return unless nmi_available?
+    if board = @board
+      board.common_nmi
+    else
+      @cpu.nmi_pending = true
+    end
+    @restart_recording_after_nmi = true if recording?
   end
 
   # Stop recording and return the serialised RZX bytes, or nil if not
@@ -1158,6 +1224,12 @@ class Api::TellyPeppr
       mem48k = @memory.as?(Spectrum::Memory::Memory48K)
       Spectrum::Snapshot::SzxFile.load(path, @cpu, @ula,
         memory48k: mem48k, memory128k: @mem128k, ay: @ay)
+    elsif ext.ends_with?(".zxp")
+      board = @board
+      raise ArgumentError.new(".zxp files require the zxpoly model (current: #{@model})") unless board
+      Spectrum::Snapshot::ZxpFile.load(path, board)
+      # The format stores no frame position: start the CPUs at the frame boundary.
+      board.tstates = @ula_frame_boundary
     elsif ext.ends_with?(".ezx")
       ezx_state = load_ezx(path)
     elsif ext.ends_with?(".dux")
@@ -1173,7 +1245,7 @@ class Api::TellyPeppr
     elsif ext.ends_with?(".trd") || ext.ends_with?(".scl")
       beta = beta_fdc
       if beta.nil?
-        raise ArgumentError.new("#{File.extname(path)} files require the pentagon model (current: #{@model})")
+        raise ArgumentError.new("#{File.extname(path)} files require the pentagon or zxpoly model (current: #{@model})")
       end
       disk = if ext.ends_with?(".scl")
                Spectrum::Disk::Beta::SclFile.load(path)
@@ -1225,6 +1297,11 @@ class Api::TellyPeppr
     wanted = "#{File.basename(path, File.extname(path)).downcase}.dux"
     name = Dir.children(dir).find { |child| child.downcase == wanted }
     name ? Spectrum::Ulax::State.load(File.join(dir, name), memory) : nil
+  end
+
+  # The 640x480x3 ZX-Poly picture (border and 512x384 paper) on the zxpoly model, else nil.
+  def zxpoly_picture : Bytes?
+    @board.try(&.ula.picture)
   end
 
   # The 352x256x3 ULAX picture (paper and border) when ULAX is on, else nil.
@@ -1329,6 +1406,7 @@ class Api::TellyPeppr
 
   # Save emulator state to SZX file.
   def save_state(path : String) : Nil
+    refuse_save_on_zxpoly
     mem48k = @memory.as?(Spectrum::Memory::Memory48K)
     Spectrum::Snapshot::SzxFile.save(path, @cpu, @ula, @model,
       memory48k: mem48k, memory128k: @mem128k, ay: @ay)
@@ -1336,6 +1414,7 @@ class Api::TellyPeppr
 
   # Save emulator state to .z80 file. Dispatches by model.
   def save_z80(path : String) : Nil
+    refuse_save_on_zxpoly
     Spectrum::Snapshot::Z80File.save(path, @cpu, @ula.border_color, @model,
       memory48k: @memory.as?(Spectrum::Memory::Memory48K),
       memory128k: @mem128k,
@@ -1347,6 +1426,7 @@ class Api::TellyPeppr
   # variant. Port 0x1FFD on +2A/+3 cannot be represented and is silently
   # dropped (round-trip with assumed 1FFD = 0 on reload).
   def save_sna(path : String) : Nil
+    refuse_save_on_zxpoly
     if mem48k = @memory.as?(Spectrum::Memory::Memory48K)
       Spectrum::Snapshot::SnaFile.save(path, @cpu, mem48k, @ula.border_color)
     elsif mem128k = @mem128k
@@ -1354,6 +1434,10 @@ class Api::TellyPeppr
     else
       raise "save_sna: no compatible memory for model=#{@model}"
     end
+  end
+
+  private def refuse_save_on_zxpoly : Nil
+    raise ArgumentError.new("saving a ZX-Poly snapshot is not supported yet") if @board
   end
 
   # Load emulator state from SZX file.
@@ -1379,6 +1463,9 @@ class Api::TellyPeppr
   def export_png(path : String, scale : Int32 = 1,
                  border_mode : Config::BorderMode = Config::BorderMode::None,
                  blend : Bool = false) : Nil
+    if picture = zxpoly_picture
+      return Api::Framebuffer.export_zxpoly(picture, path, scale, border_mode)
+    end
     if picture = ulax_picture
       return Api::Framebuffer.export_rgb(picture, Spectrum::Ulax::Vram::RASTER_W,
         Spectrum::Ulax::Vram::RASTER_H, path, scale)
@@ -1470,6 +1557,8 @@ class Api::TellyPeppr
   def beta_fdc : Spectrum::Disk::Beta::BetaFdc?
     if ula = @ula.as?(Spectrum::ULA::ULAPentagon)
       ula.fdc
+    else
+      @board.try(&.fdc)
     end
   end
 
@@ -1597,7 +1686,11 @@ class Api::TellyPeppr
   def reset : Nil
     self.spec256 = nil
     self.ulax = nil
-    @cpu.reset
+    if board = @board
+      board.reset
+    else
+      @cpu.reset
+    end
     @ula_frame_boundary = 0_i64
     @rzx_last_int_m1 = 0_u64
   end

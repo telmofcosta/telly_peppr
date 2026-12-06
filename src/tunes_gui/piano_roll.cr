@@ -59,14 +59,17 @@ class TunesGui::PianoRoll
     LibImGui.dummy(size)
     list = LibImGui.get_window_draw_list
     keys = @highest - @lowest + 1
-    lane_x = origin.x + size.x - NOISE_LANE_W
-    key_w = (lane_x - origin.x - 6_f32) / keys
-    line_y = origin.y + size.y - KEYBOARD_HEIGHT
+    lane_w = px(NOISE_LANE_W)
+    lane_x = origin.x + size.x - lane_w
+    key_w = (lane_x - origin.x - px(6_f32)) / keys
+    line_y = origin.y + size.y - px(KEYBOARD_HEIGHT)
     roll_h = line_y - origin.y
+    min_note_h = px(MIN_NOTE_H)
+    noise_w = px(8_f32)
 
     fill(list, origin.x, origin.y, origin.x + size.x, line_y, rgba(20, 20, 24))
     draw_octave_lines(list, origin.x, key_w, origin.y, line_y)
-    fill(list, lane_x - 3_f32, origin.y, lane_x - 2_f32, line_y, rgba(70, 70, 80))
+    fill(list, lane_x - px(3_f32), origin.y, lane_x - px(3_f32) + 1_f32, line_y, rgba(70, 70, 80))
 
     lit = Array(UInt32?).new(keys, nil)
     @index.each_between(time, time + @look) do |note|
@@ -74,15 +77,15 @@ class TunesGui::PianoRoll
       stop = note.shown_stop(@hold)
       bottom = line_y - ((note.start - time).clamp(0_i64, @look).to_f32 / @look) * roll_h
       top = line_y - ((stop - time).clamp(0_i64, @look).to_f32 / @look) * roll_h
-      top = bottom - MIN_NOTE_H if bottom - top < MIN_NOTE_H
+      top = bottom - min_note_h if bottom - top < min_note_h
       if note.kind.noise?
         higher = NOISE_PERIODS - (note.divisor // 16).clamp(1, NOISE_PERIODS)
-        x = lane_x + higher.to_f32 / NOISE_PERIODS * (NOISE_LANE_W - 8_f32)
-        fill(list, x, top, x + 8_f32, bottom, color, 1_f32)
+        x = lane_x + higher.to_f32 / NOISE_PERIODS * (lane_w - noise_w)
+        fill(list, x, top, x + noise_w, bottom, color, 1_f32)
       else
         column = (note.midi.round.to_i - @lowest).clamp(0, keys - 1)
         x = origin.x + column * key_w
-        fill(list, x, top, x + key_w - 1_f32, bottom, color, 2_f32)
+        fill(list, x, top, x + key_w - 1_f32, bottom, color, px(2_f32))
         outline(list, x, top, x + key_w - 1_f32, bottom) if note.kind.buzzer?
         lit[column] = color if note.start <= time && time < stop
       end
@@ -90,7 +93,7 @@ class TunesGui::PianoRoll
 
     draw_keyboard(list, origin.x, line_y, key_w, lit, origin.y + size.y)
     LibImGui.draw_list_add_line(list, LibImGui::ImVec2.new(x: origin.x, y: line_y),
-      LibImGui::ImVec2.new(x: lane_x - 3_f32, y: line_y), rgba(230, 230, 230), 1_f32, 0)
+      LibImGui::ImVec2.new(x: lane_x - px(3_f32), y: line_y), rgba(230, 230, 230), 1_f32, 0)
   end
 
   private def draw_octave_lines(list : Void*, left : Float32, key_w : Float32, top : Float32, bottom : Float32) : Nil
@@ -134,6 +137,10 @@ class TunesGui::PianoRoll
   # ImGui packs colours as alpha, blue, green, red from the top byte down.
   private def rgba(red : Int32, green : Int32, blue : Int32, alpha : Int32 = 255) : UInt32
     (alpha.to_u32 << 24) | (blue.to_u32 << 16) | (green.to_u32 << 8) | red.to_u32
+  end
+
+  private def px(size : Float32) : Float32
+    Gui::UiScale.px(size)
   end
 
   private def fill(list : Void*, left : Float32, top : Float32, right : Float32, bottom : Float32, color : UInt32,

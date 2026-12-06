@@ -8,8 +8,10 @@
 #                   same tree as dist/telly-peppr-windows-<arch>.zip
 #
 # The tree holds bin/ (both programs, the vendored DLLs, and the DLLs they load
-# from the MSYS2 environment: GLFW, the Crystal runtime, the MinGW runtime) and
-# assets/resources, which -D portable finds at <exe>/../assets/resources.
+# from the MSYS2 environment: GLFW, the Crystal runtime, the MinGW runtime),
+# assets/resources, which -D portable finds at <exe>/../assets/resources, and
+# at its root a launcher for each program (TellyPeppr.exe, TellyTunes.exe,
+# vendor/launcher_win.c) that starts bin\<program>.exe.
 # DLLs that are part of Windows stay with the system.
 
 LIB_EXT = dll
@@ -37,6 +39,13 @@ RUNTIME_LIBS = $(BIN_DIR)/libcimgui.dll $(BIN_DIR)/libminiaudio.dll
 # nothing calls it, and the linker would leave it out of a library.
 GUI_LIBS = vendor/lib/libglloader.a vendor/lib/console_win.o
 GUI_LINK_FLAGS = $(VENDOR_LIB_DIR)/console_win.o -mwindows
+# Each program's icon, a resource object that windres compiles from
+# vendor/<program>_win.rc. The launchers link the same object.
+WINDRES ?= windres
+PEPPR_LIBS = vendor/lib/telly_peppr_icon.o
+PEPPR_LINK_FLAGS = $(VENDOR_LIB_DIR)/telly_peppr_icon.o
+TUNES_LIBS = vendor/lib/telly_tunes_icon.o
+TUNES_LINK_FLAGS = $(VENDOR_LIB_DIR)/telly_tunes_icon.o
 
 WINDOWS_ARCH := $(shell uname -m)
 WINDOWS_TREE = $(DIST_DIR)/$(DIST_NAME)-windows-$(WINDOWS_ARCH)
@@ -55,6 +64,10 @@ vendor/lib/console_win.o: vendor/console_win.c
 	@mkdir -p vendor/lib
 	$(CC) -O2 -c vendor/console_win.c -o $@
 
+vendor/lib/%_icon.o: vendor/%_win.rc assets/icons/%_icon.ico
+	@mkdir -p vendor/lib
+	$(WINDRES) $< -O coff -o $@
+
 $(BIN_DIR)/%.dll: vendor/lib/%.dll
 	@mkdir -p $(BIN_DIR)
 	cp $< $@
@@ -62,14 +75,18 @@ $(BIN_DIR)/%.dll: vendor/lib/%.dll
 dist: deps
 	$(MAKE) bundle-windows
 
-bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS)
+bundle-windows: deps $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(GUI_LIBS) $(PEPPR_LIBS) $(TUNES_LIBS)
 	@echo "Creating the Windows bundle..."
 	@rm -rf $(WINDOWS_TREE) $(WINDOWS_TREE).zip
 	@mkdir -p $(WINDOWS_TREE)/bin $(WINDOWS_TREE)/assets
-	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS)"
+	$(CRYSTAL) build telly-peppr.cr -o $(WINDOWS_TREE)/bin/$(BINARY)$(EXE) --release -D portable $(CRASH_LOG_FLAGS) \
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(PEPPR_LINK_FLAGS)"
 	$(CRYSTAL) build telly-tunes.cr -o $(WINDOWS_TREE)/bin/$(TUNES_BINARY)$(EXE) --release -D portable \
-		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS)"
+		--link-flags "-L$(VENDOR_LIB_DIR) $(GUI_LINK_FLAGS) $(TUNES_LINK_FLAGS)"
+	$(CC) -O2 -mwindows '-DTARGET=L"$(BINARY)$(EXE)"' vendor/launcher_win.c $(PEPPR_LIBS) \
+		-luser32 -o $(WINDOWS_TREE)/TellyPeppr$(EXE)
+	$(CC) -O2 -mwindows '-DTARGET=L"$(TUNES_BINARY)$(EXE)"' vendor/launcher_win.c $(TUNES_LIBS) \
+		-luser32 -o $(WINDOWS_TREE)/TellyTunes$(EXE)
 	@cp $(CIMGUI_LIB) $(MINIAUDIO_LIB) $(WINDOWS_TREE)/bin/
 	@for DLL in $$(ldd $(WINDOWS_TREE)/bin/*$(EXE) $(WINDOWS_TREE)/bin/*.dll \
 			| awk '{ print $$3 }' | grep -i '^$(MSYSTEM_PREFIX)/' | sort -u); do \

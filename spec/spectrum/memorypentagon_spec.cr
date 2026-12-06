@@ -117,6 +117,32 @@ describe "MemoryPentagon TR-DOS auto-paging" do
   end
 end
 
+describe "MemoryPentagon NMI" do
+  {0x10_u8 => "ROM 1", 0x00_u8 => "ROM 0"}.each do |port, name|
+    it "pages TR-DOS in when the CPU takes an NMI with #{name} selected" do
+      mem = make_with_trdos
+      mem.write_port_7ffd(port)
+      cpu = Z80::CPU.new(memory: mem, io: Spectrum::ULA::ULAPentagon.new(mem))
+      mem.cpu = cpu
+      cpu.pc = 0x8000_u16
+      cpu.sp = 0xC000_u16
+      cpu.nmi
+      cpu.pc.should eq(0x0066)
+      mem.read16(0xBFFE_u16).should eq(0x8000)
+      mem.trdos_active?.should be_true
+      mem.read(0x0066_u16).should eq(0xCC)
+    end
+  end
+
+  it "leaves the ROM alone on an NMI when no TR-DOS ROM is fitted" do
+    mem = make_memory_pentagon
+    mem.write_port_7ffd(0x10_u8)
+    mem.on_nmi
+    mem.trdos_active?.should be_false
+    mem.read(0x0066_u16).should eq(0xBB)
+  end
+end
+
 describe Spectrum::ULA::ULAPentagon do
   it "uses Pentagon frame timing (224 × 320 = 71680 T-states)" do
     rom0 = Bytes.new(0x4000, 0_u8)

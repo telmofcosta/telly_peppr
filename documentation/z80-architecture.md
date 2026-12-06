@@ -206,6 +206,15 @@ Cannot be disabled. When NMI arrives:
 2. IFF1 = false
 3. Push PC, jump to 0x0066
 
+/NMI is edge-triggered: the CPU remembers the edge and takes it at the next
+instruction boundary, ahead of a maskable interrupt (11 T-states). It is not
+taken on the boundary directly after `DI` or `EI`: "Directly after an EI or DI
+instruction, interrupts aren't accepted" (*The Undocumented Z80 Documented*,
+section 5.5). MAME and Fuse take an NMI there; this core follows the document.
+
+After PC is pushed the CPU calls `MemoryBus#on_nmi`, so a machine can page a
+ROM in before the jump; the Pentagon pages TR-DOS in there.
+
 ### IFF1 and IFF2
 
 - `DI` clears both IFF1 and IFF2

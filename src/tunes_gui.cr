@@ -9,6 +9,7 @@ require "./gui/bindings/imgui"
 require "./gui/bindings/mac_open"
 require "./gui/core/audio"
 require "./gui/core/monitors"
+require "./gui/core/ui_scale"
 require "./gui/widgets/file_list"
 require "./config/paths"
 

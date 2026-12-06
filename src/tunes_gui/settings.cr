@@ -10,6 +10,8 @@ class TunesGui::Settings
   property? details_open : Bool = true
   # The details of the selected file, under the list of the Files window.
   property? preview_open : Bool = true
+  # The size of the interface in percent, or nil to follow the display (Gui::UiScale).
+  property text_size : Int32? = nil
   # The directory the file list showed last, if it still exists.
   property dir : String? = nil
   # Where the window was when it was closed, for each monitor it was on, and the last monitor.
